@@ -5,10 +5,10 @@ from typing import Any
 
 from sqlalchemy import ColumnElement, Select, SQLColumnExpression, and_, func, select
 from sqlalchemy.dialects.postgresql import distinct_on
-from sqlalchemy.orm import Session, aliased
+from sqlalchemy.orm import Session
 
 from techinsight.articles.models import Article
-from techinsight.articles.queries import SUMMARY, conditions, count_facets
+from techinsight.articles.queries import SAME_CONTENT, SUMMARY, conditions, count_facets
 from techinsight.articles.schemas import ArticleSummary
 from techinsight.search.matching import excerpt, fold, mark
 from techinsight.search.schemas import Highlight, KeywordHit, KeywordQuery, KeywordResults
@@ -17,14 +17,8 @@ from techinsight.search.schemas import Highlight, KeywordHit, KeywordQuery, Keyw
 def search_by_keyword(session: Session, query: KeywordQuery) -> KeywordResults:
     words = split_words(query.q)
     page = select_page(query).subquery()
-    other = aliased(Article)
-    same_content = (
-        select(func.count())
-        .where(other.content_key == Article.content_key, other.id != Article.id)
-        .scalar_subquery()
-    )
     rows = session.execute(
-        select(*SUMMARY, Article.body_text, same_content.label("same_content"))
+        select(*SUMMARY, Article.body_text, SAME_CONTENT)
         .join(page, page.c.id == Article.id)
         .join(Article.category)
         .order_by(*_order(page.c))
