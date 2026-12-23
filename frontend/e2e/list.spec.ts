@@ -79,6 +79,25 @@ test("カテゴリや著者の名前が長くても、隣の列に重ならず�
   expect(await width(page)).toBe(320);
 });
 
+test("4 つのカテゴリを、粒の色で見分けられる", async ({ page }) => {
+  await page.goto("/");
+
+  const colors = await Promise.all(
+    ["AI/ML", "Backend", "DevOps", "Frontend"].map((name) =>
+      page
+        .getByRole("listitem")
+        .filter({ has: page.getByText(name, { exact: true }) })
+        .first()
+        .locator("[aria-hidden]")
+        .first()
+        .evaluate((grain) => getComputedStyle(grain).backgroundColor),
+    ),
+  );
+  // 色を決めていないカテゴリは、説明の文と同じ灰色になる
+  const gray = await page.getByRole("status").evaluate((text) => getComputedStyle(text).color);
+  expect(new Set([...colors, gray]).size).toBe(5);
+});
+
 test.describe("JavaScript が動く前", () => {
   test.use({ javaScriptEnabled: false });
 
