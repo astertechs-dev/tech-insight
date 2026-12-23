@@ -86,6 +86,7 @@ test.describe("本文の横に並べられる画面", () => {
 test("狭い画面では本文の下に並び、「戻る」と、選んだところから続けて探せる", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 500 });
   await page.goto("/");
+  await page.clock.install();
   const row = rows(page).nth(11);
   await row.scrollIntoViewIfNeeded();
   const height = await top(row);
@@ -99,6 +100,7 @@ test("狭い画面では本文の下に並び、「戻る」と、選んだと�
   await expect(heading(page)).toBeInViewport({ ratio: 1 });
 
   await page.goBack();
+  await page.clock.fastForward("30:00"); // 長い記事を読む間
   await expect(next).toBeFocused();
   await expect(next).toBeInViewport({ ratio: 1 });
 
