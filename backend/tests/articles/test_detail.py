@@ -20,6 +20,7 @@ def test_returns_the_whole_article(client: TestClient, add_article: AddArticle) 
         "author": "Sato",
         "category": "Backend",
         "published_at": "2025-01-31T00:00:00Z",
+        "version": 1,
     }
 
 

@@ -7,6 +7,10 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from techinsight.articles.fields import Author, CategoryName, Content, PublishedAt, Title
 
+Version = Annotated[
+    int, Field(ge=1, description="読んだときの `version`。その後に更新されていれば 409 になる")
+]
+
 
 class ArticleInput(BaseModel):
     """投稿する内容。"""
@@ -20,6 +24,12 @@ class ArticleInput(BaseModel):
     published_at: Annotated[
         PublishedAt, Field(description="タイムゾーンがなければ、日本時間とみなす")
     ]
+
+
+class ArticleUpdate(ArticleInput):
+    """書き換えた後の内容。変えない項目も、すべて送る。"""
+
+    version: Version
 
 
 class ArticleFilter(BaseModel):
@@ -73,6 +83,7 @@ class ArticleDetail(BaseModel):
     published_at: datetime
     created_at: datetime
     updated_at: datetime
+    version: Annotated[int, Field(description="書き換えるたびに 1 増える")]
 
 
 class Facet(BaseModel):
