@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { box, link, mode, near, pathTo, tabTo, titles } from "./support";
+import { box, link, mode, near, pathTo, results, tabTo, titles } from "./support";
 
 const answer = (page: Page) => page.getByRole("heading", { level: 2 }).first();
 
@@ -25,6 +25,22 @@ test("一致した語を、題名と本文の中で目立たせる", async ({ pa
   await expect(titles(page)).toHaveCount(20);
   const first = page.getByRole("group", { name: "一覧" }).getByRole("listitem").first();
   await expect(first.locator("mark")).toHaveText(["Vector", "Database", "Vector", "Database"]);
+});
+
+test("狭い画面で文字を 2 倍に拡大しても、本文の一致した語は隠れない", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(pathTo({ q: "Redis", mode: "keyword" }));
+  await page.addStyleTag({ content: "html { font-size: 200% }" });
+
+  const matches = results(page).locator("p mark");
+  await expect(matches).not.toHaveCount(0);
+  const hidden = await matches.evaluateAll((marks) =>
+    marks.filter((mark) => {
+      const text = mark.closest("p")!.getBoundingClientRect();
+      return mark.getBoundingClientRect().bottom > text.bottom;
+    }),
+  );
+  expect(hidden).toHaveLength(0);
 });
 
 test("見つからなければ、同じ言葉のまま、意味で探せる", async ({ page }) => {

@@ -377,7 +377,7 @@ export interface components {
             title: components["schemas"]["TextPart"][];
             /**
              * Excerpt
-             * @description 本文のうち、最初に一致した箇所の前後。前を省いたときは「…」で始まる
+             * @description 本文のうち、最初に一致した箇所の前後。省いた側には「…」が付く
              */
             excerpt: components["schemas"]["TextPart"][];
         };

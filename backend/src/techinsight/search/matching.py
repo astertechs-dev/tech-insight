@@ -7,8 +7,10 @@ from functools import lru_cache
 
 from techinsight.search.schemas import TextPart
 
-EXCERPT_LENGTH = 200
+EXCERPT_LENGTH = 120
 LEAD_LENGTH = 40  # 一致した箇所より前に見せる長さ
+BREAK_LENGTH = 20  # 単語の切れ目を探す範囲
+ELLIPSIS = TextPart(text="…", matched=False)
 
 
 def fold(text: str) -> str:
@@ -35,22 +37,41 @@ def mark(text: str, words: Sequence[str]) -> list[TextPart]:
 
 
 def excerpt(text: str, words: Sequence[str]) -> list[TextPart]:
-    """最初に一致した箇所の少し前から切り出す。一致しなければ、始めから切り出す。"""
-    lines = text.split("\n")
-    first, start = 0, 0
-    for number, line in enumerate(lines):  # 語は改行を含まないので、行をまたいで一致しない
-        if found := _find(line, words):
-            first, start = number, _skip_partial_word(line, found[0][0] - LEAD_LENGTH)
-            break
-    parts = mark(" ".join(lines[first:])[start : start + EXCERPT_LENGTH], words)
-    return [TextPart(text="…", matched=False), *parts] if first or start else parts
+    """最初に一致した箇所の前後を切り出し、省いた側に「…」を付ける。
+
+    一致しなければ、始めから切り出す。最初に一致した箇所は、長くても途中で切らない。
+    """
+    lines = text.rstrip().split("\n")
+    # 語は改行を含まないので、行をまたいで一致しない
+    matches = ((number, _find(line, words)) for number, line in enumerate(lines))
+    first, (match_start, match_end) = next(
+        ((number, found[0]) for number, found in matches if found), (0, (0, 0))
+    )
+    rest = " ".join(lines[first:])
+    start = _word_start(rest, match_start - LEAD_LENGTH)
+    end = max(match_end, _word_end(rest, start + EXCERPT_LENGTH))
+
+    parts = mark(rest[start:end], words)
+    if first or start:
+        parts.insert(0, ELLIPSIS)
+    if end < len(rest):
+        parts.append(ELLIPSIS)
+    return parts
 
 
-def _skip_partial_word(line: str, position: int) -> int:
+def _word_start(text: str, position: int) -> int:
     """英文を単語の途中から始めないように、すぐ近くに空白があれば、その次まで進む。"""
     if position <= 0:
         return 0
-    return line.find(" ", position, position + LEAD_LENGTH // 2) + 1 or position
+    return text.find(" ", position, position + BREAK_LENGTH) + 1 or position
+
+
+def _word_end(text: str, position: int) -> int:
+    """英文を単語の途中で終えないように、すぐ近くに空白があれば、その手前まで戻る。"""
+    if position >= len(text):
+        return len(text)
+    space = text.rfind(" ", position - BREAK_LENGTH, position + 1)
+    return position if space < 0 else space
 
 
 def _find(text: str, words: Sequence[str]) -> list[tuple[int, int]]:
