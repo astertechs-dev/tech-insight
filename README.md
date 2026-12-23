@@ -1,10 +1,10 @@
 # TechInsight
 
-技術記事を書いて、読んで、探せるナレッジベース。
+技術記事を書いて、読んで、探せるナレッジベース。解決したいことを文章で書くと、内容の近い記事が見つかる。日本語で尋ねて、英語の記事を探せる。
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/home-dark.webp">
-  <img src="docs/images/home-light.webp" alt="カテゴリごとの件数と、著者や公開した年で絞り込むボタンの下に、新しい記事が、公開した月ごとに区切って並んでいる。記事の左にカテゴリの色の粒が、右にカテゴリ、著者、公開した日がある" width="800">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/search-dark.webp">
+  <img src="docs/images/search-light.webp" alt="「デプロイ中にサービスを止めたくない」と書いて探すと、カテゴリごとに積まれていた 1 件 1 粒の図が、質問に近い順に並び直す。「近い記事が 25 件あります」という見出しと、いちばん近い記事が出る" width="800">
 </picture>
 
 ## 起動のしかた
