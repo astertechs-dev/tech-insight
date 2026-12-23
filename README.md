@@ -25,7 +25,8 @@ Docker のほかに、[uv](https://docs.astral.sh/uv/) と Node.js 26 を使う�
 ```sh
 make setup       # 依存パッケージとモデルを入れる
 make check       # 静的検査とテストをすべて実行する
-make ci-compose  # 空の状態から全サービスを起動し、ブラウザーで画面を確かめる
+make ci-compose  # 空の状態から全サービスを起動し、検索の正確さと画面を確かめる
+make evaluate    # 起動中の環境で、意味検索の正確さを測る
 make types       # API を変えたあとに、画面で使う型を作り直す
 ```
 
@@ -39,3 +40,4 @@ PR を出すと、同じ検査が [CI](.github/workflows/ci.yml) でも動く。
 - [API 設計](docs/api.md): 使い方と、決まりごと
 - 設計の記録: 選んだものと、その理由
   - [1. 意味検索に使うモデル](docs/adr/0001-embedding-model.md)
+  - [2. 「近い記事」の決め方](docs/adr/0002-near-articles.md)
