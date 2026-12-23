@@ -80,20 +80,28 @@ describe("ArticleList", () => {
     expect(status).toHaveTextContent("1,000 件のうち、古い順に 1〜1 件目");
   });
 
-  it("件数が同じものを選び直しても、選べたことを読み上げで伝える", async () => {
-    fetchList.mockImplementation(async () => answer({ items: [article(1)], total: 1 }));
+  it("件数が同じものを選び直しても、選んだ一覧が届いたことを読み上げで伝える", async () => {
+    const next = deferred<Response>();
+    const page = { items: [article(1)], total: 1 };
+    fetchList.mockResolvedValueOnce(answer(page)).mockReturnValueOnce(next.promise);
     const { move } = renderList({ ...firstPage, category: "Backend", author: "Ito" });
     const shown = "1 件を、新しい順に並べています";
     const status = await screen.findByText(shown);
     expect(status).toHaveTextContent(`Backend、Ito で絞り込んでいます。${shown}`);
 
-    move({ ...firstPage, category: "Backend", author: "Sato" });
-    await waitFor(() =>
-      expect(status).toHaveTextContent(`Backend、Sato で絞り込んでいます。${shown}`),
-    );
+    move({ ...firstPage, author: "Sato" });
+    expect(status).toHaveTextContent(`Backend、Ito で絞り込んでいます。${shown}`);
 
-    move(firstPage);
-    await waitFor(() => expect(status).toHaveTextContent(new RegExp(`^${shown}$`)));
+    next.resolve(answer(page));
+    await waitFor(() => expect(status).toHaveTextContent(`Sato で絞り込んでいます。${shown}`));
+  });
+
+  it("絞り込んでいなければ、絞り込みのことは伝えない", async () => {
+    fetchList.mockResolvedValueOnce(answer({ items: [article(1)], total: 1 }));
+    renderList();
+
+    const status = await screen.findByText("1 件を、新しい順に並べています");
+    expect(status).toHaveTextContent(/^1 件を、新しい順に並べています$/);
   });
 
   it("最後より後ろのページを開いたら、最後のページへ案内する", async () => {
