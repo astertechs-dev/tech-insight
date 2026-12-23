@@ -1,5 +1,6 @@
 import type { ComponentProps } from "react";
 import { languageOf, type MarkedText, splitTitle } from "@/lib/article";
+import { ROW_LINK_CLASSES } from "./article-link";
 import { Marked } from "./marked";
 import { SwitchLink } from "./switch-link";
 
@@ -44,10 +45,7 @@ export function ArticleTitle({ as: Heading, title, look = "row", id, link }: Art
   return (
     <Heading id={id} lang={languageOf(title)} className={`wrap-anywhere ${LOOKS[look].main}`}>
       {link ? (
-        <SwitchLink
-          {...link}
-          className="outline-none after:absolute after:inset-0 after:rounded-card focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-focus"
-        >
+        <SwitchLink {...link} className={ROW_LINK_CLASSES}>
           {parts}
         </SwitchLink>
       ) : (
