@@ -49,6 +49,16 @@ test("キーボードだけで、絞り込みを選んで外せる", async ({ pa
   await expect(page.getByRole("group", { name: "絞り込み" })).toBeFocused();
 });
 
+test("開いた一覧の余白を押しても閉じず、Esc キーで閉じる", async ({ page }) => {
+  await page.goto("/");
+  await menu(page, "著者").click();
+
+  await page.locator("details[open] ul").click({ position: { x: 40, y: 2 } });
+  await expect(link(page, "Sato 120 件")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(link(page, "Sato 120 件")).toBeHidden();
+});
+
 test("幅 320px の画面で、選択肢の名前が長くても、横にはみ出さない", async ({ page }) => {
   const category = "長いカテゴリ".repeat(8);
   const author = "長い著者の名前".repeat(14);

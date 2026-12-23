@@ -17,11 +17,11 @@ afterEach(() => window.history.replaceState(null, "", "/"));
 describe("開いた FilterMenu", () => {
   beforeEach(async () => {
     render(
-      <>
+      <div tabIndex={-1}>
         <FilterMenu label="著者" options={options} />
         <button>外側</button>
         <p>外側の文</p>
-      </>,
+      </div>,
     );
     await userEvent.click(summary());
     expect(menu()).toHaveAttribute("open");
@@ -42,6 +42,14 @@ describe("開いた FilterMenu", () => {
     expect(window.location.search).toBe("");
     expect(menu()).not.toHaveAttribute("open");
     expect(summary()).toHaveFocus();
+  });
+
+  it("一覧の余白を押しても閉じず、Esc キーで閉じる", async () => {
+    await userEvent.click(screen.getByRole("list"));
+    expect(menu()).toHaveAttribute("open");
+
+    await userEvent.keyboard("{Escape}");
+    expect(menu()).not.toHaveAttribute("open");
   });
 
   it("外側を押すと閉じる", async () => {

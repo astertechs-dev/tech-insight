@@ -48,7 +48,11 @@ export function FilterMenu({ label, options }: { label: string; options: Option[
         {label}
         <ChevronDown size={16} aria-hidden className="text-ink-faint group-open:rotate-180" />
       </summary>
-      <ul className="absolute inset-x-0 z-10 mt-1.5 max-h-80 overflow-y-auto rounded-card bg-popover p-1.5 shadow-popover inset-ring inset-ring-line-strong @lg:right-auto @lg:w-72">
+      {/* 余白やスクロールバーを押すと、現在地は、押したところを囲む要素に移る。tabIndex で、一覧の中に留める */}
+      <ul
+        tabIndex={-1}
+        className="absolute inset-x-0 z-10 mt-1.5 max-h-80 overflow-y-auto rounded-card bg-popover p-1.5 shadow-popover inset-ring inset-ring-line-strong @lg:right-auto @lg:w-72"
+      >
         {options.map(({ name, count, chosen, href }) => (
           <li key={name}>
             <SwitchLink
