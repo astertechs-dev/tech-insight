@@ -39,6 +39,7 @@ export function ArticleList({ conditions }: { conditions: Conditions }) {
           <>
             {list && <Filters facets={list.facets} conditions={conditions} />}
             <p role="status" className="mt-4 text-ui text-ink-faint">
+              {list && <span className="sr-only">{describeFilters(list.conditions)}</span>}
               {list ? describe(list, list.conditions) : "記事を読み込んでいます…"}
             </p>
             {list && list.items.length > 0 && (
@@ -113,6 +114,12 @@ function groupByMonth(articles: ArticleSummary[]) {
     months.set(month, [...(months.get(month) ?? []), article]);
   }
   return [...months].map(([month, articles]) => ({ month, articles }));
+}
+
+/** 絞り込みを読み上げで伝える。件数が同じものを選び直したときに、選べたことが分かるようにする。 */
+function describeFilters(conditions: Conditions): string {
+  const names = chosenFilters(conditions).map(({ name }) => name);
+  return names.length > 0 ? `${names.join("、")} で絞り込んでいます。` : "";
 }
 
 /** 一覧が何を見せているかを伝える。並び順も入れて、並べ替えたことが読み上げでも伝わるようにする。 */
