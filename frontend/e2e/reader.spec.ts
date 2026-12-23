@@ -1,5 +1,4 @@
 import { expect, type Page } from "@playwright/test";
-import { deferred } from "@/test/deferred";
 import { expectAccessible } from "./accessibility";
 import {
   box,
@@ -225,37 +224,13 @@ test("本文を表示する部品を読み込めなくても、書かれたま�
   expect(blocked).toBeGreaterThan(0);
 });
 
-test.describe("サーバーが返した本文は、画面が動き出しても消えない", () => {
-  const text = (page: Page) => reader(page).getByText("In this article");
-  /** 動き出す前に見えていた要素。描き直すと、別の要素に置き換わる */
-  async function firstShown(page: Page, path: string) {
-    await page.goto(path, { waitUntil: "commit" });
-    return (await text(page).elementHandle())!;
-  }
+test("サーバーが返した本文は、画面が動き出しても消えない", async ({ page }) => {
+  const text = reader(page).getByText("In this article");
+  await page.goto("/articles/940", { waitUntil: "commit" });
+  const first = (await text.elementHandle())!; // 描き直すと、別の要素に置き換わる
 
-  test("表示する部品が、すぐに届くとき", async ({ page }) => {
-    const first = await firstShown(page, "/articles/940");
-    await untilAlive(text(page));
-    expect(await first.evaluate((node) => node.isConnected)).toBe(true);
-  });
-
-  test("表示する部品が届く前に、隣のページの記事が届くとき", async ({ page }) => {
-    await page.goto("/");
-    const lastOfPage = (await rows(page).last().getAttribute("href"))!;
-    const part = deferred<void>();
-    await page.route("**/*.js", async (route) => {
-      const response = await route.fetch();
-      if ((await response.text()).includes("footnoteBackLabel")) await part.promise;
-      await route.fulfill({ response });
-    });
-
-    const first = await firstShown(page, lastOfPage);
-    await expect(link(page, "次の記事")).toHaveAttribute("href");
-    await expect(text(page)).toBeVisible();
-    part.resolve();
-    await untilAlive(text(page));
-    expect(await first.evaluate((node) => node.isConnected)).toBe(true);
-  });
+  await untilAlive(text);
+  expect(await first.evaluate((node) => node.isConnected)).toBe(true);
 });
 
 test.describe("Markdown で書いた記事", () => {
@@ -413,6 +388,11 @@ test.describe("JavaScript が動く前", () => {
     await expect(heading(page)).toHaveText(names[5]!);
     await link(page, "記事を閉じる").click();
     await expect(page).toHaveURL("/?sort=oldest");
+  });
+
+  test("長い記事も読める", async ({ page, post }) => {
+    await page.goto(await post("長い記事", "止めずにリリースする手順。\n\n".repeat(200)));
+    await expect(reader(page).getByText("止めずにリリースする手順。").last()).toBeVisible();
   });
 
   test("畳んである一覧の、続きのページやその中の記事を開くと、はじめから広げてある", async ({

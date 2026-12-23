@@ -1,3 +1,5 @@
+"use client";
+
 import { Square, SquareCheckBig } from "lucide-react";
 import type { Table, TableRow } from "mdast";
 import { defaultHandlers } from "mdast-util-to-hast";

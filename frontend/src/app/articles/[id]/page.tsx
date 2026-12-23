@@ -2,6 +2,7 @@ import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
 import { notFound } from "next/navigation";
 import { setTimeout as sleep } from "node:timers/promises";
 import { Explorer } from "@/components/explorer";
+import { Markdown } from "@/components/markdown/markdown";
 import { isNotFound } from "@/lib/api/error";
 import { articleQuery, articlesQuery, relatedQuery } from "@/lib/api/queries";
 import { articleIn, parseConditions } from "@/lib/conditions";
@@ -28,7 +29,8 @@ export default async function ArticlePage({ params, searchParams }: PageProps<"/
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
-      <Explorer />
+      {/* 後から読み込む部品で組み立てると、React は長い本文を隠して返し、JavaScript が動いてから見せる */}
+      <Explorer Markdown={Markdown} />
     </HydrationBoundary>
   );
 }

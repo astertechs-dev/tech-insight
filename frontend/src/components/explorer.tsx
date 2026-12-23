@@ -7,6 +7,7 @@ import { articleIn, listName, parseConditions } from "@/lib/conditions";
 import { useAnswer } from "./answer";
 import { ArticleList } from "./list/article-list";
 import { Main } from "./main";
+import type { WithMarkdown } from "./reader/article-body";
 import { Reader } from "./reader/reader";
 import { Examples } from "./search/examples";
 import { SearchBox } from "./search/search-box";
@@ -17,7 +18,7 @@ const STICKY_CLASSES =
   "z-20 -mx-2 -mt-7 bg-linear-to-b from-ground from-85% to-transparent px-2 pt-3.5 pb-4 roomy:sticky roomy:top-0";
 
 /** 記事を探して、読む画面。URL が変わると、開き直さずに中身を入れ替える。 */
-export function Explorer() {
+export function Explorer({ Markdown }: WithMarkdown) {
   const view = useRef<SideBySide>(null);
   const results = useRef<HTMLElement>(null);
   const article = articleIn(usePathname());
@@ -43,7 +44,7 @@ export function Explorer() {
       <SideBySide
         ref={view}
         article={article}
-        reader={reading && <Reader id={article} conditions={conditions} />}
+        reader={reading && <Reader id={article} conditions={conditions} Markdown={Markdown} />}
       >
         {/* 記事を読んでいる間は、記事の題名が、画面の見出しになる */}
         {!reading && (

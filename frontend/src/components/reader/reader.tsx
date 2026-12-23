@@ -5,7 +5,7 @@ import { articleQuery, relatedQuery, relatedTo } from "@/lib/api/queries";
 import type { Conditions } from "@/lib/conditions";
 import { Answer, useAnswer } from "../answer";
 import { PageTitle } from "../page-title";
-import { ArticleBody } from "./article-body";
+import { ArticleBody, type WithMarkdown } from "./article-body";
 import { ArticleHead } from "./article-head";
 import { Band } from "./band";
 import { Related } from "./related";
@@ -14,13 +14,13 @@ import { useSpot } from "./spot";
 /** 記事を開いたときに現在地を移す、記事の枠の id */
 export const READER_ID = "reader";
 
-type ReaderProps = {
+type ReaderProps = WithMarkdown & {
   id: number;
   conditions: Conditions;
 };
 
 /** 1 件の記事を読むところ。 */
-export function Reader({ id, conditions }: ReaderProps) {
+export function Reader({ id, conditions, Markdown }: ReaderProps) {
   const spot = useSpot(id, conditions);
   const { data: article, outdated } = useAnswer(articleQuery(id));
   const { data: related } = useAnswer(relatedQuery(id));
@@ -56,7 +56,7 @@ export function Reader({ id, conditions }: ReaderProps) {
                 <>
                   {known && <ArticleHead article={known} />}
                   <div className="mt-6">
-                    <ArticleBody text={article?.content} />
+                    <ArticleBody text={article?.content} Markdown={Markdown} />
                   </div>
                 </>
               );
