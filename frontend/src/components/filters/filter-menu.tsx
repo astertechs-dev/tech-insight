@@ -1,8 +1,8 @@
 "use client";
 
-import { Check, ChevronDown } from "lucide-react";
+import { Check } from "lucide-react";
 import { useEffect, useRef } from "react";
-import { BUTTON_CLASSES, LOOK_CLASSES } from "../button";
+import { SummaryButton } from "../summary-button";
 import { SwitchLink } from "../switch-link";
 import type { Option } from "./options";
 
@@ -42,12 +42,7 @@ export function FilterMenu({ label, options }: { label: string; options: Option[
       onKeyDown={(event) => event.key === "Escape" && close()}
       className="group @lg:relative"
     >
-      <summary
-        className={`${BUTTON_CLASSES} ${LOOK_CLASSES.plain} cursor-pointer px-3.5 [&::-webkit-details-marker]:hidden`}
-      >
-        {label}
-        <ChevronDown size={16} aria-hidden className="text-ink-faint group-open:rotate-180" />
-      </summary>
+      <SummaryButton>{label}</SummaryButton>
       {/* 余白やスクロールバーを押すと、現在地は、押したところを囲む要素に移る。tabIndex で、一覧の中に留める */}
       <ul
         tabIndex={-1}
