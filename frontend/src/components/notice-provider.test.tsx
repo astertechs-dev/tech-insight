@@ -11,14 +11,16 @@ beforeEach(() => {
   place.path = "/articles/1/edit";
 });
 
+type ScreenProps = { text: string; retry?: { href: string; name: string } };
+
 /** `text` を伝えるボタンだけの画面 */
-function Screen({ text }: { text: string }) {
+function Screen({ text, retry }: ScreenProps) {
   const notify = useNotify();
-  return <button onClick={() => notify(text)}>伝える</button>;
+  return <button onClick={() => notify(text, retry)}>伝える</button>;
 }
 
-function open(text = "保存しました") {
-  const { rerender } = renderInApp(<Screen text={text} />);
+function open(text = "保存しました", retry?: ScreenProps["retry"]) {
+  const { rerender } = renderInApp(<Screen text={text} retry={retry} />);
   return {
     user: userEvent.setup(),
     move: (path: string, text = "保存しました") => {
@@ -44,6 +46,17 @@ describe("NoticeProvider", () => {
     await user.click(within(area()).getByRole("button", { name: "お知らせを閉じる" }));
     expect(area()).toHaveTextContent(/^$/);
     expect(area()).toHaveFocus();
+  });
+
+  it("やり直せる画面があれば、開くリンクを添える。開いたら、お知らせは閉じる", async () => {
+    const retry = { href: "#edit", name: "編集する画面を開く" };
+    const { user } = open("保存できませんでした。", retry);
+    await user.click(send());
+
+    const link = within(area()).getByRole("link", { name: "編集する画面を開く" });
+    expect(link).toHaveAttribute("href", "#edit");
+    await user.click(link);
+    expect(area()).toHaveTextContent(/^$/);
   });
 
   it("伝えてから移った先でも見せ、そこを離れたら消す", async () => {

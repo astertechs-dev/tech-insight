@@ -8,7 +8,7 @@ import { type ApiError, isConflict } from "@/lib/api/error";
 import { putArticle } from "@/lib/api/mutations";
 import { articleQuery } from "@/lib/api/queries";
 import type { ArticleDetail } from "@/lib/api/schema";
-import { hrefWith, parseConditions } from "@/lib/conditions";
+import { editHref, hrefWith, parseConditions } from "@/lib/conditions";
 import { type Draft, draftOf, EMPTY_DRAFT, isSame, toUpdate, type Written } from "@/lib/draft";
 import { compare, merge, type Merged, settle } from "@/lib/merge";
 import { Answer, useAnswer } from "../answer";
@@ -91,7 +91,10 @@ export function EditArticle({ id }: { id: number }) {
     });
     if (done) notify(notice);
     else if (!store.read().watched)
-      notify("保存できませんでした。変更は、編集する画面に残っています。", true);
+      notify("保存できませんでした。変更は残っています。", {
+        href: editHref({ ...conditions, article: id }),
+        name: "編集する画面を開く",
+      });
   }
 
   async function send(draft: Draft, article: ArticleDetail) {

@@ -44,7 +44,10 @@ export function NewArticle() {
     );
     if (done) notify("公開しました");
     else if (!store.read().watched)
-      notify("公開できませんでした。書きかけは、書く画面に残っています。", true);
+      notify("公開できませんでした。書きかけは残っています。", {
+        href: "/articles/new",
+        name: "書く画面を開く",
+      });
   }
 
   const started = draft.title || draft.content || draft.category || draft.published_at;

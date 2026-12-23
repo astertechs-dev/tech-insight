@@ -200,9 +200,9 @@ describe("EditArticle", () => {
   );
 
   it.each([
-    ["保存できたら、", save, "保存しました"],
-    ["保存できなくても、", () => Response.error(), "保存できませんでした"],
-  ])("%s返事を待つ間に移ったほかの画面で伝える", async (_, answer, text) => {
+    ["保存できたら、", save, "保存しました", []],
+    ["保存できなくても、", () => Response.error(), "保存できませんでした", ["編集する画面を開く"]],
+  ])("%s返事を待つ間に移ったほかの画面で伝える", async (_, answer, text, links) => {
     const waiting = deferred<void>();
     put.mockImplementation(async (update) => {
       await waiting.promise;
@@ -215,6 +215,11 @@ describe("EditArticle", () => {
     waiting.resolve();
 
     await waitFor(() => expect(notice()).toHaveTextContent(text));
+    const shown = within(notice()).queryAllByRole("link");
+    expect(shown.map(({ textContent }) => textContent)).toEqual(links);
+    for (const link of shown) {
+      expect(link).toHaveAttribute("href", "/articles/7/edit?category=DevOps");
+    }
     expect(router.replace).not.toHaveBeenCalled();
   });
 

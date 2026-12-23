@@ -142,6 +142,30 @@ test("ほかの人が、同じところを先に直していたら、両方の�
   await expect(reader(page)).toContainText("ログが出てから待つ。 60 秒だけ待つ。");
 });
 
+test("返事を待つ間に移った先で、保存できなかったと分かっても、続きを書く画面に戻れる", async ({
+  page,
+  post,
+}) => {
+  const path = await post("題名", CONTENT);
+  let fail = () => {};
+  await page.route(`**/api/v1${path}`, (route) => {
+    if (route.request().method() !== "PUT") return route.continue();
+    fail = () => void route.abort();
+  });
+  await page.goto(`${path}/edit?sort=oldest`);
+  await title(page).fill("新しい題名");
+  await button(page, "保存する").click();
+  await link(page, "記事に戻る").click();
+  await expect(heading(page)).toHaveText("題名");
+  fail();
+
+  await expect(notice(page)).toContainText("保存できませんでした");
+  await link(page, "編集する画面を開く").click();
+  await expect(page).toHaveURL(`${path}/edit?sort=oldest`);
+  await expect(title(page)).toHaveValue("新しい題名");
+  await expect(notice(page)).toHaveText("");
+});
+
 test("狭い画面でも、横にはみ出さずに、編集して、両方の内容を見比べられる", async ({
   page,
   request,

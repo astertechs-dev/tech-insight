@@ -140,6 +140,10 @@ describe("NewArticle", () => {
     rerender(null);
     answer.resolve(refuse({ author: "長すぎます" }));
     await waitFor(() => expect(notice()).toHaveTextContent("公開できませんでした"));
+    expect(screen.getByRole("link", { name: "書く画面を開く" })).toHaveAttribute(
+      "href",
+      "/articles/new",
+    );
     expect(kept()).toMatchObject(WRITTEN);
 
     rerender(<NewArticle />);

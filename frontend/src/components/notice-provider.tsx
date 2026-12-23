@@ -1,20 +1,22 @@
 "use client";
 
 import { CircleAlert, CircleCheck, X } from "lucide-react";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, type ReactNode, use, useCallback, useState } from "react";
 import { KeepPlace } from "./keep-place";
 
 type Notice = {
   text: string;
-  failed: boolean;
+  /** うまくいかなかったときに、続きをする画面へのリンク */
+  retry?: { href: string; name: string };
   /** 見せている画面。まだ見せていなければ、ない */
   path?: string;
   /** 伝えた後に、ほかの画面へ移ったか */
   moved?: boolean;
 };
 
-type Notify = (text: string, failed?: boolean) => void;
+type Notify = (text: string, retry?: Notice["retry"]) => void;
 
 const NoticeContext = createContext<Notify>(() => {});
 
@@ -25,7 +27,8 @@ export const useNotify = () => use(NoticeContext);
 export function NoticeProvider({ children }: { children: ReactNode }) {
   const path = usePathname();
   const [notice, setNotice] = useState<Notice>();
-  const notify = useCallback<Notify>((text, failed = false) => setNotice({ text, failed }), []);
+  const notify = useCallback<Notify>((text, retry) => setNotice({ text, retry }), []);
+  const close = () => setNotice(undefined);
 
   // 読む前に消えないように、時間では消さない。
   // 保存や削除が終わると、たいていはすぐに画面を移るので、移った先でも見せ、そこを離れたら消す
@@ -33,7 +36,7 @@ export function NoticeProvider({ children }: { children: ReactNode }) {
     setNotice(notice.moved ? undefined : { ...notice, path, moved: notice.path !== undefined });
   }
 
-  const Icon = notice?.failed ? CircleAlert : CircleCheck;
+  const Icon = notice?.retry ? CircleAlert : CircleCheck;
   return (
     <NoticeContext value={notify}>
       <KeepPlace
@@ -52,15 +55,26 @@ export function NoticeProvider({ children }: { children: ReactNode }) {
             <Icon
               size={18}
               aria-hidden
-              className={`flex-none ${notice.failed ? "text-danger" : "text-ink-muted"}`}
+              className={`flex-none ${notice.retry ? "text-danger" : "text-ink-muted"}`}
             />
           )}
           {/* 文字だけを読み上げる。先に置いておかないと、読み上げられないことがある */}
-          <p aria-live="polite">{notice?.text}</p>
+          <p aria-live="polite">
+            {notice?.text}
+            {notice?.retry && (
+              <Link
+                href={notice.retry.href}
+                onClick={close}
+                className="inline-block font-bold underline underline-offset-3"
+              >
+                {notice.retry.name}
+              </Link>
+            )}
+          </p>
           {notice && (
             <button
               type="button"
-              onClick={() => setNotice(undefined)}
+              onClick={close}
               aria-label="お知らせを閉じる"
               title="お知らせを閉じる"
               className="grid size-control flex-none place-items-center rounded-control text-ink-muted hover:bg-control hover:text-ink"
