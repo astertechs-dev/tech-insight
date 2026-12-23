@@ -25,6 +25,8 @@ def find_related(session: Session, embedder: Embedder, article_id: int) -> Relat
     content_key = session.scalar(select(Article.content_key).where(Article.id == article_id))
     if content_key is None:
         raise ArticleNotFoundError
+    # 先に数える。後で数えると、間に計算の済んだ記事が、結果にも件数にも出ないことがある
+    pending = len(find_missing(session, embedder.name))
     same_content = (Article.content_key == content_key, Article.id != article_id)
     rows = session.execute(
         select(*SUMMARY)
@@ -39,7 +41,7 @@ def find_related(session: Session, embedder: Embedder, article_id: int) -> Relat
         same_content_total=session.scalars(
             select(func.count()).select_from(Article).where(*same_content)
         ).one(),
-        pending=len(find_missing(session, embedder.name)),
+        pending=pending,
     )
 
 
