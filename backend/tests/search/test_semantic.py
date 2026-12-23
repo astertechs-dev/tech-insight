@@ -99,6 +99,23 @@ def test_fewer_articles_are_near_when_all_are_about_equally_close(
     assert search(client)["near"] == {"count": 2, "threshold": 0.78}
 
 
+def test_short_article_does_not_decide_what_is_near(client: TestClient, add: AddArticle) -> None:
+    """短い記事が飛び抜けて近くても、次に近い記事を基準にする。"""
+    add("0.902", content="あ" * 33)  # 99 バイト
+    add("0.802", content="あ" * 33 + "a")
+    add("0.772")
+    add("0.302")
+
+    assert search(client)["near"] == {"count": 3, "threshold": 0.75}
+
+
+def test_short_article_is_near_when_it_is_the_only_one(client: TestClient, add: AddArticle) -> None:
+    add("0.802", content="短い本文")
+    add("0.377", content="長い本文" * 10)
+
+    assert search(client)["near"] == {"count": 1, "threshold": 0.75}
+
+
 def test_nothing_is_near_when_the_best_article_is_far(client: TestClient, add: AddArticle) -> None:
     """近い記事がなくても、近い順の一覧は返す。"""
     add("0.377")
@@ -142,7 +159,7 @@ def test_distribution_covers_every_article_even_when_filtered(
     client: TestClient, add: AddArticle
 ) -> None:
     add("0.802", category="Backend")
-    add("0.801", category="Backend", content="別の本文")
+    add("0.801", category="Backend", content="長い本文" * 10)
     add("0.797", category="Frontend")
     add("0.782", category="Backend")
 
