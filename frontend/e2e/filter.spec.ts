@@ -59,6 +59,25 @@ test("開いた一覧の余白を押しても閉じず、Esc キーで閉じる"
   await expect(link(page, "Sato 120 件")).toBeHidden();
 });
 
+test("幅 320px の画面で文字を 2 倍に拡大しても、名前と件数が欠けない", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/?author=Takahashi");
+  await page.addStyleTag({ content: "html { font-size: 200% }" });
+  await menu(page, "著者").click();
+
+  const choices = page.getByRole("link").and(page.locator("[aria-label=カテゴリ] *, details *"));
+  await expect(choices).toHaveCount(4 + 8);
+  const cut = await choices
+    .locator("span:not(.sr-only)")
+    .evaluateAll((parts) =>
+      parts
+        .filter((part) => part.scrollWidth > part.clientWidth + 1)
+        .map((part) => part.textContent),
+    );
+  expect(cut).toEqual([]);
+  expect(await width(page)).toBe(320);
+});
+
 test("幅 320px の画面で、選択肢の名前が長くても、横にはみ出さない", async ({ page }) => {
   const category = "長いカテゴリ".repeat(8);
   const author = "長い著者の名前".repeat(14);

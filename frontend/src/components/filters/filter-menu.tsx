@@ -59,20 +59,22 @@ export function FilterMenu({ label, options }: { label: string; options: Option[
               href={href}
               onClick={close}
               aria-current={chosen ? "true" : undefined}
-              className="grid min-h-control grid-cols-[minmax(0,1fr)_3.5rem_4.5rem] items-center gap-2 rounded-control px-2.5 text-ui hover:bg-hover aria-[current=true]:font-bold"
+              className="flex min-h-control flex-wrap items-center gap-x-2 rounded-control px-2.5 py-1 text-ui hover:bg-hover aria-[current=true]:font-bold"
             >
-              <span className="flex items-center gap-1.5">
+              <span className="flex min-w-0 flex-auto items-center gap-1.5">
                 <span className="truncate">{name}</span>
                 {chosen && <Check size={16} aria-hidden className="flex-none" />}
               </span>
-              <span aria-hidden className="h-1.25 rounded-full bg-control">
-                <span
-                  style={{ width: `${(count / most) * 100}%` }}
-                  className="block h-full rounded-full bg-ink-faint"
-                />
-              </span>
-              <span className="text-right text-data text-ink-muted tabular-nums">
-                {count.toLocaleString("ja-JP")} 件
+              <span className="ml-auto flex min-w-0 items-center gap-2">
+                <span aria-hidden className="h-1.25 w-14 rounded-full bg-control">
+                  <span
+                    style={{ width: `${(count / most) * 100}%` }}
+                    className="block h-full rounded-full bg-ink-faint"
+                  />
+                </span>
+                <span className="min-w-18 flex-none text-right text-data text-ink-muted tabular-nums">
+                  {count.toLocaleString("ja-JP")} 件
+                </span>
               </span>
             </SwitchLink>
           </li>

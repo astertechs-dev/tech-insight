@@ -13,7 +13,7 @@ export function CategoryStrip({ options }: { options: Option[] }) {
     <div className="overflow-hidden rounded-card border border-line bg-panel">
       <ul
         aria-label="カテゴリ"
-        className="-mt-px -ml-px grid grid-cols-2 @xl:grid-cols-[repeat(auto-fit,minmax(8rem,1fr))]"
+        className="-mt-px -ml-px grid @3xs:grid-cols-2 @xl:grid-cols-[repeat(auto-fit,minmax(8rem,1fr))]"
       >
         {options.map((option) => (
           <li key={option.name} className="min-w-0 border-t border-l border-line">
