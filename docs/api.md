@@ -9,6 +9,27 @@ JSON でやり取りする REST API である。起動すると、http://localho
 | `GET /healthz` | API が動いているか         | 200                   |
 | `GET /readyz`  | データベースを使える状態か | 200。使えなければ 503 |
 
+## エラー
+
+どのエラーも、[RFC 9457](https://www.rfc-editor.org/rfc/rfc9457.html) の形（`application/problem+json`）で返す。`title` と `detail` は、画面にそのまま出せる文章にしてある。
+
+```json
+{
+  "type": "/problems/invalid-input",
+  "title": "入力に間違いがあります",
+  "status": 422,
+  "detail": "それぞれの項目を直して、もう一度送ってください。",
+  "errors": [{ "field": "title", "message": "200 文字以内で入力してください" }]
+}
+```
+
+| `type`                           | 状態 | いつ返すか                                              |
+| -------------------------------- | ---- | ------------------------------------------------------- |
+| `/problems/invalid-input`        | 422  | 入力に間違いがある。`errors` に、項目ごとの理由を並べる |
+| `/problems/database-unavailable` | 503  | データベースが止まっているか、混み合っている            |
+| `/problems/unexpected`           | 500  | 予期しないエラー。`detail` に、ログを探す番号を入れる   |
+| `about:blank`                    | 4xx  | URL、操作、文字コードのどれかが間違っている             |
+
 ## ログ
 
 要求 1 件につき 1 行で、操作、URL、結果、かかった時間を残す。応答には必ず `X-Request-ID` を付け、同じ番号をログのどの行にも付ける。エラーの連絡を受けたときに、その 1 件の記録を、原因の行まで探せる。
