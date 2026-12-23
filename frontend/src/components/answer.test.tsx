@@ -23,11 +23,14 @@ function Total() {
 }
 
 function renderTotal() {
+  const client = createQueryClient();
   render(
-    <QueryClientProvider client={createQueryClient()}>
+    <QueryClientProvider client={client}>
+      <input />
       <Total />
     </QueryClientProvider>,
   );
+  return client;
 }
 
 const unreachable = new TypeError("fetch failed");
@@ -65,6 +68,28 @@ describe("Answer", () => {
     fetch.mockResolvedValueOnce(answer());
     await userEvent.keyboard("{Enter}");
     expect((await screen.findByText("1000 件")).parentElement).toHaveFocus();
+  });
+
+  it("ボタンを押す前に自動で受け取れたときも、ボタンにいた人の現在地を保つ", async () => {
+    fetch.mockRejectedValueOnce(unreachable).mockResolvedValueOnce(answer());
+    const client = renderTotal();
+    (await screen.findByRole("button", { name: "もう一度試す" })).focus();
+
+    void client.refetchQueries();
+
+    expect((await screen.findByText("1000 件")).parentElement).toHaveFocus();
+  });
+
+  it("自動で受け取れても、ほかの場所を操作している人の現在地は動かさない", async () => {
+    fetch.mockRejectedValueOnce(unreachable).mockResolvedValueOnce(answer());
+    const client = renderTotal();
+    await screen.findByRole("alert");
+    screen.getByRole("textbox").focus();
+
+    void client.refetchQueries();
+
+    await screen.findByText("1000 件");
+    expect(screen.getByRole("textbox")).toHaveFocus();
   });
 
   it("ブラウザーがオフラインだと判断していても、待ち続けずに理由を伝える", async () => {
