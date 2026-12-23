@@ -1,3 +1,4 @@
+import { inspect } from "node:util";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { GET, POST } from "./route";
 
@@ -32,7 +33,11 @@ describe("API への受け渡し", () => {
     expect(await response.json()).toEqual({ id: 1 });
   });
 
-  it("API につながらないときは、理由を返し、検索した語をログに残さない", async () => {
+  it.each([
+    ["API につながらない", "http://api:8000", "fetch failed"],
+    ["API の場所の設定が間違っている", "api:8000", "API_ORIGIN"],
+  ])("%sときは、理由を返し、検索した語をログに残さない", async (_, origin, cause) => {
+    vi.stubEnv("API_ORIGIN", origin);
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     fetch.mockRejectedValue(new TypeError("fetch failed"));
 
@@ -42,8 +47,8 @@ describe("API への受け渡し", () => {
 
     expect(response.status).toBe(502);
     expect(await response.json()).toMatchObject({ title: "API から返事がありません", status: 502 });
-    expect(log).toHaveBeenCalledOnce();
-    expect(String(log.mock.calls)).not.toContain("himitsu");
+    expect(inspect(log.mock.calls)).toContain(cause);
+    expect(inspect(log.mock.calls)).not.toContain("himitsu");
   });
 
   it("使う人が待たずにやめたら、API の呼び出しもやめ、失敗としては記録しない", async () => {
