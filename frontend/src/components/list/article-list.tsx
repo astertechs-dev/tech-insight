@@ -6,6 +6,7 @@ import type { ArticlePage, ArticleSummary } from "@/lib/api/schema";
 import { publishedOn } from "@/lib/article";
 import { chosenFilters, type Conditions, hrefWith, NO_FILTERS } from "@/lib/conditions";
 import { Answer } from "../answer";
+import { Filters } from "../filters/filters";
 import { PageTitle } from "../page-title";
 import { SwitchLink } from "../switch-link";
 import { ArticleRow } from "./article-row";
@@ -36,7 +37,8 @@ export function ArticleList({ conditions }: { conditions: Conditions }) {
       <Answer query={articlesQuery(conditions)}>
         {(list) => (
           <>
-            <p role="status" className="mt-1 text-ui text-ink-faint">
+            {list && <Filters facets={list.facets} conditions={conditions} />}
+            <p role="status" className="mt-4 text-ui text-ink-faint">
               {list ? describe(list, list.conditions) : "記事を読み込んでいます…"}
             </p>
             {list && list.items.length > 0 && (
