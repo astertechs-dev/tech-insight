@@ -20,8 +20,10 @@ finish() {
   exit "$status"
 }
 
-mkdir -p artifacts
-docker compose down --volumes # 途中で止めた前回の残りを片付ける
+# 前回の記録と、途中で止めたときの残りを片付ける
+rm -rf artifacts
+mkdir artifacts
+docker compose down --volumes
 trap finish EXIT
 
 docker compose up --build --wait
