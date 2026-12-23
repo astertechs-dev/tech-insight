@@ -161,7 +161,7 @@ describe("NewArticle", () => {
     const { user } = open(WRITTEN);
     await user.click(publish());
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("API から返事がありません");
+    expect(await screen.findByRole("alert")).toHaveTextContent("公開できたか、分かりません");
     expect(body()).toHaveValue("本文");
   });
 
