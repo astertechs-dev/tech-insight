@@ -128,6 +128,19 @@ test("セルの足りない行を、空のセルで埋めない。寄せる向�
   ]);
 });
 
+test("段落や箇条書きなどに、元の文章の何行目にあたるかを付ける", () => {
+  show("# 題", "", "1 行目", "2 行目", "", "- 項目", "", "```", "a", "```");
+  show("| 列 |", "| --- |", "| 値 |", "", "> 引用");
+
+  const lines = [...document.querySelectorAll<HTMLElement>("[data-first-line]")].map(
+    ({ tagName, dataset }) => `${tagName} ${dataset.firstLine}-${dataset.lastLine}`,
+  );
+  expect(lines).toEqual([
+    ...["H2 1-1", "P 3-4", "LI 6-6", "PRE 8-10"],
+    ...["TR 1-1", "TR 3-3", "BLOCKQUOTE 5-5", "P 5-5"],
+  ]);
+});
+
 test("目次から、本文の見出しへ移れる。URL は変えない", async () => {
   const user = userEvent.setup();
   show("[例](#設定の例) [2 つ目](#戻し方-1) [ない](#ない見出し) [誤り](#%zz)");

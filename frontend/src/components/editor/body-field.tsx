@@ -1,8 +1,9 @@
 import { ExternalLink } from "lucide-react";
-import { useId } from "react";
+import { useId, useState } from "react";
 import { Choice } from "../choice";
 import { SEGMENTS_CLASSES } from "../segments";
 import { Mistake } from "./field";
+import { lineAt } from "./follow";
 import { Preview } from "./preview";
 
 const GUIDE_URL =
@@ -27,6 +28,10 @@ type BodyFieldProps = {
 /** 本文を Markdown で書く欄。読む人からの見え方を、横に並べる。幅がなければ、切り替えて見る。 */
 export function BodyField({ value, onChange, error, side, onTurn }: BodyFieldProps) {
   const id = useId();
+  /** 書いているところの行。書き始めるまでは、先頭 */
+  const [line, setLine] = useState(1);
+  const locate = ({ value, selectionEnd }: HTMLTextAreaElement) =>
+    setLine(lineAt(value, selectionEnd));
 
   return (
     <div className="@container rounded-card border border-line">
@@ -67,7 +72,11 @@ export function BodyField({ value, onChange, error, side, onTurn }: BodyFieldPro
           aria-invalid={Boolean(error)}
           aria-describedby={error && `${id}-error`}
           value={value}
-          onChange={(event) => onChange(event.target.value)}
+          onChange={({ currentTarget }) => {
+            onChange(currentTarget.value);
+            locate(currentTarget); // キーもマウスも使わずに書き換わると、onSelect は呼ばれない
+          }}
+          onSelect={({ currentTarget }) => locate(currentTarget)}
           spellCheck={false}
           className={`h-writing min-h-40 w-full resize-y px-4 py-3.5 font-mono text-field focus:inset-ring-2 focus:inset-ring-focus focus:outline-hidden aria-[invalid=true]:not-focus:inset-ring aria-[invalid=true]:not-focus:inset-ring-danger @3xl:block ${side === "source" ? "block" : "hidden"}`}
         />
@@ -75,7 +84,7 @@ export function BodyField({ value, onChange, error, side, onTurn }: BodyFieldPro
         <div
           className={`relative h-writing border-line @3xl:block @3xl:h-auto @3xl:border-l ${side === "result" ? "block" : "hidden"}`}
         >
-          <Preview text={value} />
+          <Preview text={value} line={line} shown={side === "result"} />
         </div>
       </div>
       <div className="flex flex-wrap justify-between gap-x-4 rounded-b-card border-t border-line px-4 py-2 text-data text-ink-faint">

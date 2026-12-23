@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { expectAccessible } from "./accessibility";
-import { heading, link, reader, results, rows, tabTo, test, width } from "./support";
+import { heading, link, reader, results, rows, tabTo, test, top, width } from "./support";
 
 const title = (page: Page) => page.getByRole("textbox", { name: "タイトル" });
 const body = (page: Page) => page.getByRole("textbox", { name: "本文" });
@@ -148,6 +148,31 @@ test("API から返事がなければ理由を伝え、書いたものを残す"
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/articles\/\d+$/);
   discard(new URL(page.url()).pathname);
+});
+
+test("長い本文でも、書いているところが、仕上がりの中でも見える", async ({ page }) => {
+  await page.goto("/articles/new");
+  const sections = Array.from({ length: 40 }, (_, i) => `## 節 ${i}\n\n${"長い段落。".repeat(60)}`);
+  await body(page).fill(sections.join("\n\n") + "\n\n最後の行");
+  await expect(preview(page).getByText("最後の行")).toBeInViewport({ ratio: 1 });
+
+  // 途中へ移っても、付いてくる
+  await body(page).press("ControlOrMeta+Home");
+  await expect(preview(page).getByRole("heading", { name: "節 0", exact: true })).toBeInViewport();
+  await body(page).evaluate((field: HTMLTextAreaElement) => {
+    const position = field.value.indexOf("## 節 20");
+    field.setSelectionRange(position, position);
+  });
+  await page.keyboard.press("ArrowRight");
+  const middle = preview(page).getByRole("heading", { name: "節 20", exact: true });
+  await expect(middle).toBeInViewport({ ratio: 1 });
+
+  // 見えている間は、書いても動かさない
+  const height = await top(middle);
+  await page.keyboard.press("End");
+  await page.keyboard.type("を書き足した");
+  await expect(middle).toHaveCount(0);
+  expect(await top(preview(page).getByRole("heading", { name: "節 20を書き足した" }))).toBe(height);
 });
 
 test("左右に並ばない画面では、書くことと、見え方を見ることを切り替える", async ({ page }) => {

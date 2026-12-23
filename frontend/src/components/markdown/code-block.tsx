@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react";
+import { type ComponentProps, lazy, Suspense } from "react";
 import { CopyButton } from "../copy-button";
 
 /** コードのある記事を開いたときにだけ読み込む。読み込めなくても、色が付かないだけで、コードは読める。 */
@@ -8,14 +8,14 @@ const HighlightedCode = lazy(() =>
   })),
 );
 
-type CodeBlockProps = {
+type CodeBlockProps = ComponentProps<"pre"> & {
   code: string;
   language?: string;
   file?: string;
 };
 
 /** コードを、暗い面に置いて見せる。長い行は折り返さず、横に送って読む。 */
-export function CodeBlock({ code, language, file }: CodeBlockProps) {
+export function CodeBlock({ code, language, file, ...props }: CodeBlockProps) {
   const name = file || language;
 
   return (
@@ -34,6 +34,7 @@ export function CodeBlock({ code, language, file }: CodeBlockProps) {
         </CopyButton>
       </div>
       <pre
+        {...props}
         role="group"
         aria-label={name ? `コード（${name}）` : "コード"}
         tabIndex={0} // マウスがなくても、横に送れるようにする
