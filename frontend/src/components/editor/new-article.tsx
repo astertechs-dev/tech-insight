@@ -8,7 +8,7 @@ import { useState, useSyncExternalStore } from "react";
 import type { ApiError } from "@/lib/api/error";
 import { postArticle } from "@/lib/api/mutations";
 import type { ArticleDetail } from "@/lib/api/schema";
-import { type Draft, DraftStore, EMPTY_DRAFT, toInput } from "@/lib/draft";
+import { type Draft, DraftStore, toInput } from "@/lib/draft";
 import { Button, BUTTON_CLASSES, LOOK_CLASSES } from "../button";
 import { Main } from "../main";
 import { PageTitle } from "../page-title";
@@ -17,10 +17,9 @@ import { ArticleForm, type Refusal } from "./article-form";
 /** 新しい記事を書いて、公開する画面。 */
 export function NewArticle() {
   const [store] = useState(() => new DraftStore("new"));
-  const kept = useSyncExternalStore(store.watch, store.read, () => undefined);
+  const writing = useSyncExternalStore(store.watch, store.read, () => undefined);
+  const { draft, cleared, saved } = writing ?? {};
   const [refusal, setRefusal] = useState<Refusal>();
-  /** 消したもの。次に何かを書くまでは、元に戻せる */
-  const [cleared, setCleared] = useState<Draft>();
   const router = useRouter();
   const client = useQueryClient();
 
@@ -41,18 +40,11 @@ export function NewArticle() {
     });
   }
 
-  function change(changes: Partial<Draft>) {
-    store.write(changes);
-    setCleared(undefined);
-  }
-
   function clear() {
-    setCleared(store.read().draft);
     setRefusal(undefined);
-    store.write(EMPTY_DRAFT);
+    store.clear();
   }
 
-  const draft = kept?.draft;
   const started = draft && (draft.title || draft.content || draft.category || draft.published_at);
 
   return (
@@ -61,7 +53,7 @@ export function NewArticle() {
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div>
           <h1 className="text-head">記事を書く</h1>
-          {kept?.saved === false ? (
+          {saved === false ? (
             <p role="alert" className="mt-1 flex items-center gap-1.5 text-ui text-danger">
               <CircleAlert size={15} aria-hidden className="flex-none" />
               このブラウザーには、書きかけを残せません。閉じると消えます。
@@ -74,7 +66,7 @@ export function NewArticle() {
         </div>
         <div className="flex flex-wrap gap-2">
           {cleared ? (
-            <Button onClick={() => change(cleared)}>消したものを元に戻す</Button>
+            <Button onClick={() => store.write(cleared)}>消したものを元に戻す</Button>
           ) : (
             started && <Button onClick={clear}>すべて消す</Button>
           )}
@@ -85,7 +77,7 @@ export function NewArticle() {
       </div>
       <ArticleForm
         draft={draft}
-        onChange={change}
+        onChange={(changes) => store.write(changes)}
         refusal={refusal}
         // 公開できたら、記事が開くまで、続けて押せないままにする
         sending={publishing.isPending || publishing.isSuccess}

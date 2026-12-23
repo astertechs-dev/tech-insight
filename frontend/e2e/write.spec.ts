@@ -86,7 +86,7 @@ test("書きかけは、再読み込みしても、閉じて開き直しても�
   await expect(title(first)).toHaveValue("書き直した題名");
 });
 
-test("すべて消しても、次に何かを書くまでは、元に戻せる", async ({ page }) => {
+test("すべて消しても、次に何かを書くまでは、元に戻せる", async ({ page, context }) => {
   await page.goto("/articles/new");
   await expect(button(page, "すべて消す")).toHaveCount(0); // 消すものがない
   await title(page).fill("題名");
@@ -95,16 +95,21 @@ test("すべて消しても、次に何かを書くまでは、元に戻せる",
   await button(page, "すべて消す").press("Enter");
   await expect(title(page)).toHaveValue("");
   await expect(category(page, "Backend")).not.toBeChecked();
-  await expect(button(page, "消したものを元に戻す")).toBeFocused();
-  await page.keyboard.press("Enter");
+  const restore = button(page, "消したものを元に戻す");
+  await expect(restore).toBeFocused();
+  await page.reload(); // 画面を開き直しても、まだ戻せる
+  await restore.press("Enter");
   await expect(title(page)).toHaveValue("題名");
   await expect(category(page, "Backend")).toBeChecked();
 
+  // ほかのタブで書いたときも、それを消してしまわないように、戻せなくする
   await button(page, "すべて消す").click();
-  await title(page).fill("別の題名");
-  await expect(button(page, "消したものを元に戻す")).toHaveCount(0);
-  await page.reload();
+  await expect(restore).toBeVisible();
+  const other = await context.newPage();
+  await other.goto("/articles/new");
+  await title(other).fill("別の題名");
   await expect(title(page)).toHaveValue("別の題名");
+  await expect(restore).toHaveCount(0);
 });
 
 test("足りない項目があれば、それぞれの欄のそばで伝え、最初の欄へ移る", async ({ page }) => {

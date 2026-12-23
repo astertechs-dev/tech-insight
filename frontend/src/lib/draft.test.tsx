@@ -64,6 +64,18 @@ describe("DraftStore", () => {
     expect(notify).toHaveBeenCalledTimes(3);
   });
 
+  it("すべて消しても、次に何かを書くまでは、開き直しても元に戻せる", () => {
+    const store = new DraftStore("new");
+    store.write(WRITTEN);
+    store.clear();
+    expect(new DraftStore("new").read()).toMatchObject({ draft: EMPTY_DRAFT, cleared: WRITTEN });
+
+    store.watch(vi.fn());
+    new DraftStore("new").write({ title: "ほかのタブで書いた題名" });
+    notifyFromOtherTab("draft:new");
+    expect(store.read().cleared).toBeUndefined();
+  });
+
   it("残せないときは、そう答え、書いたものは持っておく", () => {
     vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
       throw new DOMException("いっぱい", "QuotaExceededError");
@@ -85,18 +97,22 @@ describe("DraftStore", () => {
 });
 
 describe("残っていたものが壊れているとき", () => {
-  it.each(["{", "null", "[]", '"文字"'])("%s なら、何も書いていないところから始める", (kept) => {
-    localStorage.setItem("draft:new", kept);
+  it.each(["{", "null", "[]", '"文字"', '{"draft":null}', '{"draft":"文字","cleared":null}'])(
+    "%s なら、何も書いていないところから始める",
+    (kept) => {
+      localStorage.setItem("draft:new", kept);
 
-    expect(new DraftStore("new").read()).toEqual({ draft: EMPTY_DRAFT, saved: true });
-  });
+      expect(new DraftStore("new").read()).toEqual({ draft: EMPTY_DRAFT, saved: true });
+    },
+  );
 
   it("文字ではない項目と、知らない項目は捨てる", () => {
     const kept = { ...WRITTEN, content: null, category: 3, slug: "x" };
-    localStorage.setItem("draft:new", JSON.stringify(kept));
+    localStorage.setItem("draft:new", JSON.stringify({ draft: kept, cleared: kept }));
 
-    const { draft } = new DraftStore("new").read();
+    const { draft, cleared } = new DraftStore("new").read();
     expect(draft).toEqual({ ...WRITTEN, content: "", category: "" });
+    expect(cleared).toEqual(draft);
   });
 });
 
