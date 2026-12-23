@@ -95,6 +95,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/search/keyword": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 語を含む記事を探す */
+        get: operations["search_by_keyword_api_v1_search_keyword_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -287,6 +304,48 @@ export interface components {
             status: "ok";
         };
         /**
+         * Highlight
+         * @description 探した語に一致した部分で区切った文章。順につなげると、元の文章になる。
+         */
+        Highlight: {
+            /** Title */
+            title: components["schemas"]["TextPart"][];
+            /**
+             * Excerpt
+             * @description 本文のうち、最初に一致した箇所の前後
+             */
+            excerpt: components["schemas"]["TextPart"][];
+        };
+        /** KeywordHit */
+        KeywordHit: {
+            article: components["schemas"]["ArticleSummary"];
+            highlight: components["schemas"]["Highlight"];
+            /**
+             * Same Content
+             * @description 題名も本文も同じ、ほかの記事の件数
+             */
+            same_content: number;
+        };
+        /**
+         * KeywordResults
+         * @description 見つかった記事。題名も本文も同じ記事は、いちばん新しい 1 件にまとめる。
+         */
+        KeywordResults: {
+            /** Items */
+            items: components["schemas"]["KeywordHit"][];
+            /**
+             * Total
+             * @description まとめた後の、全部の件数
+             */
+            total: number;
+            /** Page */
+            page: number;
+            /** Per Page */
+            per_page: number;
+            /** @description 件数は、どれも `total` と同じ数え方 */
+            facets: components["schemas"]["ArticleFacets"];
+        };
+        /**
          * Problem
          * @description `title` と `detail` は、そのまま画面に出せる日本語で書く。
          */
@@ -318,6 +377,16 @@ export interface components {
              */
             errors: components["schemas"]["FieldError"][];
         };
+        /** TextPart */
+        TextPart: {
+            /** Text */
+            text: string;
+            /**
+             * Matched
+             * @description 探した語に一致した部分か
+             */
+            matched: boolean;
+        };
     };
     responses: never;
     parameters: never;
@@ -334,7 +403,11 @@ export type ArticleUpdate = components['schemas']['ArticleUpdate'];
 export type Facet = components['schemas']['Facet'];
 export type FieldError = components['schemas']['FieldError'];
 export type Health = components['schemas']['Health'];
+export type Highlight = components['schemas']['Highlight'];
+export type KeywordHit = components['schemas']['KeywordHit'];
+export type KeywordResults = components['schemas']['KeywordResults'];
 export type Problem = components['schemas']['Problem'];
+export type TextPart = components['schemas']['TextPart'];
 export type $defs = Record<string, never>;
 export interface operations {
     live_healthz_get: {
@@ -675,6 +748,57 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description 入力に間違いがある */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description データベースが応答しない */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    search_by_keyword_api_v1_search_keyword_get: {
+        parameters: {
+            query: {
+                /** @description カテゴリの名前 */
+                category?: string | null;
+                /** @description 著者の名前 */
+                author?: string | null;
+                /** @description 公開した年。日本時間で数える */
+                year?: number | null;
+                /** @description 探す語。空白で区切ると、すべての語を含む記事を探す */
+                q: string;
+                /** @description 何ページ目か */
+                page?: number;
+                /** @description 1 ページの件数 */
+                per_page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeywordResults"];
                 };
             };
             /** @description 入力に間違いがある */
