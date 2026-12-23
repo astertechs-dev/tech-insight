@@ -97,8 +97,8 @@ def embedder() -> FakeEmbedder:
 
 @pytest.fixture
 def client(settings: Settings, embedder: FakeEmbedder, empty_tables: None) -> Iterator[TestClient]:
-    """記事が 1 件もないデータベースを使う API。"""
-    with TestClient(create_app(settings, embedder)) as client:
+    """記事が 1 件もないデータベースを使う API。結果が毎回同じになるように、裏側の計算は止める。"""
+    with TestClient(create_app(settings, embedder, backfill=False)) as client:
         yield client
 
 
