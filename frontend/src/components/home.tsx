@@ -1,10 +1,10 @@
 "use client";
 
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import { useRef } from "react";
 import { articlesQuery } from "@/lib/api/queries";
 import { listName, parseConditions } from "@/lib/conditions";
+import { useAnswer } from "./answer";
 import { ArticleList } from "./list/article-list";
 import { Main } from "./main";
 import { ExampleQuestions } from "./search/example-questions";
@@ -16,7 +16,7 @@ export function Home() {
   const conditions = parseConditions(Object.fromEntries(useSearchParams()));
 
   // 入力欄の形は、見えている記事に合わせる。先に変えると、画面が 2 回動く
-  const { data } = useQuery({ ...articlesQuery(conditions), placeholderData: keepPreviousData });
+  const { data } = useAnswer(articlesQuery(conditions));
   const shown = data?.conditions ?? conditions;
   const asked = !!shown.q;
 

@@ -49,6 +49,29 @@ test("一覧の下のほうから質問しても、答えを上から見られ�
   await expect(results(page)).toBeFocused();
 });
 
+test("答えを受け取れなくても、質問した画面のまま、やり直せる", async ({ page }) => {
+  const answer = deferred<void>();
+  let asked = 0;
+  await page.route("**/api/v1/search/semantic*", async (route) => {
+    asked += 1;
+    if (asked < 3) return route.abort();
+    await answer.promise;
+    await route.continue();
+  });
+  await page.goto("/");
+  await link(page, SLOW).click();
+  await expect(results(page).getByRole("alert")).toBeVisible();
+
+  await box(page).press("Enter"); // 同じ質問をもう一度送る
+  await expect.poll(() => asked).toBe(2);
+  await page.getByRole("button", { name: "もう一度試す" }).click();
+  await expect(page.getByRole("button", { name: "試しています…" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`「${SLOW}」に近い記事`);
+
+  answer.resolve();
+  await expect(found(page)).toBeVisible();
+});
+
 test("近い記事がなければそう伝え、頼まれたときだけ、近い順に見せる", async ({ page }) => {
   await page.goto(pathTo({ q: DINNER }));
 
