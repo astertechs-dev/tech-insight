@@ -16,6 +16,22 @@ test("1 回の操作でキーワード検索に切り替わり、「戻る」で
   await expect(mode(page, "意味")).toBeChecked();
 });
 
+test("一覧の下のほうで探し方を選んでも、次の画面を上から見られる", async ({ page }) => {
+  for (const [written, heading] of [
+    ["Redis", "「Redis」を含む記事"],
+    ["", "何を解決したいですか？"], // 質問を消したので、一覧に戻る
+  ] as const) {
+    await page.goto(pathTo({ q: "Redis" }));
+    await titles(page).last().scrollIntoViewIfNeeded();
+    await box(page).fill(written);
+    await mode(page, "キーワード").check();
+
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(heading);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    await expect(mode(page, "キーワード")).toBeFocused();
+  }
+});
+
 test("一致した語を、題名と本文の中で目立たせる", async ({ page }) => {
   await page.goto("/");
   await mode(page, "キーワード").check();

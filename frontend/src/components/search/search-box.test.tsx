@@ -45,9 +45,9 @@ describe("SearchBox", () => {
     },
   );
 
-  it("探し方を選ぶと、欄にあるものを、絞り込みを残してすぐに探し直す", async () => {
-    const { onAsk } = renderBox("/?q=Redis&category=Backend&page=2");
-    await userEvent.type(input(), " cluster");
+  it("探し方を選ぶと、欄にあるものを、絞り込みを残してすぐに探す", async () => {
+    const { onAsk } = renderBox("/?category=Backend&page=2");
+    await userEvent.type(input(), "Redis cluster");
 
     await userEvent.click(mode("キーワード"));
 
@@ -58,14 +58,23 @@ describe("SearchBox", () => {
   });
 
   it("何も書かずに探し方を選ぶと、並んでいる記事はそのままで、書き方の例が変わる", async () => {
-    const { open } = renderBox("/?category=Backend&sort=oldest");
+    const { open } = renderBox("/?category=Backend&sort=oldest&page=3");
     expect(input()).toHaveAttribute("placeholder", "例: デプロイ中にサービスを止めたくない");
 
     await userEvent.click(mode("キーワード"));
     open(window.location.href);
 
-    expect(query()).toBe("?mode=keyword&category=Backend&sort=oldest");
+    expect(query()).toBe("?mode=keyword&category=Backend&sort=oldest&page=3");
     expect(input()).toHaveAttribute("placeholder", "例: PostgreSQL");
+  });
+
+  it("質問を消して探し方を選ぶと、最初のページから一覧を見せる", async () => {
+    renderBox("/?q=Redis&page=2");
+
+    await userEvent.clear(input());
+    await userEvent.click(mode("キーワード"));
+
+    expect(query()).toBe("?mode=keyword");
   });
 
   it("「戻る」で前の探し方に戻ったあとも、もう一度選べる", async () => {

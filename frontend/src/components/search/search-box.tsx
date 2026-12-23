@@ -38,25 +38,32 @@ export function SearchBox({ conditions, compact, onAsk }: SearchBoxProps) {
     form.current?.reset();
   }, [q, mode]);
 
-  /** 欄に書いてあるものを、選んである探し方で探す。 */
-  function search() {
-    if (!form.current) return;
+  /** 欄に書いてあるものと、選んである探し方を読む。 */
+  function read() {
     // 送ったときに URL に入る名前と、同じ名前で読める
-    const fields = Object.fromEntries(new FormData(form.current)) as Record<string, string>;
-    const { q, mode } = parseConditions(fields);
-    switchTo(hrefWith(conditions, { q, mode }));
-    return q;
+    const fields = Object.fromEntries(new FormData(form.current ?? undefined));
+    const { q, mode } = parseConditions(fields as Record<string, string>);
+    return { q, mode };
   }
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (search()) onAsk();
+    const asked = read();
+    switchTo(hrefWith(conditions, asked));
+    if (asked.q) onAsk();
     else startOver();
   }
 
   /** 探し方を選ぶと、すぐに探し直す。続けて選び直せるように、現在地は動かさない。 */
   function searchAgain() {
-    if (search()) window.scrollTo(0, 0);
+    const asked = read();
+    if (asked.q || q) {
+      switchTo(hrefWith(conditions, asked));
+      window.scrollTo(0, 0);
+    } else {
+      // 質問がなければ、並ぶ記事は変わらない。見ているページも、そのままにする
+      switchTo(hrefWith(conditions, { ...asked, page: conditions.page }));
+    }
   }
 
   /** 続けて次の質問を書けるようにする。一覧に戻ると、この欄は上に留まらず、画面の外に出てしまう。 */
