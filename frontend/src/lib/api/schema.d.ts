@@ -88,7 +88,8 @@ export interface paths {
         /** 記事を書き換える */
         put: operations["update_article_api_v1_articles__article_id__put"];
         post?: never;
-        delete?: never;
+        /** 記事を削除する */
+        delete: operations["delete_article_api_v1_articles__article_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -595,6 +596,66 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ArticleDetail"];
                 };
+            };
+            /** @description 記事がない */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description 読んだ後に、記事が更新されている */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description 入力に間違いがある */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description データベースが応答しない */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_article_api_v1_articles__article_id__delete: {
+        parameters: {
+            query: {
+                /** @description 読んだときの `version`。その後に更新されていれば 409 になる */
+                version: number;
+            };
+            header?: never;
+            path: {
+                /** @description 記事の番号 */
+                article_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description 記事がない */
             404: {
