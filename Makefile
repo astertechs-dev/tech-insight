@@ -12,8 +12,13 @@ up: ## 全サービスを作り直して起動し、準備ができるまで待�
 down: ## 全サービスを止める（記事は残る）
 	docker compose down
 
+# 意味検索に使うモデルを、API のイメージから取り出す。取得する版は backend/Dockerfile で決める
+backend/model: backend/Dockerfile
+	docker build --target model --output $@ backend
+	touch $@
+
 .PHONY: setup
-setup: ## 手元で検査とテストをするための準備をする
+setup: backend/model ## 手元で検査とテストをするための準備をする
 	cd backend && uv sync --locked
 	cd frontend && npm ci
 
@@ -21,7 +26,7 @@ setup: ## 手元で検査とテストをするための準備をする
 check: check-backend check-frontend ## 静的検査とテストをすべて実行する
 
 .PHONY: check-backend
-check-backend: ## API の静的検査とテスト（Docker が要る）
+check-backend: backend/model ## API の静的検査とテスト（Docker が要る）
 	cd backend && uv run ruff format --check .
 	cd backend && uv run ruff check .
 	cd backend && uv run mypy
