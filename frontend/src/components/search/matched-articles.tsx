@@ -14,7 +14,7 @@ export function MatchedArticles({ matches, children }: MatchedArticlesProps) {
     <>
       <ol className="mt-3">
         {matches.items.map((hit) => (
-          <HitRow key={hit.article.id} hit={hit} />
+          <HitRow key={hit.article.id} hit={hit} conditions={matches.conditions} />
         ))}
       </ol>
       {children}

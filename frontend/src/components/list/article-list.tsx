@@ -91,7 +91,7 @@ function Rows({ articles, children }: RowsProps) {
     case "listing":
       return (
         <>
-          <Months articles={articles.items} />
+          <Months listing={articles} />
           {children}
         </>
       );
