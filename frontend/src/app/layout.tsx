@@ -1,16 +1,29 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
+import { cookies } from "next/headers";
 import type { ReactNode } from "react";
+import { Header } from "@/components/header";
+import { QueryProvider } from "@/components/query-provider";
+import { parseTheme, THEME_COOKIE } from "@/lib/theme";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "TechInsight",
+  title: { default: "TechInsight", template: "%s | TechInsight" },
   description: "技術記事を書いて、読んで、探せるナレッジベース",
 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export const viewport: Viewport = { colorScheme: "light dark" };
+
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
+
   return (
-    <html lang="ja">
-      <body>{children}</body>
+    <html lang="ja" data-theme={theme}>
+      <body className="font-sans text-body antialiased">
+        <QueryProvider>
+          <Header />
+          {children}
+        </QueryProvider>
+      </body>
     </html>
   );
 }

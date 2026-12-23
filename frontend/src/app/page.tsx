@@ -1,22 +1,22 @@
+import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
 import { connection } from "next/server";
-import { checkReadiness } from "@/lib/readiness";
+import { ArticleTotal } from "@/components/article-total";
+import { articlesQuery } from "@/lib/api/queries";
+import { createQueryClient } from "@/lib/query-client";
 
 export default async function HomePage() {
-  // ビルドのときではなく、開くたびに確かめる
+  // 画面を組み立てるときには API がまだ動いていないので、開かれるまで待つ
   await connection();
-  const readiness = await checkReadiness();
+  const queryClient = createQueryClient();
+  // 受け取れなくても画面は返し、続きをブラウザーに任せる。理由も、ブラウザーで受け取って伝える
+  await queryClient.prefetchQuery(articlesQuery());
 
   return (
-    <main className="mx-auto max-w-xl px-6 py-24">
-      <h1 className="text-4xl font-bold">TechInsight</h1>
-      {readiness.ready ? (
-        <p className="mt-6">画面、API、データベースがつながっています。</p>
-      ) : (
-        <div role="alert" className="mt-6">
-          <p className="font-bold">{readiness.title}</p>
-          <p className="mt-1">{readiness.detail}</p>
-        </div>
-      )}
-    </main>
+    <HydrationBoundary state={dehydrate(queryClient)}>
+      <main className="mx-auto max-w-260 px-[clamp(1rem,2.4vw,2rem)] py-16">
+        <h1 className="mb-6 text-verdict">TechInsight</h1>
+        <ArticleTotal />
+      </main>
+    </HydrationBoundary>
   );
 }

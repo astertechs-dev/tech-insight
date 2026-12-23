@@ -1,1 +1,108 @@
 @import "tailwindcss";
+@import "@fontsource/line-seed-jp/400.css";
+@import "@fontsource/line-seed-jp/700.css";
+@import "@fontsource/line-seed-jp/800.css";
+
+/*
+ * 見た目の決まり。色、書体、文字の大きさは、すべてここで決める。
+ * Tailwind にはじめからある色と大きさは消してあり、ここにないものをクラスに書くと ESLint が失敗する。
+ */
+@theme {
+  /* 色は、左が明るい配色、右が暗い配色 */
+  --color-*: initial;
+
+  /* 面 */
+  --color-ground: light-dark(#ffffff, #0d1117);
+  --color-panel: light-dark(#f6f8fa, #141a22);
+  --color-bar: light-dark(#f6f8fa, #080b10);
+  --color-inset: light-dark(#eef1f5, #080b10);
+  --color-control: light-dark(#f0f3f6, #202731);
+  --color-hover: light-dark(#f3f6f9, #1a212b);
+
+  /* 文字と線 */
+  --color-ink: light-dark(#171c23, #eff4fa);
+  --color-ink-muted: light-dark(#48525e, #b1bac6);
+  --color-ink-faint: light-dark(#5e6874, #8f99a6);
+  --color-line: light-dark(#dde3ea, #2b323c);
+  --color-line-strong: light-dark(#c6cfd9, #3d4652);
+
+  /* 役割のある色。いちばん押してほしいボタンは、色ではなく濃さで目立たせる */
+  --color-action: light-dark(#171c23, #eff4fa);
+  --color-on-action: light-dark(#ffffff, #0d1117);
+  --color-focus: light-dark(#1f5fe0, #6ea6ff);
+  --color-danger: light-dark(#b4232b, #ff8f92);
+  --color-brand: light-dark(#e8590c, #e68100);
+
+  /* 書体。太さは 3 つだけを読み込んでいる */
+  --font-*: initial;
+  --font-sans: "LINE Seed JP", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  --font-weight-*: initial;
+  --font-weight-normal: 400;
+  --font-weight-bold: 700;
+  --font-weight-extrabold: 800;
+
+  /* 文字の大きさ。行の高さ、字間、太さも、組にして決める */
+  --text-*: initial;
+  --leading-*: initial;
+  --tracking-*: initial;
+
+  --text-verdict: clamp(1.25rem, 1.1rem + 0.6vw, 1.5rem);
+  --text-verdict--line-height: 1.35;
+  --text-verdict--letter-spacing: -0.02em;
+  --text-verdict--font-weight: 800;
+
+  --text-body: 0.9375rem;
+  --text-body--line-height: 1.6;
+
+  --text-ui: 0.875rem;
+  --text-ui--line-height: 1.5;
+
+  /* 角の丸みと影 */
+  --shadow-*: initial;
+  --radius-*: initial;
+  --radius-control: 0.5rem;
+  --radius-card: 0.75rem;
+}
+
+@layer base {
+  :root {
+    color-scheme: light dark;
+    background: var(--color-ground);
+    color: var(--color-ink);
+    accent-color: var(--color-focus);
+    scrollbar-color: var(--color-line-strong) transparent;
+  }
+
+  /* 使う人が選んだ配色。選んでいなければ、OS の設定に合わせる */
+  :root[data-theme="light"] {
+    color-scheme: light;
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+    word-break: auto-phrase; /* 日本語を、文節の切れ目で折り返す */
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    border-radius: var(--radius-control);
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: --alpha(var(--color-focus) / 32%);
+  }
+}

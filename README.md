@@ -39,6 +39,7 @@ PR を出すと、同じ検査が [CI](.github/workflows/ci.yml) でも動く。
 
 - [DB 設計](docs/database.md): 表、索引、CSV の取り込み
 - [API 設計](docs/api.md): 使い方と、決まりごと
+- [画面の設計](docs/frontend.md): 見た目の決まりと、データの受け取り方
 - 設計の記録: 選んだものと、その理由
   - [1. 意味検索に使うモデル](docs/adr/0001-embedding-model.md)
   - [2. 「近い記事」の決め方](docs/adr/0002-near-articles.md)
