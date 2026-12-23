@@ -48,6 +48,19 @@ class ArticlePage(BaseModel):
     per_page: int
 
 
+class ArticleDetail(BaseModel):
+    """記事の全体。"""
+
+    id: int
+    title: str
+    content: Annotated[str, Field(description="Markdown で書いた本文")]
+    author: str
+    category: str
+    published_at: datetime
+    created_at: datetime
+    updated_at: datetime
+
+
 class Facet(BaseModel):
     """絞り込みの選択肢の 1 つ。"""
 
