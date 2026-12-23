@@ -1,5 +1,7 @@
-# 手元だけの設定
+# 手元だけの設定。書き方の見本だけを残す
 .env
+.env.*
+!.env.example
 
 # Python
 .venv/
