@@ -29,9 +29,6 @@ export function createQueryClient() {
         // サーバーで期限を決めると、返し終えたあとも、期限まで手放せない
         gcTime: typeof window === "undefined" ? Infinity : 60 * 60_000,
       },
-      mutations: {
-        networkMode: "always",
-      },
     },
   });
 }

@@ -8,8 +8,8 @@ import { deferred } from "@/test/deferred";
 import { renderInApp } from "@/test/render";
 import { NewArticle } from "./new-article";
 
-const replace = vi.hoisted(() => vi.fn());
-vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
+const router = vi.hoisted(() => ({ replace: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
 
 const facet = (name: string) => ({ name, count: 1 });
 const CHOICES = {
@@ -24,7 +24,7 @@ const getChoices = vi.fn<() => Response>();
 
 beforeEach(() => {
   localStorage.clear();
-  replace.mockClear();
+  router.replace.mockClear();
   post.mockReset().mockImplementation((input) => Response.json({ id: 7, ...input }));
   getChoices.mockReset().mockImplementation(() => Response.json(CHOICES));
   vi.stubGlobal("fetch", async (request: Request) =>
@@ -71,7 +71,7 @@ describe("NewArticle", () => {
     expect(post).toHaveBeenCalledExactlyOnceWith({ ...WRITTEN, published_at: "2026-01-31T09:00" });
 
     answer.resolve(Response.json({ id: 7 }));
-    await waitFor(() => expect(replace).toHaveBeenCalledExactlyOnceWith("/articles/7"));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledExactlyOnceWith("/articles/7"));
     expect(publish()).toHaveTextContent("公開しています…");
     expect(title()).toHaveValue("題名"); // 記事が開くまでに、欄を空にして見せない
     expect(new DraftStore("new").read().draft).toMatchObject({ title: "", author: "Mori" });
@@ -88,16 +88,35 @@ describe("NewArticle", () => {
     expect(await screen.findByRole("radio", { name: "Security" })).toBeInTheDocument();
   });
 
-  it("返事を待つ間にほかの画面へ移ったら、書きかけは消し、記事は開かない", async () => {
-    const answer = deferred<Response>();
-    post.mockReturnValue(answer.promise);
-    const { user, unmount } = open(WRITTEN);
-    await user.click(publish());
-    unmount();
+  it("画面が描き直される前に 2 回押しても、1 回だけ送る", async () => {
+    open(WRITTEN);
+    await act(async () => {
+      publish().click();
+      publish().click();
+    });
+    expect(post).toHaveBeenCalledTimes(1);
+  });
 
-    answer.resolve(Response.json({ id: 7 }));
-    await waitFor(() => expect(new DraftStore("new").read().draft.title).toBe(""));
-    expect(replace).not.toHaveBeenCalled();
+  it("返事を待つ間にほかの画面へ移ったら、記事を開かない。戻っていたら、開く", async () => {
+    const [first, second] = [deferred<Response>(), deferred<Response>()];
+    post.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+    const { user, rerender } = open(WRITTEN);
+    await user.click(publish());
+    rerender(null);
+    await act(async () => first.resolve(Response.json({ id: 7 })));
+    expect(router.replace).not.toHaveBeenCalled();
+
+    rerender(<NewArticle />);
+    expect(title()).toHaveValue("");
+    await user.type(title(), "次の題名");
+    await user.click(publish());
+    rerender(null);
+    rerender(<NewArticle />);
+    expect(title()).toHaveValue("次の題名");
+    await user.click(publish());
+    expect(post).toHaveBeenCalledTimes(2);
+    second.resolve(Response.json({ id: 8 }));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledExactlyOnceWith("/articles/8"));
   });
 
   it("断られたら、理由をその欄のそばに出し、最初の間違いへ移る", async () => {

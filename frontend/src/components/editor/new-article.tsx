@@ -1,48 +1,36 @@
 "use client";
 
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { CircleAlert } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useSyncExternalStore } from "react";
-import type { ApiError } from "@/lib/api/error";
+import { useEffect, useSyncExternalStore } from "react";
 import { postArticle } from "@/lib/api/mutations";
-import type { ArticleDetail } from "@/lib/api/schema";
-import { type Draft, DraftStore, toInput } from "@/lib/draft";
+import { toInput } from "@/lib/draft";
 import { Button, BUTTON_CLASSES, LOOK_CLASSES } from "../button";
+import { useDraftStore } from "../draft-provider";
 import { Main } from "../main";
 import { PageTitle } from "../page-title";
-import { ArticleForm, type Refusal } from "./article-form";
+import { ArticleForm } from "./article-form";
 
 /** 新しい記事を書いて、公開する画面。 */
 export function NewArticle() {
-  const [store] = useState(() => new DraftStore("new"));
+  const store = useDraftStore("new");
   const writing = useSyncExternalStore(store.watch, store.read, () => undefined);
-  const { draft, cleared, saved } = writing ?? {};
-  const [refusal, setRefusal] = useState<Refusal>();
+  const { draft, cleared, saved, sending = false, refusal, published } = writing ?? {};
   const router = useRouter();
   const client = useQueryClient();
 
-  const publishing = useMutation<ArticleDetail, ApiError, Draft>({
-    mutationFn: (draft) => postArticle(toInput(draft)),
-    onSuccess: () => {
-      store.finish();
-      void client.invalidateQueries();
-    },
-  });
+  useEffect(() => {
+    if (published) router.replace(`/articles/${published}`);
+  }, [published, router]);
 
   function publish() {
-    const { draft } = store.read();
-    publishing.mutate(draft, {
-      // 返事を待つ間にほかの画面へ移っていたら、呼ばれない
-      onSuccess: ({ id }) => router.replace(`/articles/${id}`),
-      onError: ({ reason }) => setRefusal({ sent: draft, reason }),
+    void store.publish(async (written) => {
+      const { id } = await postArticle(toInput(written));
+      void client.invalidateQueries();
+      return id;
     });
-  }
-
-  function clear() {
-    setRefusal(undefined);
-    store.clear();
   }
 
   const started = draft && (draft.title || draft.content || draft.category || draft.published_at);
@@ -68,7 +56,11 @@ export function NewArticle() {
           {cleared ? (
             <Button onClick={() => store.write(cleared)}>消したものを元に戻す</Button>
           ) : (
-            started && <Button onClick={clear}>すべて消す</Button>
+            started && (
+              <Button onClick={() => store.clear()} aria-disabled={sending}>
+                すべて消す
+              </Button>
+            )
           )}
           <Link href="/" className={`${BUTTON_CLASSES} ${LOOK_CLASSES.plain} px-3.5`}>
             一覧に戻る
@@ -79,8 +71,7 @@ export function NewArticle() {
         draft={draft}
         onChange={(changes) => store.write(changes)}
         refusal={refusal}
-        // 公開できたら、記事が開くまで、続けて押せないままにする
-        sending={publishing.isPending || publishing.isSuccess}
+        sending={sending}
         onSubmit={publish}
       />
     </Main>

@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { deferred } from "@/test/deferred";
 import { expectAccessible } from "./accessibility";
 import { heading, link, reader, results, rows, tabTo, test, top, width } from "./support";
 
@@ -153,6 +154,48 @@ test("API から返事がなければ理由を伝え、書いたものを残す"
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/articles\/\d+$/);
   discard(new URL(page.url()).pathname);
+});
+
+test("返事を待つ間にほかの画面へ移っても、戻ると、その続きから始まる", async ({
+  page,
+  discard,
+}) => {
+  let posts = 0;
+  let answer = deferred<void>();
+  await page.route("**/api/v1/articles", async (route) => {
+    posts++;
+    await answer.promise;
+    await route.continue();
+  });
+  await page.goto("/articles/new");
+  await body(page).fill("本文");
+  await author(page).fill("Mori");
+  await category(page, "Backend").check();
+
+  // ほかの画面にいる間に断られても、戻ると理由が分かる
+  await button(page, "公開する").click();
+  await link(page, "一覧に戻る").click();
+  await expect(page).toHaveURL("/");
+  const refused = page.waitForResponse("**/api/v1/articles");
+  answer.resolve();
+  await refused;
+  await link(page, "記事を書く").click();
+  await expect(title(page)).toHaveAccessibleDescription("入力してください");
+  await expect(title(page)).toBeFocused();
+
+  // まだ返事がなければ、もう一度は公開できない。公開できたら、その記事を開く
+  answer = deferred();
+  await page.keyboard.type("題名");
+  await button(page, "公開する").click();
+  await link(page, "一覧に戻る").click();
+  await link(page, "記事を書く").click();
+  await expect(title(page)).toHaveValue("題名");
+  await expect(title(page)).toBeDisabled();
+  await button(page, "公開しています…").press("Enter");
+  answer.resolve();
+  await expect(heading(page)).toHaveText("題名");
+  discard(new URL(page.url()).pathname);
+  expect(posts).toBe(2);
 });
 
 test("長い本文でも、書いているところが、仕上がりの中でも見える", async ({ page }) => {

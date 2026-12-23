@@ -1,3 +1,4 @@
+import type { ApiError, Reason } from "./api/error";
 import type { ArticleInput } from "./api/schema";
 
 /** 書きかけの記事。どの項目も、欄に書いたままの文字で持つ */
@@ -21,14 +22,22 @@ type Kept = {
   cleared: Draft | undefined;
 };
 
+/** 送ったものと、断られた理由 */
+export type Refusal = { sent: Draft; reason: Reason };
+
 /** 書いている記事の、今の様子 */
-type Writing = Kept & {
+export type Writing = Kept & {
   /** ブラウザーに残せたか。残さない設定になっているか、空きがなければ、残せない */
   saved: boolean;
+  /** 送ってから、断られるか、公開した記事が開くまで */
+  sending: boolean;
+  refusal?: Refusal;
+  /** 公開した記事の番号 */
+  published?: number;
 };
 
 /**
- * 書きかけの記事を、ブラウザーに残す。閉じても、再読み込みしても、続きから書ける。
+ * 書いている記事を、ブラウザーに残し、API に送る。閉じても、再読み込みしても、続きから書ける。
  *
  * 2 つのタブで開くと、どちらにも同じものが見える。別々に書いて、後から残したほうが先のものを消すことはない。
  */
@@ -42,45 +51,74 @@ export class DraftStore {
     this.key = `draft:${name}`;
   }
 
-  read = (): Writing => (this.writing ??= this.load());
+  read = (): Writing => {
+    if (!this.writing) {
+      this.writing = { ...this.load(), sending: false };
+      window.addEventListener("storage", ({ key }) => {
+        // ほかのタブで変わったときに届く。すべてを消したときは null になる
+        if (key === this.key || key === null) this.update(this.load());
+      });
+    }
+    return this.writing;
+  };
 
+  /** 様子が変わるたびに `notify` を呼ぶ。答えた関数を呼ぶと、やめる。 */
+  watch = (notify: () => void) => {
+    this.watchers.add(notify);
+    return () => {
+      this.watchers.delete(notify);
+      this.startOver();
+    };
+  };
+
+  /** 送っている間は、書き換えない。 */
   write(changes: Partial<Draft>) {
-    this.update(this.save({ draft: { ...this.read().draft, ...changes }, cleared: undefined }));
+    const { draft, sending } = this.read();
+    if (sending) return;
+    this.update(this.save({ draft: { ...draft, ...changes }, cleared: undefined }));
   }
 
   /** すべて消す。`cleared` を書き込むと、元に戻せる。 */
   clear() {
-    this.update(this.save({ draft: EMPTY_DRAFT, cleared: this.read().draft }));
+    const { draft, sending } = this.read();
+    if (sending) return;
+    this.update({ ...this.save({ draft: EMPTY_DRAFT, cleared: draft }), refusal: undefined });
   }
 
   /**
-   * 公開した記事を、ブラウザーから消す。続けて書く人のために、著者の名前だけを残す。
+   * 書いたものを公開する。公開した記事が開くまでは、続けて呼んでも送らない。
    *
-   * 次の画面へ移るまでに欄が空になるのを見せないように、`read` で読めるものは変えない。
+   * @param send API に送り、公開した記事の番号を答える。断られたら `ApiError` を投げる
    */
-  finish() {
-    const { author } = this.read().draft;
-    this.save({ draft: { ...EMPTY_DRAFT, author }, cleared: undefined });
+  async publish(send: (draft: Draft) => Promise<number>) {
+    const { draft: sent, sending } = this.read();
+    if (sending) return;
+    const kept = JSON.stringify(this.load());
+    this.update({ sending: true });
+    try {
+      const published = await send(sent);
+      // 続けて書く人のために、著者だけを残して消す。
+      // 返事を待つ間に、ほかのタブで次の記事を書き始めていたら、消さない
+      if (JSON.stringify(this.load()) === kept) {
+        this.save({ draft: { ...EMPTY_DRAFT, author: sent.author }, cleared: undefined });
+      }
+      this.update({ published });
+    } catch (error) {
+      this.update({ sending: false, refusal: { sent, reason: (error as ApiError).reason } });
+    }
   }
 
-  /** 書きかけが変わるたびに `notify` を呼ぶ。答えた関数を呼ぶと、やめる。 */
-  watch = (notify: () => void) => {
-    const reload = ({ key }: StorageEvent) => {
-      if (key !== this.key && key !== null) return; // すべてを消したときは null になる
-      this.writing = undefined;
-      notify();
-    };
-    this.watchers.add(notify);
-    window.addEventListener("storage", reload); // ほかのタブで変わったときに届く
-    return () => {
-      this.watchers.delete(notify);
-      window.removeEventListener("storage", reload);
-    };
-  };
-
-  private update(writing: Writing) {
-    this.writing = writing;
+  private update(changes: Partial<Writing>) {
+    this.writing = { ...this.read(), ...changes };
     this.watchers.forEach((notify) => notify());
+    this.startOver();
+  }
+
+  /** 公開した記事へ移り終えたら、次の記事を書けるようにする。それまでは、空になった欄を見せない。 */
+  private startOver() {
+    if (this.writing?.published && !this.watchers.size) {
+      this.writing = { ...this.load(), sending: false };
+    }
   }
 
   private load() {

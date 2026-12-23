@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { Reason } from "@/lib/api/error";
-import { type Draft, EMPTY_DRAFT } from "@/lib/draft";
+import { type Draft, EMPTY_DRAFT, type Refusal } from "@/lib/draft";
 import { Button } from "../button";
 import { Failure } from "../failure";
 import { AuthorField } from "./author-field";
@@ -8,9 +7,6 @@ import { BodyField, type Side } from "./body-field";
 import { CategoryField } from "./category-field";
 import { DateField } from "./date-field";
 import { TitleField } from "./title-field";
-
-/** 送ったものと、断られた理由 */
-export type Refusal = { sent: Draft; reason: Reason };
 
 type ArticleFormProps = {
   /** 残しておいた書きかけを読み終えるまでは `undefined`。それまでは書けない */
