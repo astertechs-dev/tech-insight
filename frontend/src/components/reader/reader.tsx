@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { articleQuery, relatedQuery, relatedTo } from "@/lib/api/queries";
 import type { Conditions } from "@/lib/conditions";
 import { Answer, useAnswer } from "../answer";
@@ -25,10 +26,14 @@ export function Reader({ id, conditions }: ReaderProps) {
   const { data: related } = useAnswer(relatedQuery(id));
 
   // 本文が届くまでは、選ぶ前に見えていた一覧や、関連する記事で分かっていることを使う
-  const opened =
+  const found =
     (!outdated && article) ||
     spot?.article ||
     (related && relatedTo(related).find((article) => article.id === id));
+  // 関連する記事は、本文より先に、選んだ記事のものに入れ替わることがある。見つけたものを取っておく
+  const [kept, keep] = useState(found);
+  if (found && found !== kept) keep(found);
+  const opened = found ?? (kept?.id === id ? kept : undefined);
   const title = opened?.title ?? "記事";
 
   return (
