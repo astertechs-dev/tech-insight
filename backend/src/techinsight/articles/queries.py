@@ -18,8 +18,8 @@ EXCERPT_LENGTH = 200
 
 
 def list_articles(session: Session, query: ArticleListQuery) -> ArticlePage:
-    # 先に索引だけで 1 ページ分の id を決め、その記事だけ本文を読む。
-    # 後ろのページを開いても、飛ばす記事の本文は読まない
+    # 先に 1 ページ分の id を決め、その記事だけ本文を読む。
+    # id は索引だけで決まるので、飛ばす記事を表から読まずに済む（例外は docs/database.md）
     page = select_page_ids(query).subquery()
     rows = session.execute(
         select(
