@@ -14,6 +14,6 @@ body:
     attributes:
       label: 完了条件
       description: 終わったかどうかを、ほかの人でも確かめられる形で書く
-      value: "- [ ] "
+      placeholder: "- [ ] 一覧の記事を、カテゴリで絞り込める"
     validations:
       required: true

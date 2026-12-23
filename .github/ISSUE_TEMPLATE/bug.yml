@@ -14,7 +14,7 @@ body:
     id: steps
     attributes:
       label: 再現する手順
-      value: "1. "
+      placeholder: "1. 一覧で、いちばん上の記事を開く"
     validations:
       required: true
   - type: input
