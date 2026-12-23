@@ -3,7 +3,7 @@ import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ArticleInput } from "@/lib/api/schema";
-import { DraftStore } from "@/lib/draft";
+import { DraftStore, EMPTY_DRAFT } from "@/lib/draft";
 import { deferred } from "@/test/deferred";
 import { renderInApp } from "@/test/render";
 import { NewArticle } from "./new-article";
@@ -52,8 +52,11 @@ const body = () => screen.getByRole("textbox", { name: "本文" });
 const author = () => screen.getByRole("combobox", { name: "著者" });
 const publish = () => screen.getByRole("button", { name: /^公開/ });
 
-function open(written: Partial<ArticleInput> = {}) {
-  new DraftStore("new").write(written);
+/** ブラウザーに残っている書きかけ */
+const kept = () => new DraftStore("new").read().written?.draft;
+
+function open(draft: Partial<ArticleInput> = {}) {
+  new DraftStore("new").write({ draft: { ...EMPTY_DRAFT, ...draft } });
   return { user: userEvent.setup(), ...renderInApp(<NewArticle />) };
 }
 
@@ -74,7 +77,7 @@ describe("NewArticle", () => {
     await waitFor(() => expect(router.replace).toHaveBeenCalledExactlyOnceWith("/articles/7"));
     expect(publish()).toHaveTextContent("公開しています…");
     expect(title()).toHaveValue("題名"); // 記事が開くまでに、欄を空にして見せない
-    expect(new DraftStore("new").read().draft).toMatchObject({ title: "", author: "Mori" });
+    expect(kept()).toEqual({ ...EMPTY_DRAFT, author: "Mori" });
   });
 
   it.each([
@@ -219,10 +222,7 @@ describe("NewArticle", () => {
     await user.click(await screen.findByRole("button", { name: "もう一度試す" }));
     await user.click(await screen.findByRole("radio", { name: "DevOps" }));
     await user.type(author(), "Mori");
-    expect(new DraftStore("new").read().draft).toMatchObject({
-      category: "DevOps",
-      author: "Mori",
-    });
+    expect(kept()).toMatchObject({ category: "DevOps", author: "Mori" });
   });
 
   it("題名に改行を貼り付けても、1 行にする", async () => {

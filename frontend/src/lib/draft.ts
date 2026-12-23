@@ -15,11 +15,18 @@ export const EMPTY_DRAFT: Draft = {
   published_at: undefined,
 };
 
-/** ブラウザーに残すもの */
-type Kept = {
+/** 書いたもの */
+export type Written = {
   draft: Draft;
-  /** 消したもの。次に何かを書くまでは、元に戻せる */
-  cleared: Draft | undefined;
+  /** 公開した記事を編集しているなら、書き始めたときの記事 */
+  base?: Draft;
+};
+
+/** ブラウザーに残すもの。書いたものがなければ、何も残さない */
+type Kept = {
+  written?: Written;
+  /** 消すか、置き換える前のもの。次に何かを書くまでは、元に戻せる */
+  replaced?: Written;
 };
 
 /** 送ったものと、断られた理由 */
@@ -39,13 +46,7 @@ export type Writing = Kept & {
 };
 
 /** ブラウザーに残しておいたものを読むまでの様子 */
-export const UNREAD: Writing = {
-  draft: EMPTY_DRAFT,
-  cleared: undefined,
-  saved: true,
-  sending: false,
-  watched: false,
-};
+export const UNREAD: Writing = { saved: true, sending: false, watched: false };
 
 /**
  * 書いている記事を、ブラウザーに残し、API に送る。閉じても、再読み込みしても、続きから書ける。
@@ -84,36 +85,33 @@ export class DraftStore {
   };
 
   /** 送っている間は、書き換えない。 */
-  write(changes: Partial<Draft>) {
-    const { draft, sending } = this.read();
-    if (sending) return;
-    this.update(this.save({ draft: { ...draft, ...changes }, cleared: undefined }));
+  write(written: Written | undefined) {
+    if (this.read().sending) return;
+    this.update(this.save({ written, replaced: undefined }));
   }
 
-  /** すべて消す。`cleared` を書き込むと、元に戻せる。 */
-  clear() {
-    const { draft, sending } = this.read();
+  /** 書いたものを、消すか、置き換える。`replaced` を書き込むと、元に戻せる。 */
+  replace(written?: Written) {
+    const { written: replaced, sending } = this.read();
     if (sending) return;
-    this.update({ ...this.save({ draft: EMPTY_DRAFT, cleared: draft }), refusal: undefined });
+    this.update({ ...this.save({ written, replaced }), refusal: undefined });
   }
 
   /**
    * 書いたものを公開する。公開した記事が開くまでは、続けて呼んでも送らない。
    *
+   * @param sent 公開する内容。断られたら、どの項目を直せばよいのかを示すために、理由と一緒に覚えておく
    * @param send API に送り、公開した記事の番号を答える。断られたら `ApiError` を投げる
+   * @param next 公開したら、代わりに残すもの
    */
-  async publish(send: (draft: Draft) => Promise<number>) {
-    const { draft: sent, sending } = this.read();
-    if (sending) return;
+  async publish(sent: Draft, send: () => Promise<number>, next?: Written) {
+    if (this.read().sending) return;
     const kept = JSON.stringify(this.load());
     this.update({ sending: true });
     try {
-      const published = await send(sent);
-      // 続けて書く人のために、著者だけを残して消す。
-      // 返事を待つ間に、ほかのタブで次の記事を書き始めていたら、消さない
-      if (JSON.stringify(this.load()) === kept) {
-        this.save({ draft: { ...EMPTY_DRAFT, author: sent.author }, cleared: undefined });
-      }
+      const published = await send();
+      // 返事を待つ間に、ほかのタブで続きを書き始めていたら、消さない
+      if (JSON.stringify(this.load()) === kept) this.save({ written: next });
       this.update({ published });
     } catch (error) {
       this.update({ sending: false, refusal: { sent, reason: (error as ApiError).reason } });
@@ -137,13 +135,17 @@ export class DraftStore {
     try {
       return { ...parse(window.localStorage.getItem(this.key)), saved: true };
     } catch {
-      return { draft: EMPTY_DRAFT, cleared: undefined, saved: false };
+      return { ...NOTHING, saved: false };
     }
   }
 
   private save(kept: Kept) {
     try {
-      window.localStorage.setItem(this.key, JSON.stringify(kept));
+      if (kept.written || kept.replaced) {
+        window.localStorage.setItem(this.key, JSON.stringify(kept));
+      } else {
+        window.localStorage.removeItem(this.key);
+      }
       return { ...kept, saved: true };
     } catch {
       return { ...kept, saved: false };
@@ -151,14 +153,21 @@ export class DraftStore {
   }
 }
 
+const NOTHING: Kept = { written: undefined, replaced: undefined };
+
 /** ブラウザーに残っていたものを読み取る。読めなければ、何も残っていなかったものとする。 */
 function parse(text: string | null): Kept {
   try {
-    const { draft, cleared } = JSON.parse(text ?? "{}");
-    return { draft: toDraft(draft), cleared: cleared ? toDraft(cleared) : undefined };
+    const { written, replaced } = JSON.parse(text ?? "{}");
+    return { written: toWritten(written), replaced: toWritten(replaced) };
   } catch {
-    return { draft: EMPTY_DRAFT, cleared: undefined };
+    return NOTHING;
   }
+}
+
+function toWritten(value: { [part in keyof Written]?: unknown } | null | undefined) {
+  if (!value?.draft) return undefined;
+  return { draft: toDraft(value.draft), base: value.base ? toDraft(value.base) : undefined };
 }
 
 /** 知らない項目や、文字ではない値は、書かれていないものとする。 */

@@ -31,7 +31,6 @@ export function ArticleForm({
   const form = useRef<HTMLFormElement>(null);
   const [side, setSide] = useState<Side>("source");
   const locked = !ready || sending;
-  const { title, content, author, category, published_at } = draft;
 
   /** 直してほしいこと。その項目を書き換えたら、出すのをやめる */
   function mistakeIn(field: keyof Draft): string | undefined {
@@ -81,12 +80,12 @@ export function ArticleForm({
         {/* fieldset は、まとめて書けなくするためだけに使う。読み上げでは、組として伝えない（role="none"） */}
         <fieldset role="none" disabled={locked} className="grid min-w-0 grow grid-cols-1 gap-6">
           <TitleField
-            value={title}
+            value={draft.title}
             onChange={(title) => onChange({ title })}
             error={mistakeIn("title")}
           />
           <BodyField
-            value={content}
+            value={draft.content}
             onChange={(content) => onChange({ content })}
             error={mistakeIn("content")}
             side={side}
@@ -100,17 +99,17 @@ export function ArticleForm({
             className="grid min-w-0 grid-cols-1 items-start gap-6 @3xl:grid-cols-3 @editor:grid-cols-1"
           >
             <AuthorField
-              value={author}
+              value={draft.author}
               onChange={(author) => onChange({ author })}
               error={mistakeIn("author")}
             />
             <CategoryField
-              value={category}
+              value={draft.category}
               onChange={(category) => onChange({ category })}
               error={mistakeIn("category")}
             />
             <DateField
-              value={published_at}
+              value={draft.published_at}
               onChange={(published_at) => onChange({ published_at })}
               error={mistakeIn("published_at")}
             />
