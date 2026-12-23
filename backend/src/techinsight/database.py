@@ -4,8 +4,22 @@ from collections.abc import Iterator
 from typing import Annotated
 
 from fastapi import Depends, Request
-from sqlalchemy import Engine, NullPool, create_engine
-from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy import Engine, MetaData, NullPool, create_engine
+from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
+
+
+class Base(DeclarativeBase):
+    """すべての表の親。制約と索引の名前の付け方を決め、マイグレーションから確実に指せるようにする。"""
+
+    metadata = MetaData(
+        naming_convention={
+            "pk": "pk_%(table_name)s",
+            "fk": "fk_%(table_name)s_%(column_0_name)s",
+            "uq": "uq_%(table_name)s_%(column_0_name)s",
+            "ix": "ix_%(table_name)s_%(column_0_N_name)s",
+        }
+    )
+
 
 # データベースが応答しないときに、待ち続けて画面まで固まらないようにするための上限
 _CONNECT_ARGS = {
@@ -37,6 +51,14 @@ def build_probe(url: str) -> Engine:
     つながるまでの上限の時間で必ず終わる。
     """
     return create_engine(url, poolclass=NullPool, connect_args=_CONNECT_ARGS)
+
+
+def build_job_engine(url: str) -> Engine:
+    """マイグレーションや取り込みのように、1 回だけ動く処理が使う接続を用意する。
+
+    画面が待っているわけではないので、時間の上限を付けず、終わるまで続ける。
+    """
+    return create_engine(url, poolclass=NullPool)
 
 
 def get_session(request: Request) -> Iterator[Session]:

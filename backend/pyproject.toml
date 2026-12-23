@@ -6,6 +6,7 @@ requires-python = ">=3.14"
 dependencies = [
   "alembic>=1.20,<2",
   "fastapi>=0.168,<0.169",
+  "markdown-it-py>=4.4,<5",
   "psycopg[binary]>=3.3,<4",
   "pydantic-settings>=2.16,<3",
   "sqlalchemy>=2.1,<2.2",
@@ -20,6 +21,9 @@ dev = [
   "ruff>=0.17,<0.18",
   "testcontainers>=4.15,<5",
 ]
+
+[project.scripts]
+techinsight = "techinsight.cli:main"
 
 [build-system]
 requires = ["uv_build>=0.11,<0.12"]

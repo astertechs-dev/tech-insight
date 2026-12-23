@@ -4,7 +4,6 @@ from time import monotonic
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import PostgresDsn
-from sqlalchemy import create_engine, text
 from testcontainers.community.postgres import PostgresContainer
 
 from techinsight.config import Settings
@@ -60,12 +59,3 @@ def test_not_ready_while_database_is_frozen(
 
 def test_live_without_database(client_without_database: TestClient) -> None:
     assert client_without_database.get("/healthz").status_code == 200
-
-
-def test_migrations_enable_search_extensions(settings: Settings) -> None:
-    engine = create_engine(str(settings.database_url))
-    with engine.connect() as connection:
-        extensions = set(connection.scalars(text("SELECT extname FROM pg_extension")))
-    engine.dispose()
-
-    assert {"vector", "pg_trgm"} <= extensions

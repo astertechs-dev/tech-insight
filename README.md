@@ -10,7 +10,7 @@
 docker compose up
 ```
 
-データベースの用意、マイグレーション、API、画面の順に起動する。終わったら http://localhost:3000 を開く。API の説明は http://localhost:8000/docs にある。
+データベースの用意、マイグレーション、記事 1,000 件の取り込み、API、画面の順に起動する。終わったら http://localhost:3000 を開く。API の説明は http://localhost:8000/docs にある。
 
 止めるには `Ctrl+C` を押す。データも消して最初からやり直すときは、`docker compose down --volumes` を使う。
 
@@ -29,3 +29,7 @@ make ci-compose  # 空の状態から全サービスを起動し、ブラウザ�
 PR を出すと、同じ検査が [CI](.github/workflows/ci.yml) でも動く。
 
 ほかのコマンドは `make` だけで一覧できる。Issue からマージまでの進め方は [CONTRIBUTING.md](CONTRIBUTING.md) にまとめている。
+
+## 設計
+
+- [DB 設計](docs/database.md): 表、索引、CSV の取り込み

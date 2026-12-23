@@ -27,12 +27,21 @@ services:
     depends_on:
       db: { condition: service_healthy }
 
+  # まだない記事だけを CSV から取り込んで、終わったら止まる
+  import:
+    <<: *backend
+    command: techinsight import /data/articles.csv
+    volumes:
+      - ./data:/data:ro
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
   api:
     <<: *backend
     ports:
       - 127.0.0.1:${API_PORT:-8000}:8000
     depends_on:
-      migrate: { condition: service_completed_successfully }
+      import: { condition: service_completed_successfully }
     healthcheck:
       test: [CMD, python, -c, "import urllib.request as r; r.urlopen('http://127.0.0.1:8000/healthz')"]
       interval: 10s
