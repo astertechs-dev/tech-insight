@@ -1,6 +1,6 @@
 # API 設計
 
-JSON でやり取りする REST API である。起動すると、http://localhost:8000/docs で項目の詳しい説明を読み、その場で試せる。
+JSON でやり取りする REST API である。起動すると、http://localhost:8000/docs で項目の詳しい説明を読み、その場で試せる。機械が読む定義は [openapi.json](openapi.json) にある。
 
 ## 操作
 
@@ -61,3 +61,7 @@ docker compose logs api | grep 3f9c2a71b0de
 - **`?` の後ろと、SQL に渡した値は残さない。** 検索した語から、その人が何に困っているかが分かってしまうためである。
 - **表の制約に反したときだけは、行の内容が残る。** PostgreSQL の説明に含まれるためである。起きないように、保存する前に API で入力を確かめる。
 - **`/healthz` と `/readyz` は、失敗したときだけ残す。** 数秒おきに呼ばれるので、ほかの記録が埋もれてしまう。
+
+## API を変えるとき
+
+`make types` を実行すると、`openapi.json` と、画面で使う TypeScript の型を作り直す。忘れると `make check` が失敗するので、API と画面の食い違いに気づける。
