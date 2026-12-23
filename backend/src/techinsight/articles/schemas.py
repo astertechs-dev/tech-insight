@@ -5,7 +5,21 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from techinsight.articles.fields import Author, CategoryName
+from techinsight.articles.fields import Author, CategoryName, Content, PublishedAt, Title
+
+
+class ArticleInput(BaseModel):
+    """投稿する内容。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    title: Title
+    content: Annotated[Content, Field(description="Markdown で書いた本文")]
+    author: Author
+    category: Annotated[CategoryName, Field(description="登録されているカテゴリの名前")]
+    published_at: Annotated[
+        PublishedAt, Field(description="タイムゾーンがなければ、日本時間とみなす")
+    ]
 
 
 class ArticleFilter(BaseModel):
