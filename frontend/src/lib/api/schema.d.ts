@@ -58,10 +58,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/articles/facets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 絞り込みの選択肢と、それぞれの件数を答える */
+        get: operations["count_facets_api_v1_articles_facets_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** ArticleFacets */
+        ArticleFacets: {
+            /**
+             * Categories
+             * @description 名前の順。0 件のカテゴリも含む
+             */
+            categories: components["schemas"]["Facet"][];
+            /**
+             * Authors
+             * @description 名前の順。選んでいる著者は 0 件でも含む
+             */
+            authors: components["schemas"]["Facet"][];
+            /**
+             * Years
+             * @description 古い順。選んでいる年は 0 件でも含む
+             */
+            years: components["schemas"]["Facet"][];
+        };
         /** ArticlePage */
         ArticlePage: {
             /** Items */
@@ -99,6 +134,19 @@ export interface components {
              * Format: date-time
              */
             published_at: string;
+        };
+        /**
+         * Facet
+         * @description 絞り込みの選択肢の 1 つ。
+         */
+        Facet: {
+            /** Name */
+            name: string;
+            /**
+             * Count
+             * @description 選んだときに一覧に出る件数
+             */
+            count: number;
         };
         /** FieldError */
         FieldError: {
@@ -161,8 +209,10 @@ export interface components {
     headers: never;
     pathItems: never;
 }
+export type ArticleFacets = components['schemas']['ArticleFacets'];
 export type ArticlePage = components['schemas']['ArticlePage'];
 export type ArticleSummary = components['schemas']['ArticleSummary'];
+export type Facet = components['schemas']['Facet'];
 export type FieldError = components['schemas']['FieldError'];
 export type Health = components['schemas']['Health'];
 export type Problem = components['schemas']['Problem'];
@@ -244,6 +294,51 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ArticlePage"];
+                };
+            };
+            /** @description 入力に間違いがある */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description データベースが応答しない */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    count_facets_api_v1_articles_facets_get: {
+        parameters: {
+            query?: {
+                /** @description カテゴリの名前 */
+                category?: string | null;
+                /** @description 著者の名前 */
+                author?: string | null;
+                /** @description 公開した年。日本時間で数える */
+                year?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArticleFacets"];
                 };
             };
             /** @description 入力に間違いがある */

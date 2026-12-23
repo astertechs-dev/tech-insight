@@ -1,17 +1,20 @@
 """記事を読み出す問い合わせ。"""
 
+from collections.abc import Iterable
 from datetime import datetime
 
-from sqlalchemy import ColumnElement, Select, UnaryExpression, func, select
+from sqlalchemy import ColumnElement, Select, UnaryExpression, and_, func, select
 from sqlalchemy.orm import Session
 
 from techinsight.articles.fields import JST
 from techinsight.articles.models import Article, Category
 from techinsight.articles.schemas import (
+    ArticleFacets,
     ArticleFilter,
     ArticleListQuery,
     ArticlePage,
     ArticleSummary,
+    Facet,
 )
 
 EXCERPT_LENGTH = 200
@@ -53,6 +56,41 @@ def select_page_ids(query: ArticleListQuery) -> Select[int]:
         .limit(query.per_page)
         .offset((query.page - 1) * query.per_page)
     )
+
+
+def count_facets(session: Session, selected: ArticleFilter) -> ArticleFacets:
+    """選択肢ごとの件数を数える。
+
+    自分と同じ種類の絞り込みは数に入れない。「Backend」を選んでいても、
+    「Frontend に切り替えたら何件か」が分かるようにするためである。
+    """
+
+    def without(kind: str) -> list[ColumnElement[bool]]:
+        return _conditions(selected.model_copy(update={kind: None}))
+
+    count = func.count(Article.id)
+    year = func.to_char(func.timezone(JST.utcoffset(None), Article.published_at), "YYYY")
+    categories = session.execute(
+        select(Category.name, count)
+        .outerjoin(Article, and_(Article.category_id == Category.id, *without("category")))
+        .group_by(Category.id)
+    )
+    authors = session.execute(
+        select(Article.author, count).where(*without("author")).group_by(Article.author)
+    )
+    years = session.execute(select(year, count).where(*without("year")).group_by(year))
+    return ArticleFacets(
+        categories=_facets(categories.all(), selected.category),
+        authors=_facets(authors.all(), selected.author),
+        years=_facets(years.all(), selected.year),
+    )
+
+
+def _facets(counted: Iterable[tuple[str, int]], selected: str | int | None) -> list[Facet]:
+    counts = dict(counted)
+    if selected is not None:  # 0 件でも残す。消えると、何を選んでいるかを画面で示せない
+        counts.setdefault(str(selected), 0)
+    return [Facet(name=name, count=counts[name]) for name in sorted(counts)]
 
 
 def _conditions(selected: ArticleFilter) -> list[ColumnElement[bool]]:

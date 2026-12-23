@@ -46,3 +46,16 @@ class ArticlePage(BaseModel):
     total: Annotated[int, Field(description="条件に合う記事の、全部の件数")]
     page: int
     per_page: int
+
+
+class Facet(BaseModel):
+    """絞り込みの選択肢の 1 つ。"""
+
+    name: str
+    count: Annotated[int, Field(description="選んだときに一覧に出る件数")]
+
+
+class ArticleFacets(BaseModel):
+    categories: Annotated[list[Facet], Field(description="名前の順。0 件のカテゴリも含む")]
+    authors: Annotated[list[Facet], Field(description="名前の順。選んでいる著者は 0 件でも含む")]
+    years: Annotated[list[Facet], Field(description="古い順。選んでいる年は 0 件でも含む")]
