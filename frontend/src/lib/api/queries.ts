@@ -6,6 +6,7 @@ import type {
   ArticlePage,
   ArticleSummary,
   KeywordResults,
+  RelatedArticles,
   SemanticResults,
 } from "./schema";
 
@@ -41,6 +42,31 @@ export function articleQuery(id: number) {
       ),
   });
 }
+
+/**
+ * 記事 1 件と内容の近い記事と、題名も本文も同じ記事。
+ *
+ * 準備中の記事があれば、すべて比べられるようになるまで、3 秒ごとに尋ね直す。
+ */
+export function relatedQuery(id: number) {
+  return queryOptions({
+    queryKey: ["related", id],
+    queryFn: ({ signal }) =>
+      callApi((api) =>
+        api.GET("/api/v1/articles/{article_id}/related", {
+          params: { path: { article_id: id } },
+          signal,
+        }),
+      ),
+    refetchInterval: ({ state: { data } }) => !!data && data.pending > 0 && 3_000,
+  });
+}
+
+/** 関連する記事を、近いものから順に、まとめて答える。 */
+export const relatedTo = ({ similar, same_content }: RelatedArticles): ArticleSummary[] => [
+  ...similar.map(({ article }) => article),
+  ...same_content,
+];
 
 /**
  * 条件に合う記事と、絞り込みの選択肢ごとの件数。

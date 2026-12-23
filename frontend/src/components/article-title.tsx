@@ -11,20 +11,21 @@ const LOOKS = {
   first: { main: "text-first", sub: "mt-1 text-deck" },
   /** 一覧の 1 行 */
   row: { main: "text-row", sub: "text-body font-normal" },
+  /** 読んでいる記事に関連する記事 */
+  related: { main: "text-ui font-bold", sub: "font-normal" },
 };
 
 type ArticleTitleProps = {
-  /** 見出しの深さ */
-  as: "h1" | "h3" | "h4";
+  /** 見出しなら、その深さ */
+  as: "h1" | "h3" | "h4" | "p";
   title: MarkedText;
   look?: keyof typeof LOOKS;
-  id?: string;
   /** 記事を開くリンク。`ROW_CLASSES` の付いた行全体に広がる */
   link?: ComponentProps<typeof SwitchLink>;
 };
 
 /** 記事の題名。「主題: 副題」の形なら、副題を小さくして、次の行に置く。 */
-export function ArticleTitle({ as: Heading, title, look = "row", id, link }: ArticleTitleProps) {
+export function ArticleTitle({ as: Tag, title, look = "row", link }: ArticleTitleProps) {
   const [main, sub] = splitTitle(title);
   const parts = (
     <>
@@ -43,7 +44,7 @@ export function ArticleTitle({ as: Heading, title, look = "row", id, link }: Art
   );
 
   return (
-    <Heading id={id} lang={languageOf(title)} className={`wrap-anywhere ${LOOKS[look].main}`}>
+    <Tag lang={languageOf(title)} className={`wrap-anywhere ${LOOKS[look].main}`}>
       {link ? (
         <SwitchLink {...link} className={ROW_LINK_CLASSES}>
           {parts}
@@ -51,6 +52,6 @@ export function ArticleTitle({ as: Heading, title, look = "row", id, link }: Art
       ) : (
         parts
       )}
-    </Heading>
+    </Tag>
   );
 }

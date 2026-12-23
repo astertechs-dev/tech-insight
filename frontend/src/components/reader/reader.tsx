@@ -1,17 +1,17 @@
 "use client";
 
-import { articleQuery } from "@/lib/api/queries";
+import { articleQuery, relatedQuery, relatedTo } from "@/lib/api/queries";
 import type { Conditions } from "@/lib/conditions";
 import { Answer, useAnswer } from "../answer";
 import { PageTitle } from "../page-title";
 import { ArticleBody } from "./article-body";
 import { ArticleHead } from "./article-head";
 import { Band } from "./band";
+import { Related } from "./related";
 import { useSpot } from "./spot";
 
 /** 記事を開いたときに現在地を移す、記事の枠の id */
 export const READER_ID = "reader";
-const TITLE_ID = "article-title";
 
 type ReaderProps = {
   id: number;
@@ -21,31 +21,44 @@ type ReaderProps = {
 /** 1 件の記事を読むところ。 */
 export function Reader({ id, conditions }: ReaderProps) {
   const spot = useSpot(id, conditions);
-  const { data } = useAnswer(articleQuery(id));
-  // 本文が届くまでは、一覧で分かっていることを先に見せる
-  const known = data ?? spot?.article;
+  const { data: article, outdated } = useAnswer(articleQuery(id));
+  const { data: related } = useAnswer(relatedQuery(id));
+
+  // 本文が届くまでは、選ぶ前に見えていた一覧や、関連する記事で分かっていることを使う
+  const opened =
+    (!outdated && article) ||
+    spot?.article ||
+    (related && relatedTo(related).find((article) => article.id === id));
+  const title = opened?.title ?? "記事";
 
   return (
     <article
       id={READER_ID}
       tabIndex={-1}
-      aria-labelledby={TITLE_ID}
+      aria-label={title}
       // 短い記事に移っても、帯が画面の上に留まり、ボタンの場所が変わらない高さにする
       className="min-h-dvh border-line bg-ground outline-none sm:rounded-card sm:border beside:min-h-[calc(100dvh-1.75rem)]"
     >
-      <PageTitle name={known?.title ?? "記事"} />
+      <PageTitle name={title} />
       <Band id={id} spot={spot} conditions={conditions} />
       <div className="@container px-gutter pt-6.5 pb-14">
-        <Answer query={articleQuery(id)}>
-          {(article) => (
-            <>
-              {known && <ArticleHead article={article ?? known} titleId={TITLE_ID} />}
-              <div className="mt-6">
-                <ArticleBody text={article?.content} />
-              </div>
-            </>
-          )}
-        </Answer>
+        <div className="@3xl:grid @3xl:grid-cols-[minmax(0,1fr)_14.5rem] @3xl:items-start @3xl:gap-x-8">
+          <Answer query={articleQuery(id)}>
+            {(article) => {
+              const known = article ?? opened;
+              return (
+                <>
+                  {known && <ArticleHead article={known} />}
+                  <div className="mt-6">
+                    <ArticleBody text={article?.content} />
+                  </div>
+                </>
+              );
+            }}
+          </Answer>
+          {/* 記事を受け取れなければ、関連する記事も出さず、理由だけを伝える */}
+          {article && <Related id={id} conditions={conditions} />}
+        </div>
       </div>
     </article>
   );
