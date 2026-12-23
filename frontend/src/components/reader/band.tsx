@@ -6,6 +6,9 @@ import { KeepPlace } from "../keep-place";
 import { SwitchLink } from "../switch-link";
 import type { Spot } from "./spot";
 
+/** 前後の記事へ移るボタンのある、帯の id */
+export const BAND_ID = "reader-band";
+
 const ICON_CLASSES =
   "grid size-control flex-none place-items-center rounded-control text-ink-muted hover:bg-control hover:text-ink";
 
@@ -18,7 +21,10 @@ type BandProps = {
 /** 記事の上に留まる帯。長い記事の途中でも、前後の記事や一覧へ移れる。 */
 export function Band({ id, spot, conditions }: BandProps) {
   return (
-    <KeepPlace className="sticky top-0 z-10 flex min-h-13 flex-wrap items-center gap-1 border-b border-line bg-panel px-2 sm:rounded-t-card">
+    <KeepPlace
+      id={BAND_ID}
+      className="sticky top-0 z-10 flex min-h-13 flex-wrap items-center gap-1 border-b border-line bg-panel px-2 sm:rounded-t-card"
+    >
       {spot && (
         <>
           <Step href={spot.previous} name="前の記事" icon={ChevronUp} />

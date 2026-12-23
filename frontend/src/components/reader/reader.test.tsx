@@ -37,6 +37,14 @@ function detail(id: number): ArticleDetail {
   };
 }
 
+/** 2 番の記事は、一覧の 2 ページ目にある 5 番と 6 番につながる。ほかは、7 番だけにつながる */
+const relatedOf = (id: number) => ({
+  similar: [{ article: summary(id === 2 ? 5 : 7), same_content: 0, similarity: 0.9 }],
+  same_content: id === 2 ? [summary(6)] : [],
+  same_content_total: id === 2 ? 1 : 0,
+  pending: 0,
+});
+
 const fetchArticle = vi.fn<(id: number) => Response | Promise<Response>>();
 const fetchPage = vi.fn<(page: number) => Response | Promise<Response>>();
 
@@ -48,7 +56,8 @@ beforeEach(() => {
     if (pathname.endsWith("/facets")) {
       return Response.json({ categories: [], authors: [], years: [] });
     }
-    const [, id] = /\/articles\/(\d+)$/.exec(pathname) ?? [];
+    const [, id, rest] = /\/articles\/(\d+)(\/related)?$/.exec(pathname) ?? [];
+    if (rest) return Response.json(relatedOf(Number(id)));
     if (id) return fetchArticle(Number(id));
     return fetchPage(Number(searchParams.get("page")));
   });
@@ -93,6 +102,45 @@ describe("Reader", () => {
     answer.resolve(Response.json(detail(3)));
     await waitFor(() => expect(title).toHaveTextContent("記事 3: 副題"));
     expect(screen.getByText("本文").parentElement).toHaveTextContent("記事 3 の本文");
+  });
+
+  it.each([
+    ["一覧", 3],
+    ["内容の近い記事", 5],
+    ["同じ内容の記事", 6],
+  ])(
+    "%sから次の記事を選ぶと、本文が届くかどうかを待たずに、その題名で読み上げる",
+    async (_, id) => {
+      const { move } = renderReader(2);
+      await screen.findByRole("link", { name: /^記事 5/ });
+      await screen.findByText("2 / 8");
+      const reader = screen.getByRole("article");
+      expect(reader).toHaveAccessibleName("記事 2: 副題");
+
+      const content = deferred<Response>();
+      fetchArticle.mockReturnValueOnce(content.promise);
+      move(id);
+      expect(reader).toHaveAccessibleName(`記事 ${id}: 副題`);
+      expect(document.title).toBe(`記事 ${id}: 副題 | TechInsight`);
+      expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("記事 2: 副題");
+
+      // 関連する記事だけが先に入れ替わっても、本文を受け取れなくても、変わらない
+      await screen.findByRole("link", { name: /^記事 7/ });
+      expect(reader).toHaveAccessibleName(`記事 ${id}: 副題`);
+      content.resolve(Response.error());
+      await screen.findByRole("alert");
+      expect(reader).toHaveAccessibleName(`記事 ${id}: 副題`);
+    },
+  );
+
+  it("前もって題名の分からない記事へ移ると、届くまでは、前の題名でなく「記事」と読み上げる", async () => {
+    const { move } = renderReader(2);
+    await screen.findByRole("link", { name: /^記事 5/ });
+    const reader = screen.getByRole("article");
+
+    move(99);
+    expect(reader).toHaveAccessibleName("記事");
+    await waitFor(() => expect(reader).toHaveAccessibleName("記事 99: 副題"));
   });
 
   it("一覧の条件を残したまま、前後の記事へ移れる", async () => {
@@ -162,6 +210,7 @@ describe("Reader", () => {
 
     const retry = await screen.findByRole("button", { name: "もう一度試す" });
     expect(screen.getByRole("alert")).toHaveTextContent("API から返事がありません");
+    expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
     retry.click();
     expect(await screen.findByText("本文")).toBeVisible();
   });

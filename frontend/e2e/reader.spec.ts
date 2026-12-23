@@ -1,17 +1,25 @@
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { deferred } from "@/test/deferred";
 import { expectAccessible } from "./accessibility";
-import { box, link, mode, pathTo, results, tabTo, test, untilAlive, width } from "./support";
+import {
+  box,
+  heading,
+  link,
+  mode,
+  pathTo,
+  reader,
+  results,
+  rows,
+  tabTo,
+  test,
+  top,
+  untilAlive,
+  width,
+} from "./support";
 
-const reader = (page: Page) => page.getByRole("article");
-const heading = (page: Page) => reader(page).getByRole("heading", { level: 1 });
 /** 一覧の、開いている記事の行 */
 const current = (page: Page) =>
   page.getByRole("listitem").filter({ has: page.locator('a[aria-current="page"][id]') });
-/** 一覧に並んだ記事のリンク */
-const rows = (page: Page) => results(page).getByRole("heading").getByRole("link");
-
-const top = async (target: Locator) => (await target.boundingBox())?.y ?? NaN;
 
 test("一覧の横で記事を開き、前後の記事を読み比べて、元の場所に戻れる", async ({ page }) => {
   await page.goto("/");

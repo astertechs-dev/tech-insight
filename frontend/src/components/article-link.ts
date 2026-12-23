@@ -3,9 +3,13 @@
 import { usePathname } from "next/navigation";
 import { articleIn, type Conditions, hrefWith } from "@/lib/conditions";
 
-/** 一覧の 1 行。題名のリンクを行全体に広げるので、どこを押しても記事が開く。開いている行には枠が付く */
+/** 記事の 1 行。`ROW_LINK_CLASSES` のリンクが広がるので、どこを押しても記事が開く。開いている行には枠が付く */
 export const ROW_CLASSES =
   "group relative isolate before:absolute before:inset-0 before:-z-10 before:rounded-card hover:before:bg-hover data-open:before:bg-panel data-open:before:inset-ring data-open:before:inset-ring-line-strong";
+
+/** `ROW_CLASSES` の行に置くリンク。行全体に広がる。画面の外から送ってくるときは、行の枠まで見せる */
+export const ROW_LINK_CLASSES =
+  "scroll-my-3 outline-none after:absolute after:inset-0 after:rounded-card focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-focus";
 
 /** その記事のリンクの id。記事を閉じたときに、ここへ戻る */
 export const articleLinkId = (id: number) => `article-${id}`;

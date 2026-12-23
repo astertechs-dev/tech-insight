@@ -4,7 +4,9 @@ import { Component, createRef, type ReactNode } from "react";
 import { jump } from "@/lib/jump";
 import { articleLinkId } from "./article-link";
 import { BUTTON_CLASSES, LOOK_CLASSES } from "./button";
+import { BAND_ID } from "./reader/band";
 import { READER_ID } from "./reader/reader";
+import { chosenLink } from "./switch-link";
 
 /** 閉じた記事が一覧にないときに現在地を移す、一覧の id */
 export const RESULTS_ID = "results";
@@ -28,10 +30,11 @@ export class SideBySide extends Component<SideBySideProps> {
   private readonly pane = createRef<HTMLDivElement>();
   /** 一覧の側の大きさが変わるのを見ている */
   private resized?: ResizeObserver;
-  /** 記事を開く直前の、行の高さ。一覧が隠れている画面では、閉じたあとに、この高さへ戻す */
-  private opened: number | null = null;
+  /** 一覧から最後に開いた記事と、開く直前の行の高さ。一覧が隠れても、一覧にない記事へ移っても、閉じるとここへ戻る */
+  private origin?: { article: number; height: number | null };
 
   componentDidMount() {
+    this.remember(null);
     let shown = false;
     // 画面を開いたときと、幅が広がって一覧が現れたときに、開いている行を見せる
     this.resized = new ResizeObserver(([pane]) => {
@@ -47,8 +50,8 @@ export class SideBySide extends Component<SideBySideProps> {
     this.resized?.disconnect();
   }
 
-  getSnapshotBeforeUpdate({ article }: SideBySideProps): number | null {
-    return visibleHeight(this.props.article ?? article);
+  getSnapshotBeforeUpdate({ article: before }: SideBySideProps): number | null {
+    return visibleHeight(this.props.article ?? this.toReturn(before));
   }
 
   componentDidUpdate({ article: before }: SideBySideProps, _: unknown, height: number | null) {
@@ -57,17 +60,22 @@ export class SideBySide extends Component<SideBySideProps> {
 
     if (article !== undefined) {
       const reader = document.getElementById(READER_ID);
+      const chosen = chosenLink();
       const top = reader?.getBoundingClientRect().top ?? 0;
-      if (top < 0) window.scrollBy(0, top);
+      if (chosen) chosen.scrollIntoView({ block: "nearest" });
+      else if (top < 0) window.scrollBy(0, top);
       this.keepRow(article, height);
-      this.opened = height;
-      // 記事の中から前後の記事へ移ったときは、続けて移れるように、現在地をそのままにする
-      if (!reader?.contains(document.activeElement)) reader?.focus({ preventScroll: true });
+      this.remember(height);
+      // 帯のボタンで前後の記事へ移ったときは、続けて移れるように、現在地をそのままにする
+      const stepping = document.getElementById(BAND_ID)?.contains(document.activeElement);
+      const place = chosen ?? (stepping ? null : reader);
+      place?.focus({ preventScroll: true });
     } else if (before !== undefined) {
-      const link = document.getElementById(articleLinkId(before));
+      const row = this.toReturn(before)!;
+      const link = document.getElementById(articleLinkId(row));
       link?.focus({ preventScroll: true });
       if (link && link === document.activeElement) {
-        this.keepRow(before, height ?? this.opened);
+        this.keepRow(row, height ?? this.origin?.height ?? null);
         link.scrollIntoView({ block: "nearest" }); // 上に留まる入力欄の下に、隠れないようにする
       } else {
         // 一覧にないか、畳んである中にある
@@ -75,6 +83,19 @@ export class SideBySide extends Component<SideBySideProps> {
         window.scrollTo(0, 0);
       }
     }
+  }
+
+  /** 開いている記事が一覧にあれば、閉じたときに戻るところとして覚える。 */
+  private remember(height: number | null) {
+    const { article } = this.props;
+    if (article === undefined || !rowOf(article)) return;
+    // 一覧が隠れている間に同じ記事へ戻ってきたら、はじめに開いたときの高さを残す
+    if (height !== null || article !== this.origin?.article) this.origin = { article, height };
+  }
+
+  /** 記事を閉じたときに戻る行。その記事が一覧になければ、一覧から最後に開いた記事の行にする。 */
+  private toReturn(closed: number | undefined): number | undefined {
+    return rowOf(closed) ? closed : (this.origin?.article ?? closed);
   }
 
   /** 一覧の側を送って、`target` を上に見せる。省くと、いちばん上に戻す。読んでいる記事は動かさない。 */
