@@ -173,21 +173,25 @@ describe("EditArticle", () => {
     expect(notice()).toHaveTextContent(/^$/);
   });
 
-  it("返事だけが失われていたら、もう一度押したときに、送り直さずに記事へ戻る", async () => {
-    put.mockImplementation((update) => {
-      save(update);
-      throw new TypeError("Failed to fetch");
-    });
-    const { user } = await open();
-    write(title(), "新しい題名");
-    await user.click(button("保存する"));
-    await screen.findByRole("alert");
-    await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
+  it.each(["新しい題名", "新しい題名 "])(
+    "題名を「%s」にして保存し、返事だけが失われても、もう一度押すと、送り直さずに記事へ戻る",
+    async (written) => {
+      put.mockImplementation((update) => {
+        save({ ...update, title: update.title.trim() });
+        throw new TypeError("Failed to fetch");
+      });
+      const { user, client } = await open();
+      write(title(), written);
+      await user.click(button("保存する"));
+      await screen.findByRole("alert");
+      await waitFor(() => expect(client.getQueryData(articleQuery(7).queryKey)).toEqual(article));
+      expect(panel()).not.toBeInTheDocument(); // 自分が保存したものは、ほかの人の変更ではない
 
-    await user.click(button("保存する"));
-    await returned();
-    expect(put).toHaveBeenCalledTimes(1);
-  });
+      await user.click(button("保存する"));
+      await returned();
+      expect(put).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it.each([
     ["保存できたら、", save, "保存しました"],

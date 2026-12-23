@@ -286,11 +286,19 @@ describe("toUpdate", () => {
   });
 
   it("変えた項目は、書いたまま送る", () => {
-    const changes = { content: "1 行目\n", published_at: "2026-02-01T10:00" };
+    const changes = { content: " 1 行目\n", published_at: "2026-02-01T10:00" };
 
     expect(toUpdate({ ...draftOf(ARTICLE), ...changes }, ARTICLE)).toEqual({
       ...SAVED,
       ...changes,
     });
+  });
+
+  it("変えたところがなければ、送るものはない。API が取り除く空白は、数えない", () => {
+    const { title, author, category } = SAVED;
+    const spaces = { title: `${title} `, author: `　${author}`, category: ` ${category}\n` };
+
+    expect(toUpdate(draftOf(ARTICLE), ARTICLE)).toBeUndefined();
+    expect(toUpdate({ ...draftOf(ARTICLE), ...spaces }, ARTICLE)).toBeUndefined();
   });
 });

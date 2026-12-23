@@ -233,18 +233,19 @@ export function draftOf({ title, content, author, category, published_at }: Arti
   };
 }
 
-/** 編集した記事を、API に送る形にする。 */
-export function toUpdate(draft: Draft, article: ArticleDetail): ArticleUpdate {
+/** 編集した記事を、API に送る形にする。変えたところがなければ、`undefined` を答える。 */
+export function toUpdate(draft: Draft, article: ArticleDetail): ArticleUpdate | undefined {
   const { title, content, author, category, published_at, version } = article;
   // 欄に入れると、日時の秒や、改行の形が失われる。変えていない項目は、記事のものをそのまま送る
   const before = draftOf(article);
-  const changes = FIELDS.filter((field) => draft[field] !== before[field]).map((field) => [
-    field,
-    draft[field],
-  ]);
+  // 本文のほかは、API が前後の空白を取り除く
+  const valueOf = (field: keyof Draft) =>
+    field === "content" ? draft.content : draft[field]?.trim();
+  const changed = FIELDS.filter((field) => valueOf(field) !== before[field]);
+  if (!changed.length) return undefined;
   return {
     ...{ title, content, author, category, published_at },
-    ...Object.fromEntries(changes),
+    ...Object.fromEntries(changed.map((field) => [field, valueOf(field)])),
     version,
   };
 }

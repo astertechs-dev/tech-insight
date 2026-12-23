@@ -93,8 +93,9 @@ export function EditArticle({ id }: { id: number }) {
   }
 
   async function send(draft: Draft, article: ArticleDetail) {
-    if (isSame(draft, draftOf(article))) return;
-    const saved = await putArticle(id, toUpdate(draft, article));
+    const update = toUpdate(draft, article);
+    if (!update) return;
+    const saved = await putArticle(id, update);
     client.setQueryData(articleQuery(id).queryKey, saved);
   }
 

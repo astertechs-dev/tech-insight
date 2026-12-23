@@ -50,6 +50,7 @@ function mergeFields(mine: Draft, base: Draft, theirs: Draft, met: boolean): Mer
   for (const field of FIELDS) {
     if (base[field] === theirs[field]) continue;
     const [draft, rest, clashes] = mergeText(
+      field,
       mine[field] ?? "",
       base[field] ?? "",
       theirs[field] ?? "",
@@ -65,7 +66,13 @@ function mergeFields(mine: Draft, base: Draft, theirs: Draft, met: boolean): Mer
 type MergedText = [draft: string, base: string, clashes: Omit<Clash, "field">[]];
 
 /** @param met もう合わせたことのある内容か。そうなら、書いたものを変えない */
-function mergeText(mine: string, base: string, theirs: string, met: boolean): MergedText {
+function mergeText(
+  field: keyof Draft,
+  mine: string,
+  base: string,
+  theirs: string,
+  met: boolean,
+): MergedText {
   if (mine === theirs) return [mine, theirs, []];
 
   const [written, current] = [mine.split("\n"), theirs.split("\n")];
@@ -80,8 +87,11 @@ function mergeText(mine: string, base: string, theirs: string, met: boolean): Me
     writtenLine = change.mineLine + mine.length;
     currentLine = change.theirsLine + theirs.length;
 
-    const untouched = !met && isEqual(mine, before);
-    const settled = untouched || isEqual(mine, theirs);
+    const [mineSays, beforeSays, theirsSays] = [mine, before, theirs].map(
+      field === "content" ? withoutBlankLines : trimmed,
+    );
+    const untouched = !met && mineSays === beforeSays;
+    const settled = untouched || mineSays === theirsSays || beforeSays === theirsSays;
     if (!settled) {
       clashes.push({ mine, line: draft.length, theirs, before, baseLine: rest.length });
     }
@@ -93,8 +103,11 @@ function mergeText(mine: string, base: string, theirs: string, met: boolean): Me
   return [draft.join("\n"), rest.join("\n"), clashes];
 }
 
-const isEqual = (one: string[], other: string[]) =>
-  one.length === other.length && one.every((line, i) => line === other[i]);
+/** 空の行だけの違いは、並べても見分けられないので、比べない。 */
+const withoutBlankLines = (lines: string[]) => lines.filter((line) => line.trim()).join("\n");
+
+/** 前後の空白は、API が取り除くので、比べない。 */
+const trimmed = (lines: string[]) => lines.join("\n").trim();
 
 /** `push(...lines)` では、行がとても多いと失敗する。 */
 function append(target: string[], lines: string[]) {

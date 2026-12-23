@@ -116,6 +116,63 @@ describe("merge", () => {
     });
   });
 
+  /** 「準備をする。」を `text` に変え、後ろに空の行を足した本文 */
+  const spaced = (text: string, blankLines: number) =>
+    edited(["準備をする。\n", `${text}\n${"\n".repeat(blankLines)}`]);
+
+  it.each([
+    [
+      "2 人とも、空の行だけを変えた",
+      spaced("準備をする。", 1),
+      spaced("準備をする。", 2),
+      "準備をする。",
+    ],
+    [
+      "文章は同じように直した",
+      spaced("支度をする。", 1),
+      spaced("支度をする。", 2),
+      "支度をする。",
+    ],
+    [
+      "自分だけが、文章も直した",
+      spaced("支度をする。", 0),
+      spaced("準備をする。", 2),
+      "支度をする。",
+    ],
+    [
+      "ほかの人だけが、文章も直した",
+      spaced("準備をする。", 2),
+      spaced("用意をする。", 0),
+      "用意をする。",
+    ],
+  ])("空の行だけの違いは、ぶつかったとはみなさない: %s", (_, mine, theirs, kept) => {
+    const { draft, clashes } = mergeFrom({ content: mine }, { content: theirs });
+
+    expect(clashes).toEqual([]);
+    expect(draft.content.split(/\n+/)).toEqual(["はじめに", kept, "切り替える。", "おわりに"]);
+  });
+
+  it("空の行だけの変更も、もう 1 人が直していないところなら残す", () => {
+    const mine = spaced("準備をする。", 2);
+
+    expect(mergedContent(mine, edited(["おわりに", "まとめ"]))).toBe(
+      mine.replace("おわりに", "まとめ"),
+    );
+    expect(mergedContent(edited(["おわりに", "まとめ"]), mine)).toBe(
+      mine.replace("おわりに", "まとめ"),
+    );
+  });
+
+  it("題名、著者、カテゴリの前後の空白は、比べない", () => {
+    const { draft, clashes } = mergeFrom(
+      { title: "新しい題名 ", author: "Sato ", category: " Backend" },
+      { title: "新しい題名", author: "Mori", category: "Backend" },
+    );
+
+    expect(clashes).toEqual([]);
+    expect(draft).toMatchObject({ title: "新しい題名 ", author: "Mori", category: " Backend" });
+  });
+
   it("行がとても多くても、合わせられる", () => {
     const content = "\n".repeat(99_000);
 
