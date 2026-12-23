@@ -31,6 +31,8 @@ flowchart LR
 
 API が返した理由（`title` と `detail`）を、そのまま画面に出す。API から返事がないときは、画面の側で決めた理由を出す。「もう一度試す」を押すと、開き直さずに続けられる。
 
+どの画面でも同じ伝え方になるように、受け取ったものは [Answer](../frontend/src/components/answer.tsx) を通して見せる。試している間も理由は消さない。受け取れたら、キーボードで操作している人の現在地を、押したボタンから受け取ったものへ移す。
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/failure-dark.webp">
   <img src="images/failure-light.webp" alt="「API から返事がありません」という見出しの下に、少し待ってから試すように書かれている。右に「もう一度試す」ボタンがある" width="800">

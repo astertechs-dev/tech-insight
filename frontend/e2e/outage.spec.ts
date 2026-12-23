@@ -25,7 +25,7 @@ for (const [service, name, reason] of [
       compose("up", "--detach", "--wait", "--no-deps", service);
     }
 
-    await page.getByRole("button", { name: "もう一度試す" }).click();
-    await expect(page.getByText("1,000 件の記事があります。")).toBeVisible();
+    await page.getByRole("button", { name: "もう一度試す" }).press("Enter");
+    await expect(page.locator(":focus")).toHaveText("1,000 件の記事があります。");
   });
 }
