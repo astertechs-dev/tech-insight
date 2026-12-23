@@ -77,6 +77,8 @@ export function SearchBox({ conditions, compact, onAsk }: SearchBoxProps) {
       ref={form}
       role="search"
       action="/"
+      // 前に来たときの入力を、ブラウザーが書き戻さないようにする。URL の条件と合わなくなる
+      autoComplete="off"
       onSubmit={submit}
       className={`relative flex flex-wrap items-center gap-2 rounded-card bg-panel pr-2.5 pl-4.5 ${compact ? "py-1.5" : "py-2.5"}`}
     >
@@ -94,7 +96,6 @@ export function SearchBox({ conditions, compact, onAsk }: SearchBoxProps) {
           aria-label="解決したいこと"
           placeholder={PLACEHOLDERS[mode]}
           enterKeyHint="search"
-          autoComplete="off"
           autoCorrect="off"
           autoCapitalize="none"
           spellCheck={false}

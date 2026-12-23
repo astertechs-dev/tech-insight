@@ -16,6 +16,18 @@ test("1 回の操作でキーワード検索に切り替わり、「戻る」で
   await expect(mode(page, "意味")).toBeChecked();
 });
 
+test("ほかの画面から 2 つ戻っても、選んである探し方は、並んでいる記事に合う", async ({ page }) => {
+  await page.goto(pathTo({ q: "Redis" }));
+  await mode(page, "キーワード").check();
+  await expect(page).toHaveURL(pathTo({ q: "Redis", mode: "keyword" }));
+
+  await page.goto("/nothing");
+  await page.evaluate(() => window.history.go(-2));
+
+  await expect(near(page)).toBeVisible();
+  await expect(mode(page, "意味")).toBeChecked();
+});
+
 test("一覧の下のほうで探し方を選んでも、次の画面を上から見られる", async ({ page }) => {
   for (const [written, heading] of [
     ["Redis", "「Redis」を含む記事"],

@@ -261,32 +261,42 @@ test("狭い画面では、欄を上に留めずに、記事を広く見せる",
   await expect(box(page)).not.toBeInViewport();
 });
 
-test("JavaScript が動く前に書いた質問と、選んだ探し方は、動き出しても変わらない", async ({
-  page,
-}) => {
-  const scripts = deferred<void>();
-  await page.route("**/*.js", async (route) => {
-    await scripts.promise;
-    await route.continue();
-  });
-  await page.goto("/", { waitUntil: "commit" });
-  await box(page).fill(SLOW);
-  await mode(page, "キーワード").check();
+test.describe("JavaScript が届くのが遅いとき", () => {
+  /** JavaScript が届く前に画面を操作し、それから JavaScript を動かす。 */
+  async function actBeforeScripts(page: Page, path: string, act: () => Promise<void>) {
+    const scripts = deferred<void>();
+    await page.route("**/*.js", async (route) => {
+      await scripts.promise;
+      await route.continue();
+    });
+    await page.goto(path, { waitUntil: "commit" });
+    await act();
+    scripts.resolve();
+  }
 
-  scripts.resolve();
-  await box(page).evaluate(
-    (input) =>
-      new Promise<void>((resolve) => {
-        // React が受け持った要素には、印が付く
-        const timer = setInterval(() => {
-          if (!Object.keys(input).some((key) => key.startsWith("__reactProps"))) return;
-          clearInterval(timer);
-          resolve();
-        }, 20);
-      }),
-  );
-  await expect(box(page)).toHaveValue(SLOW);
-  await expect(mode(page, "キーワード")).toBeChecked();
+  test("書いてあるものは、動き出しても消えない", async ({ page }) => {
+    await actBeforeScripts(page, "/", () => box(page).fill(SLOW));
+
+    await box(page).evaluate(
+      (input) =>
+        new Promise<void>((resolve) => {
+          // React が受け持った要素には、印が付く
+          const timer = setInterval(() => {
+            if (!Object.keys(input).some((key) => key.startsWith("__reactProps"))) return;
+            clearInterval(timer);
+            resolve();
+          }, 20);
+        }),
+    );
+    await expect(box(page)).toHaveValue(SLOW);
+  });
+
+  test("選んだ探し方で、動き出してから探し直す", async ({ page }) => {
+    await actBeforeScripts(page, pathTo({ q: "Redis" }), () => mode(page, "キーワード").check());
+
+    await expect(page).toHaveURL(pathTo({ q: "Redis", mode: "keyword" }));
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("「Redis」を含む記事");
+  });
 });
 
 test.describe("JavaScript が動く前", () => {
