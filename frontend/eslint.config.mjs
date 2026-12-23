@@ -7,10 +7,37 @@ export default defineConfig([
   ...nextVitals,
   ...nextTypescript,
   {
-    // globals.css で決めていない色や大きさは、書いても効かない。気づかずに使うのを防ぐ
+    // 色、書体、文字の大きさ、角の丸みは、globals.css で決めたものだけを使う
     plugins: { "better-tailwindcss": tailwind },
-    settings: { "better-tailwindcss": { entryPoint: "src/app/globals.css" } },
-    rules: { "better-tailwindcss/no-unknown-classes": "error" },
+    settings: {
+      "better-tailwindcss": {
+        entryPoint: "src/app/globals.css",
+        // クラスを定数にまとめるときは、名前を CLASSES で終える。ほかの名前では検査されない
+        selectors: {
+          extends: [
+            {
+              kind: "variable",
+              name: "^[A-Z_]*CLASSES$",
+              match: [{ type: "strings" }, { type: "objectValues" }],
+            },
+          ],
+        },
+      },
+    },
+    rules: {
+      "better-tailwindcss/no-unknown-classes": "error",
+      "better-tailwindcss/no-restricted-classes": [
+        "error",
+        {
+          restrict: [
+            {
+              pattern: `^(.*:)?(bg|text|font|leading|tracking|rounded|border|divide|ring|inset-ring|outline|shadow|fill|stroke|accent|caret|decoration|from|via|to)(-[a-z]+)*-\\[.*$`,
+              message: "色や文字の大きさは、globals.css で決めてから名前で使う",
+            },
+          ],
+        },
+      ],
+    },
   },
   globalIgnores([".next/", "next-env.d.ts"]),
 ]);

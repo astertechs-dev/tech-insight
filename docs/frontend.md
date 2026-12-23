@@ -4,7 +4,7 @@ Next.js（App Router）と TypeScript で作る。
 
 ## 見た目の決まり
 
-色、書体、文字の大きさ、角の丸みは、[globals.css](../frontend/src/app/globals.css) の `@theme` だけで決める。Tailwind にはじめからある色と大きさは消してある。ここにないものを使うと、`make check` が失敗する。
+色、書体、文字の大きさ、角の丸みは、[globals.css](../frontend/src/app/globals.css) の `@theme` だけで決める。Tailwind にはじめからある色と大きさは消してある。ここにないものをクラスに書くと、`make check` が失敗する。
 
 - **色は役割の名前で呼ぶ。** `bg-panel` や `text-ink-muted` と書く。明るい配色と暗い配色の値は、1 行に並べて決める。
 - **いちばん押してほしいボタンは、色ではなく濃さで目立たせる。** 色は、記事のカテゴリを見分けるために使う。
