@@ -1,0 +1,33 @@
+name: 不具合
+description: 期待と違う動き
+title: "fix: "
+labels: [bug]
+body:
+  - type: textarea
+    id: actual
+    attributes:
+      label: 起きていること
+      description: 期待した動きと、実際の動き。画面やログがあれば貼る
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 再現する手順
+      value: "1. "
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: 環境
+      description: コミット、OS、ブラウザなど
+  - type: textarea
+    id: done
+    attributes:
+      label: 完了条件
+      value: |
+        - [ ] 再現する手順で、期待どおりに動く
+        - [ ] 同じ不具合を見つけられるテストがある
+    validations:
+      required: true
