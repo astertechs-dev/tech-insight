@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TextPart } from "./api/schema";
-import { languageOf, publishedOn, splitTitle } from "./article";
+import { forDateField, languageOf, publishedOn, splitTitle } from "./article";
 
 const plain = (text: string): TextPart => ({ text, matched: false });
 const matched = (text: string): TextPart => ({ text, matched: true });
@@ -17,6 +17,12 @@ describe("publishedOn", () => {
       day: "1/1",
       date: "2025/1/1",
     });
+  });
+});
+
+describe("forDateField", () => {
+  it("日時の欄に入れる、日本時間の日時にする", () => {
+    expect(forDateField(new Date("2024-12-31T15:04:59Z"))).toBe("2025-01-01T00:04");
   });
 });
 

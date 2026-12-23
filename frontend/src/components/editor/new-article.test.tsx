@@ -1,0 +1,222 @@
+import { onlineManager } from "@tanstack/react-query";
+import { act, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ArticleInput } from "@/lib/api/schema";
+import { DraftStore } from "@/lib/draft";
+import { deferred } from "@/test/deferred";
+import { renderInApp } from "@/test/render";
+import { NewArticle } from "./new-article";
+
+const router = vi.hoisted(() => ({ replace: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
+
+const facet = (name: string) => ({ name, count: 1 });
+const CHOICES = {
+  categories: ["Backend", "DevOps"].map(facet),
+  authors: ["Sato"].map(facet),
+  years: [],
+};
+const WRITTEN = { title: "題名", content: "本文", author: "Mori", category: "Backend" };
+
+const post = vi.fn<(input: ArticleInput) => Response | Promise<Response>>();
+const getChoices = vi.fn<() => Response>();
+
+beforeEach(() => {
+  localStorage.clear();
+  router.replace.mockClear();
+  post.mockReset().mockImplementation((input) => Response.json({ id: 7, ...input }));
+  getChoices.mockReset().mockImplementation(() => Response.json(CHOICES));
+  vi.stubGlobal("fetch", async (request: Request) =>
+    request.method === "POST" ? post(await request.json()) : getChoices(),
+  );
+});
+
+afterEach(() => onlineManager.setOnline(true));
+
+/** API が断るときの返事 */
+function refuse(errors: Record<string, string>, reason = "入力に間違いがあります") {
+  return Response.json(
+    {
+      type: "/problems/invalid-input",
+      title: reason,
+      detail: "直してください",
+      errors: Object.entries(errors).map(([field, message]) => ({ field, message })),
+    },
+    { status: 422 },
+  );
+}
+
+const title = () => screen.getByRole("textbox", { name: "タイトル" });
+const body = () => screen.getByRole("textbox", { name: "本文" });
+const author = () => screen.getByRole("combobox", { name: "著者" });
+const publish = () => screen.getByRole("button", { name: /^公開/ });
+
+function open(written: Partial<ArticleInput> = {}) {
+  new DraftStore("new").write(written);
+  return { user: userEvent.setup(), ...renderInApp(<NewArticle />) };
+}
+
+describe("NewArticle", () => {
+  it("公開すると、書いたものを送り、記事を開く。開くまでは、続けて押せない", async () => {
+    const answer = deferred<Response>();
+    post.mockReturnValue(answer.promise);
+    const { user } = open({ ...WRITTEN, published_at: "2026-01-31T09:00" });
+
+    await user.click(publish());
+    expect(publish()).toHaveTextContent("公開しています…");
+    expect(publish()).toHaveFocus();
+    expect(title()).toBeDisabled();
+    await user.click(publish());
+    expect(post).toHaveBeenCalledExactlyOnceWith({ ...WRITTEN, published_at: "2026-01-31T09:00" });
+
+    answer.resolve(Response.json({ id: 7 }));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledExactlyOnceWith("/articles/7"));
+    expect(publish()).toHaveTextContent("公開しています…");
+    expect(title()).toHaveValue("題名"); // 記事が開くまでに、欄を空にして見せない
+    expect(new DraftStore("new").read().draft).toMatchObject({ title: "", author: "Mori" });
+  });
+
+  it.each([
+    ["公開でき", () => Response.json({ id: 7 })],
+    // 返事だけが失われて、公開はできていることがある
+    ["返事が届かなかっ", () => Promise.reject(new TypeError("Failed to fetch"))],
+  ])("%sたら、一覧や候補を受け取り直す", async (_, answer) => {
+    post.mockImplementation(answer);
+    const { user } = open(WRITTEN);
+    await screen.findByRole("radio", { name: "Backend" });
+    getChoices.mockImplementation(() =>
+      Response.json({ ...CHOICES, categories: [facet("Security")] }),
+    );
+
+    await user.click(publish());
+    expect(await screen.findByRole("radio", { name: "Security" })).toBeInTheDocument();
+  });
+
+  it("画面が描き直される前に 2 回押しても、1 回だけ送る", async () => {
+    open(WRITTEN);
+    await act(async () => {
+      publish().click();
+      publish().click();
+    });
+    expect(post).toHaveBeenCalledTimes(1);
+  });
+
+  it("返事を待つ間にほかの画面へ移ったら、記事を開かない。戻っていたら、開く", async () => {
+    const [first, second] = [deferred<Response>(), deferred<Response>()];
+    post.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+    const { user, rerender } = open(WRITTEN);
+    await user.click(publish());
+    rerender(null);
+    await act(async () => first.resolve(Response.json({ id: 7 })));
+    expect(router.replace).not.toHaveBeenCalled();
+
+    rerender(<NewArticle />);
+    expect(title()).toHaveValue("");
+    await user.type(title(), "次の題名");
+    await user.click(publish());
+    rerender(null);
+    rerender(<NewArticle />);
+    expect(title()).toHaveValue("次の題名");
+    await user.click(publish());
+    expect(post).toHaveBeenCalledTimes(2);
+    second.resolve(Response.json({ id: 8 }));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledExactlyOnceWith("/articles/8"));
+  });
+
+  it("断られたら、理由をその欄のそばに出し、最初の間違いへ移る", async () => {
+    post.mockImplementation(() => refuse({ author: "長すぎます", content: "短すぎます" }));
+    const { user } = open(WRITTEN);
+    await user.click(publish());
+
+    await waitFor(() => expect(body()).toHaveFocus());
+    expect(body()).toBeInvalid();
+    expect(body()).toHaveAccessibleDescription("短すぎます");
+    expect(author()).toHaveAccessibleDescription("長すぎます");
+    expect(title()).toBeValid();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("直した欄の理由だけが消え、断られたときの内容に戻すと、また出る", async () => {
+    post.mockImplementation(() => refuse({ title: "だめです", author: "長すぎます" }));
+    const { user } = open(WRITTEN);
+    await user.click(publish());
+    await waitFor(() => expect(title()).toHaveFocus());
+
+    await user.keyboard("{End}あ");
+    expect(title()).toBeValid();
+    expect(author()).toBeInvalid();
+    await user.keyboard("{Backspace}");
+    expect(title()).toHaveAccessibleDescription("だめです");
+  });
+
+  it("もう一度送っている間も、前の理由を残し、次の返事と入れ替える", async () => {
+    const answer = deferred<Response>();
+    post.mockImplementationOnce(() => refuse({ title: "だめです" }));
+    post.mockReturnValueOnce(answer.promise);
+    const { user } = open(WRITTEN);
+    await user.click(publish());
+    await waitFor(() => expect(title()).toHaveFocus());
+
+    await user.click(publish());
+    expect(title()).toHaveAccessibleDescription("だめです");
+    answer.resolve(refuse({ author: "長すぎます" }));
+    await waitFor(() => expect(author()).toHaveFocus());
+    expect(title()).toBeValid();
+  });
+
+  it.each([
+    ["項目の間違いではない", () => refuse({}, "データベースが応答しません")],
+    ["知らない項目の間違い", () => refuse({ slug: "だめです" }, "データベースが応答しません")],
+  ])("%sなら、理由をボタンのそばに出し、現在地は動かさない", async (_, answer) => {
+    post.mockImplementation(answer);
+    const { user } = open(WRITTEN);
+    await user.click(publish());
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("データベースが応答しません");
+    await waitFor(() => expect(title()).toBeEnabled());
+    expect(publish()).toHaveFocus();
+    expect(screen.queryByRole("button", { name: "もう一度試す" })).not.toBeInTheDocument();
+  });
+
+  it("ネットワークにつながっていなくても、待ち続けずに、送れなかったことを伝える", async () => {
+    onlineManager.setOnline(false);
+    post.mockRejectedValue(new TypeError("Failed to fetch"));
+    const { user } = open(WRITTEN);
+    await user.click(publish());
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("公開できたか、分かりません");
+    expect(body()).toHaveValue("本文");
+  });
+
+  it("すべて消すと、前に断られた理由も消える", async () => {
+    post.mockImplementation(() => refuse({ title: "入力してください" }));
+    const { user } = open({ content: "本文" });
+    await user.click(publish());
+    await waitFor(() => expect(title()).toBeInvalid());
+
+    await user.click(screen.getByRole("button", { name: "すべて消す" }));
+    expect(title()).not.toHaveAccessibleDescription();
+  });
+
+  it("カテゴリを受け取れなくても、ほかの欄は書ける。試し直すと、選べるようになる", async () => {
+    getChoices.mockImplementationOnce(() => Response.error());
+    const { user } = open();
+
+    await user.click(await screen.findByRole("button", { name: "もう一度試す" }));
+    await user.click(await screen.findByRole("radio", { name: "DevOps" }));
+    await user.type(author(), "Mori");
+    expect(new DraftStore("new").read().draft).toMatchObject({
+      category: "DevOps",
+      author: "Mori",
+    });
+  });
+
+  it("題名に改行を貼り付けても、1 行にする", async () => {
+    const { user } = open();
+    act(() => title().focus());
+
+    await user.paste("1 行目\n2 行目\r\n");
+    expect(title()).toHaveValue("1 行目2 行目");
+  });
+});

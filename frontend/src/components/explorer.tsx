@@ -40,7 +40,7 @@ export function Explorer({ Markdown }: WithMarkdown) {
   }
 
   return (
-    <Main reading={reading}>
+    <Main shape={reading ? "reading" : "list"}>
       <SideBySide
         ref={view}
         article={article}

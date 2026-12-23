@@ -12,13 +12,14 @@ import { languageOf } from "@/lib/article";
 import { ID_PREFIX, jump } from "@/lib/jump";
 import { CodeBlock } from "./code-block";
 import { startHeadingsFromH2 } from "./headings";
+import { markLines } from "./lines";
 
 /** 部品の呼び名は、本文が英語でも日本語なので、本文とは別に `lang` を付ける。 */
 const optionsFor = (language: string): Options => ({
   // 改行は、そのまま改行として見せる。Qiita や Zenn と同じ
   remarkPlugins: [remarkGfm, remarkBreaks, startHeadingsFromH2],
   // 「[準備](#準備)」のように、本文の中の見出しへ移れるようにする。GitHub と同じ
-  rehypePlugins: [[rehypeSlug, { prefix: ID_PREFIX }]],
+  rehypePlugins: [[rehypeSlug, { prefix: ID_PREFIX }], markLines],
   urlTransform: (url) =>
     url.startsWith("#") && !url.startsWith(`#${ID_PREFIX}`)
       ? `#${ID_PREFIX}${url.slice(1)}`
@@ -39,7 +40,7 @@ const optionsFor = (language: string): Options => ({
     },
   },
   components: {
-    pre: ({ node }) => <CodeBlock {...readCode(node)} />,
+    pre: ({ node, ...props }) => <CodeBlock {...props} {...readCode(node)} />,
     table: ({ children }) => (
       // 画面より広い表は、表だけを横に送って読む
       <div

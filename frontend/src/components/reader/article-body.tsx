@@ -1,12 +1,20 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { Component, type ComponentType, type ReactNode, useEffect, useState } from "react";
+import {
+  Component,
+  type ComponentType,
+  type ReactNode,
+  useEffect,
+  useSyncExternalStore,
+} from "react";
 import { languageOf } from "@/lib/article";
 import { isHeavy } from "./heavy";
 
+/** 読み込み終えたか。読み込めなかったときも `true` になる */
+let loaded = false;
 /** 一覧だけを見る人には要らないので、記事を開いたときに読み込む。 */
-const loadMarkdown = () => import("../markdown/markdown");
+const loadMarkdown = () => import("../markdown/markdown").finally(() => void (loaded = true));
 const MarkdownOnDemand = dynamic(
   () =>
     loadMarkdown()
@@ -33,7 +41,7 @@ export function ArticleBody({ text, Markdown = MarkdownOnDemand }: ArticleBodyPr
   if (text === undefined) return <Loading />;
   const asWritten = <PlainText text={text} />;
   return (
-    <Fallback key={text} instead={asWritten}>
+    <Fallback text={text} instead={asWritten}>
       {isHeavy(text) ? (
         <InBrowser before={asWritten}>
           <Markdown text={text} />
@@ -52,12 +60,17 @@ type InBrowserProps = {
 };
 
 function InBrowser({ before, children }: InBrowserProps) {
-  const [loaded, setLoaded] = useState(false); // サーバーでは、いつまでも `false` のままになる
-  useEffect(() => {
-    const done = () => setLoaded(true);
-    loadMarkdown().then(done, done);
-  }, []);
-  return loaded ? children : before;
+  const ready = useSyncExternalStore(
+    waitForMarkdown,
+    () => loaded,
+    () => false,
+  );
+  return ready ? children : before;
+}
+
+function waitForMarkdown(notify: () => void) {
+  loadMarkdown().then(notify, notify);
+  return () => {};
 }
 
 function Loading() {
@@ -73,17 +86,23 @@ function PlainText({ text }: { text: string }) {
 }
 
 type FallbackProps = {
+  /** 組み立てる文章。失敗しても、ほかの文章になったら、また組み立てる */
+  text: string;
   /** 失敗したときに、代わりに見せるもの */
   instead: ReactNode;
   children: ReactNode;
 };
 
 /** 中の部品が失敗しても、ほかの部分を巻き込まないようにする。 */
-class Fallback extends Component<FallbackProps, { failed: boolean }> {
-  state = { failed: false };
+class Fallback extends Component<FallbackProps, { text: string; failed: boolean }> {
+  state = { text: this.props.text, failed: false };
 
   static getDerivedStateFromError() {
     return { failed: true };
+  }
+
+  static getDerivedStateFromProps({ text }: FallbackProps, state: { text: string }) {
+    return text === state.text ? null : { text, failed: false };
   }
 
   render() {

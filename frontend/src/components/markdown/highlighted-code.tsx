@@ -16,6 +16,7 @@ import typescript from "highlight.js/lib/languages/typescript";
 import xml from "highlight.js/lib/languages/xml";
 import yaml from "highlight.js/lib/languages/yaml";
 import { createLowlight } from "lowlight";
+import { useMemo } from "react";
 import { Fragment, jsx, jsxs } from "react/jsx-runtime";
 
 /** 色分けする言語。増やすほど、コードのある記事を開くときに読み込む量も増える */
@@ -46,6 +47,9 @@ type HighlightedCodeProps = {
 
 /** 色分けしたコード。色は、付いたクラスに合わせて `app/prose.css` で決める。 */
 export default function HighlightedCode({ code, language }: HighlightedCodeProps) {
-  if (!highlighter.registered(language)) return code;
-  return toJsxRuntime(highlighter.highlight(language, code), { Fragment, jsx, jsxs });
+  // 記事を書いている間は、文章が変わるたびに描き直す。変わっていないコードは、色分けし直さない
+  return useMemo(() => {
+    if (!highlighter.registered(language)) return code;
+    return toJsxRuntime(highlighter.highlight(language, code), { Fragment, jsx, jsxs });
+  }, [code, language]);
 }

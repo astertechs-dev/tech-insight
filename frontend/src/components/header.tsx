@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ThemeToggle } from "./theme-toggle";
+import { WriteLink } from "./write-link";
 
 /** どの画面でも上に置く帯。 */
 export function Header() {
@@ -9,7 +10,10 @@ export function Header() {
         <Logo />
         TechInsight
       </Link>
-      <ThemeToggle />
+      <div className="flex flex-wrap items-center gap-2">
+        <ThemeToggle />
+        <WriteLink />
+      </div>
     </header>
   );
 }

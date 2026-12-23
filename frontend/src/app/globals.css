@@ -131,6 +131,10 @@
   --text-body: 0.9375rem;
   --text-body--line-height: 1.6;
 
+  /* 書き込む欄。指で押す画面では、下で大きくする */
+  --text-field: 0.9375rem;
+  --text-field--line-height: 1.6;
+
   --text-ui: 0.875rem;
   --text-ui--line-height: 1.5;
 
@@ -150,9 +154,15 @@
   /* 一覧と記事を、横に並べられる画面の幅 */
   --breakpoint-beside: 70rem;
 
+  /* 記事を書く画面で、本文と見え方を左右に並べても、なお横にほかの項目を置ける幅 */
+  --container-editor: 64.5rem;
+
   /* 画面の左右の余白と、押せるものの高さ */
   --spacing-gutter: clamp(1rem, 2.4vw, 2rem);
   --spacing-control: 2.25rem;
+
+  /* 本文を書く欄の高さ。題名も一緒に、1 つの画面に収める */
+  --spacing-writing: max(22rem, 100svh - 24.5rem);
 
   /* 角の丸みと影 */
   --shadow-*: initial;
@@ -201,6 +211,15 @@
   @media (pointer: coarse) {
     :root {
       --spacing-control: 2.75rem;
+      --text-field: 1rem; /* 16px より小さいと、iOS は、欄を選んだときに画面を拡大する */
+    }
+  }
+
+  /* 線は、画面が硬く見えないように薄くしている。OS で「コントラストを上げる」を選んだ人には、どの面の上でも見分けられる濃さにする */
+  @media (prefers-contrast: more) {
+    :root {
+      --color-line: #78838f;
+      --color-line-strong: #78838f;
     }
   }
 

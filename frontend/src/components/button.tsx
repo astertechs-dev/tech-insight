@@ -11,7 +11,7 @@ export const LOOK_CLASSES: Record<Look, string> = {
 };
 
 type ButtonProps = ComponentProps<"button"> & {
-  /** `primary` は、その画面でいちばん押してほしいものだけに使う */
+  /** `primary` は、その画面でいちばん押してほしいもの 1 つに使う。上の帯の「記事を書く」は、別に数える */
   look?: Look;
   /** 絵だけのボタン。縦と横を同じ長さにする */
   square?: boolean;

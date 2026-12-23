@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
 import type { ReactNode } from "react";
+import { DraftProvider } from "@/components/draft-provider";
 import { Header } from "@/components/header";
 import { QueryProvider } from "@/components/query-provider";
 import { parseTheme, THEME_COOKIE } from "@/lib/theme";
@@ -19,8 +20,10 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     <html lang="ja" data-theme={theme}>
       <body className="font-sans text-body antialiased">
         <QueryProvider>
-          <Header />
-          {children}
+          <DraftProvider>
+            <Header />
+            {children}
+          </DraftProvider>
         </QueryProvider>
       </body>
     </html>

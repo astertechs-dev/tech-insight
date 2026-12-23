@@ -32,6 +32,14 @@ export function summariesOf(articles: Articles): ArticleSummary[] {
     : articles.items.map(({ article }) => article);
 }
 
+/** 記事を書くときに選べるカテゴリと、これまでの著者 */
+export function choicesQuery() {
+  return queryOptions({
+    queryKey: ["choices"],
+    queryFn: ({ signal }) => callApi((api) => api.GET("/api/v1/articles/facets", { signal })),
+  });
+}
+
 /** 記事 1 件の全文 */
 export function articleQuery(id: number) {
   return queryOptions({

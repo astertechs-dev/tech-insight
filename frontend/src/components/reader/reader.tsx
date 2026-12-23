@@ -56,7 +56,8 @@ export function Reader({ id, conditions, Markdown }: ReaderProps) {
                 <>
                   {known && <ArticleHead article={known} />}
                   <div className="mt-6">
-                    <ArticleBody text={article?.content} Markdown={Markdown} />
+                    {/* ほかの記事に移ったら、横に送った表やコードを、はじめの位置に戻す */}
+                    <ArticleBody key={article?.id} text={article?.content} Markdown={Markdown} />
                   </div>
                 </>
               );
