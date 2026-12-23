@@ -51,7 +51,8 @@ export interface paths {
         /** 記事を一覧する */
         get: operations["list_articles_api_v1_articles_get"];
         put?: never;
-        post?: never;
+        /** 記事を投稿する */
+        post: operations["create_article_api_v1_articles_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -147,6 +148,32 @@ export interface components {
              * @description 古い順。選んでいる年は 0 件でも含む
              */
             years: components["schemas"]["Facet"][];
+        };
+        /**
+         * ArticleInput
+         * @description 投稿する内容。
+         */
+        ArticleInput: {
+            /** Title */
+            title: string;
+            /**
+             * Content
+             * @description Markdown で書いた本文
+             */
+            content: string;
+            /** Author */
+            author: string;
+            /**
+             * Category
+             * @description 登録されているカテゴリの名前
+             */
+            category: string;
+            /**
+             * Published At
+             * Format: date-time
+             * @description タイムゾーンがなければ、日本時間とみなす
+             */
+            published_at: string;
         };
         /** ArticlePage */
         ArticlePage: {
@@ -262,6 +289,7 @@ export interface components {
 }
 export type ArticleDetail = components['schemas']['ArticleDetail'];
 export type ArticleFacets = components['schemas']['ArticleFacets'];
+export type ArticleInput = components['schemas']['ArticleInput'];
 export type ArticlePage = components['schemas']['ArticlePage'];
 export type ArticleSummary = components['schemas']['ArticleSummary'];
 export type Facet = components['schemas']['Facet'];
@@ -346,6 +374,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ArticlePage"];
+                };
+            };
+            /** @description 入力に間違いがある */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description データベースが応答しない */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create_article_api_v1_articles_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArticleInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArticleDetail"];
                 };
             };
             /** @description 入力に間違いがある */

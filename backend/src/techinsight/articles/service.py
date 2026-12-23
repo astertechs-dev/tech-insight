@@ -1,10 +1,11 @@
 """記事を 1 件ずつ読み書きする。"""
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from techinsight.articles.models import Article
-from techinsight.articles.schemas import ArticleDetail
-from techinsight.problems import Problem, ProblemError
+from techinsight.articles.models import Article, Category
+from techinsight.articles.schemas import ArticleDetail, ArticleInput
+from techinsight.problems import FieldError, Problem, ProblemError, invalid_input
 
 
 class ArticleNotFoundError(ProblemError):
@@ -24,6 +25,39 @@ def get_article(session: Session, article_id: int) -> ArticleDetail:
     if article is None:
         raise ArticleNotFoundError
     return _detail(article)
+
+
+def create_article(session: Session, given: ArticleInput) -> ArticleDetail:
+    article = Article()
+    _fill(session, article, given)
+    session.add(article)
+    return _save(session, article)
+
+
+def _fill(session: Session, article: Article, given: ArticleInput) -> None:
+    category = session.scalar(select(Category).where(Category.name == given.category))
+    if category is None:
+        raise ProblemError(
+            invalid_input(
+                [FieldError(field="category", message="登録されているカテゴリから選んでください")]
+            )
+        )
+    article.title = given.title
+    article.content = given.content
+    article.author = given.author
+    article.category = category
+    article.published_at = given.published_at
+
+
+def _save(session: Session, article: Article) -> ArticleDetail:
+    """保存を確定し、保存した内容を返す。
+
+    確定した後に読み直すと、その直後にほかの人が保存した内容が混ざる。応答は、確定する前に作る。
+    """
+    session.flush()
+    saved = _detail(article)
+    session.commit()
+    return saved
 
 
 def _detail(article: Article) -> ArticleDetail:

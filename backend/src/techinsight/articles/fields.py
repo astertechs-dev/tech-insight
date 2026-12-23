@@ -1,6 +1,6 @@
 """記事の項目の決まり。API の入力でも、CSV の取り込みでも、同じものを使う。"""
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 from typing import Annotated, Any
 
 from pydantic import AfterValidator, BeforeValidator, StringConstraints
@@ -18,7 +18,7 @@ def _require_text(value: str) -> str:
 
 
 def _parse_datetime(value: Any) -> datetime:
-    """ISO 8601 の日時だけを受け付ける。タイムゾーンがなければ、日本時間とみなす。"""
+    """ISO 8601 の日時だけを受け付け、UTC に直す。タイムゾーンがなければ、日本時間とみなす。"""
     try:
         parsed = value if isinstance(value, datetime) else datetime.fromisoformat(value)
     except TypeError, ValueError:
@@ -27,7 +27,7 @@ def _parse_datetime(value: Any) -> datetime:
         ) from None
     if not 1970 <= parsed.year <= 2099:
         raise PydanticCustomError("datetime_range", "1970 年から 2099 年までの日時にしてください")
-    return parsed if parsed.tzinfo else parsed.replace(tzinfo=JST)
+    return (parsed if parsed.tzinfo else parsed.replace(tzinfo=JST)).astimezone(UTC)
 
 
 Title = Annotated[

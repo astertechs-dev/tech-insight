@@ -2,13 +2,14 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Path, Query
+from fastapi import APIRouter, Path, Query, Request, Response
 
 from techinsight.articles import queries, service
 from techinsight.articles.schemas import (
     ArticleDetail,
     ArticleFacets,
     ArticleFilter,
+    ArticleInput,
     ArticleListQuery,
     ArticlePage,
 )
@@ -29,6 +30,15 @@ NOT_FOUND = describe({404: "記事がない"})
 @router.get("", summary="記事を一覧する")
 def list_articles(session: SessionDep, query: Annotated[ArticleListQuery, Query()]) -> ArticlePage:
     return queries.list_articles(session, query)
+
+
+@router.post("", summary="記事を投稿する", status_code=201)
+def create_article(
+    session: SessionDep, given: ArticleInput, request: Request, response: Response
+) -> ArticleDetail:
+    article = service.create_article(session, given)
+    response.headers["Location"] = request.app.url_path_for("get_article", article_id=article.id)
+    return article
 
 
 # /{article_id} より前に置く。後に置くと、facets が記事の番号として読まれる
