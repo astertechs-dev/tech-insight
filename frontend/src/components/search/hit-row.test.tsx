@@ -36,4 +36,11 @@ describe("HitRow", () => {
       "…we use redis as a cache.",
     );
   });
+
+  it("英語の題名と本文は、英語の発音で読み上げられるようにする", () => {
+    renderInApp(<HitRow hit={hit} conditions={conditions} />);
+
+    expect(screen.getByRole("heading")).toHaveAttribute("lang", "en");
+    expect(screen.getByText(/^…we use/)).toHaveAttribute("lang", "en");
+  });
 });

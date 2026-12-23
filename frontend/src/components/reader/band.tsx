@@ -1,4 +1,5 @@
 import { ChevronDown, ChevronUp, Link, type LucideIcon, X } from "lucide-react";
+import { languageOf } from "@/lib/article";
 import { type Conditions, hrefWith } from "@/lib/conditions";
 import { CopyButton } from "../copy-button";
 import { KeepPlace } from "../keep-place";
@@ -29,7 +30,8 @@ export function Band({ id, spot, conditions }: BandProps) {
             </span>
             <span className="sr-only">
               {spot.total.toLocaleString("ja-JP")} 件のうち {spot.number.toLocaleString("ja-JP")}{" "}
-              件目、{spot.article.title}
+              件目、
+              <span lang={languageOf(spot.article.title)}>{spot.article.title}</span>
             </span>
           </p>
         </>

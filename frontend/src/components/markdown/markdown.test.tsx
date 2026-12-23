@@ -99,6 +99,25 @@ test("やることの一覧は、済んだかどうかを読み上げで伝え�
   expect(within(todo!).getByRole("img", { name: "未完了" })).toBeVisible();
 });
 
+test("英語の記事では、本文を英語、部品の呼び名を日本語の発音で読み上げられるようにする", () => {
+  show("```sh", "make up", "```", "", "| Plan |", "| --- |", "| Rolling |");
+  show("- [x] Test", "", "See the note[^1].", "", "[^1]: A book");
+  const languageOf = (element: HTMLElement) => element.closest("[lang]")?.getAttribute("lang");
+
+  expect(languageOf(screen.getByText(/^See the note/))).toBe("en");
+  expect(languageOf(screen.getByRole("cell", { name: "Rolling" }))).toBe("en");
+  for (const part of [
+    screen.getByRole("group", { name: "コード（sh）" }),
+    screen.getByRole("button", { name: "コードをコピー" }),
+    screen.getByRole("group", { name: "表" }),
+    screen.getByRole("img", { name: "済み" }),
+    screen.getByRole("heading", { name: "脚注" }),
+    screen.getByRole("link", { name: "脚注 1 の付いたところに戻る" }),
+  ]) {
+    expect(languageOf(part)).toBe("ja");
+  }
+});
+
 test("脚注との行き来では、URL を変えない", async () => {
   const user = userEvent.setup();
   show("止めずに出す[^出典]。", "", "[^出典]: 出典の本");

@@ -1,5 +1,5 @@
 import type { ComponentProps } from "react";
-import { type MarkedText, splitTitle } from "@/lib/article";
+import { languageOf, type MarkedText, splitTitle } from "@/lib/article";
 import { Marked } from "./marked";
 import { SwitchLink } from "./switch-link";
 
@@ -42,7 +42,7 @@ export function ArticleTitle({ as: Heading, title, look = "row", id, link }: Art
   );
 
   return (
-    <Heading id={id} className={`wrap-anywhere ${LOOKS[look].main}`}>
+    <Heading id={id} lang={languageOf(title)} className={`wrap-anywhere ${LOOKS[look].main}`}>
       {link ? (
         <SwitchLink
           {...link}

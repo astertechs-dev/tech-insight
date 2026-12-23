@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { useEffect } from "react";
 import { articleQuery } from "@/lib/api/queries";
+import { languageOf } from "@/lib/article";
 import type { Conditions } from "@/lib/conditions";
 import { Answer, useAnswer } from "../answer";
 import { PageTitle } from "../page-title";
@@ -66,5 +67,9 @@ function Loading() {
 }
 
 function PlainText({ text }: { text: string }) {
-  return <div className="prose whitespace-pre-wrap">{text}</div>;
+  return (
+    <div lang={languageOf(text)} className="prose whitespace-pre-wrap">
+      {text}
+    </div>
+  );
 }

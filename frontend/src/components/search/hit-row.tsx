@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { KeywordHit, SemanticHit } from "@/lib/api/schema";
-import { publishedOn } from "@/lib/article";
+import { languageOf, publishedOn } from "@/lib/article";
 import type { Conditions } from "@/lib/conditions";
 import { ROW_CLASSES, useArticleLink } from "../article-link";
 import { ArticleTitle } from "../article-title";
@@ -34,7 +34,10 @@ export function HitRow({ hit, conditions, large, children }: HitRowProps) {
         <ArticleTitle as="h3" title={title} look={large ? "first" : "row"} link={link} />
         {(large || matched) && (
           // 途中で切ると、狭い画面では、一致した語が隠れてしまう
-          <p className={`mt-1.5 max-w-152 text-ink-faint ${matched ? "" : "line-clamp-2"}`}>
+          <p
+            lang={languageOf(excerpt)}
+            className={`mt-1.5 max-w-152 text-ink-faint ${matched ? "" : "line-clamp-2"}`}
+          >
             <Marked text={excerpt} />
           </p>
         )}

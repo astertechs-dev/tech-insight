@@ -19,7 +19,10 @@ export function CodeBlock({ code, language, file }: CodeBlockProps) {
   const name = file || language;
 
   return (
-    <div className="overflow-hidden rounded-card border border-line bg-code-ground text-code-ink">
+    <div
+      lang="ja"
+      className="overflow-hidden rounded-card border border-line bg-code-ground text-code-ink"
+    >
       <div className="flex min-h-10 items-center justify-between gap-3 border-b border-code-line bg-code-bar pr-1 pl-4 text-data text-code-muted">
         <span className="min-w-0 py-2 wrap-anywhere">{name}</span>
         <CopyButton
