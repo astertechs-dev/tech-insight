@@ -6,6 +6,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from techinsight import logs
+from techinsight.config import Settings
+from techinsight.main import create_app
 
 
 @pytest.fixture
@@ -27,7 +29,29 @@ def test_log_can_be_found_by_the_number_in_the_response(
     number = client.get("/no-such-page").headers["x-request-id"]
 
     [line] = written.getvalue().splitlines()
-    assert f" INFO [{number}] techinsight.logs: GET /no-such-page 404 " in line
+    assert line.startswith(f"[{number}] ")
+    assert " INFO techinsight.logs: GET /no-such-page 404 " in line
+
+
+def test_cause_of_an_unexpected_error_can_be_found_by_the_number(
+    settings: Settings, written: StringIO
+) -> None:
+    app = create_app(settings)
+
+    @app.get("/broken")
+    def broken() -> None:
+        try:
+            raise RuntimeError("原因")
+        except RuntimeError:
+            logging.getLogger("techinsight").exception("失敗した")
+            raise
+
+    response = TestClient(app, raise_server_exceptions=False).get("/broken")
+
+    assert response.status_code == 500
+    lines = written.getvalue().splitlines()
+    assert any(line.endswith("RuntimeError: 原因") for line in lines)
+    assert all(line.startswith(f"[{response.headers['x-request-id']}] ") for line in lines)
 
 
 def test_what_people_search_for_is_not_recorded(client: TestClient, written: StringIO) -> None:

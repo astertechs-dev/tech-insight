@@ -29,18 +29,17 @@ def configure() -> None:
 
 
 def build_handler(stream: TextIO | None = None) -> logging.Handler:
-    """どのログにも要求の番号を付け、1 件の要求の記録をたどれるようにする。"""
     handler = logging.StreamHandler(stream)
-    handler.addFilter(_add_request_id)
-    handler.setFormatter(
-        logging.Formatter("%(asctime)s %(levelname)s [%(request_id)s] %(name)s: %(message)s")
-    )
+    handler.setFormatter(_NumberedFormatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
     return handler
 
 
-def _add_request_id(record: logging.LogRecord) -> bool:
-    record.request_id = request_id.get()
-    return True
+class _NumberedFormatter(logging.Formatter):
+    """どの行にも要求の番号を付ける。番号で探すだけで、エラーの原因の行まで見つかる。"""
+
+    def format(self, record: logging.LogRecord) -> str:
+        number = request_id.get()
+        return "\n".join(f"[{number}] {line}" for line in super().format(record).split("\n"))
 
 
 class RequestLog:
