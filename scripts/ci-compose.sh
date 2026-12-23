@@ -40,5 +40,4 @@ docker compose up --build --wait
 docker compose exec -T api techinsight evaluate
 wait $!
 
-cd frontend
-npx playwright test
+(cd frontend && npx playwright test)
