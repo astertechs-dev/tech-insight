@@ -35,7 +35,7 @@ export function Verdict({ articles, conditions }: VerdictProps) {
   const ranked = articles.kind === "ranking";
   const found = ranked ? articles.near.count : articles.total;
   // 件数だけを大きくする
-  const [before, count, after] = verdictOn(articles).split(/ (\S+) /);
+  const [before, count, after] = verdictOn(articles).split(/(\d[\d,]*)/);
 
   return (
     <div className="flex items-center gap-4">
@@ -43,7 +43,7 @@ export function Verdict({ articles, conditions }: VerdictProps) {
       <div className="min-w-0">
         <h2 className="text-verdict">
           {before}
-          {count && <span className="mr-1.5 ml-1 text-numeral">{count}</span>}
+          {count && <span className="text-numeral">{count}</span>}
           {after}
         </h2>
         <p className="mt-0.5 text-ui text-ink-faint">

@@ -16,7 +16,7 @@ describe("Verdict", () => {
   it("近い記事が何件あるかを、最初に伝える", () => {
     renderVerdict({ titles: ["近い記事"], near: { count: 1200, threshold: 0.4 }, total: 4490 });
 
-    expect(screen.getByRole("heading")).toHaveTextContent("近い記事が1,200件あります");
+    expect(screen.getByRole("heading")).toHaveTextContent("近い記事が 1,200 件あります");
     expect(screen.getByText(/^4,490 件のうち/)).toBeVisible();
   });
 
@@ -60,7 +60,7 @@ describe("Verdict", () => {
 
     cleanup();
     renderVerdict({ titles: ["近い記事"], pending: 1200 });
-    expect(screen.getByRole("heading")).toHaveTextContent("近い記事が1件あります");
+    expect(screen.getByRole("heading")).toHaveTextContent("近い記事が 1 件あります");
     expect(screen.getByText(new RegExp(`${pending}$`))).toBeVisible();
   });
 
@@ -73,7 +73,7 @@ describe("Verdict", () => {
     }
 
     it("何件あるかと、並び順を伝える", () => {
-      expect(renderMatches("PostgreSQL", 1200)).toBe("この語を含む記事が1,200件あります");
+      expect(renderMatches("PostgreSQL", 1200)).toBe("この語を含む記事が 1,200 件あります");
       expect(
         screen.getByText("題名に含む記事を先に、それぞれ新しい順に並べています。"),
       ).toBeVisible();
@@ -82,7 +82,7 @@ describe("Verdict", () => {
     it.each(["zero-downtime AWS", "検索　索引"])(
       "空白で区切っていれば（%s）、すべての語を含む記事だけを探したことを伝える",
       (q) => {
-        expect(renderMatches(q, 4)).toBe("すべての語を含む記事が4件あります");
+        expect(renderMatches(q, 4)).toBe("すべての語を含む記事が 4 件あります");
       },
     );
 

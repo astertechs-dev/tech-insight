@@ -249,7 +249,7 @@ describe("ArticleList", () => {
       expect(await screen.findByRole("link", { name: /^Backend/ })).toHaveTextContent("41");
       expect(screen.queryByRole("img")).not.toBeInTheDocument();
       expect(screen.getAllByRole("heading").map((heading) => heading.textContent)).toEqual([
-        "この語を含む記事が41件あります",
+        "この語を含む記事が 41 件あります",
         ...titles,
       ]);
       expect(screen.getByText("…Scaling Redisの前後")).toBeVisible();
