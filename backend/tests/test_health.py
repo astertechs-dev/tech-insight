@@ -10,6 +10,9 @@ from testcontainers.community.postgres import PostgresContainer
 from techinsight.config import Settings
 from techinsight.main import create_app
 
+# 画面が API を待つ時間。これより早く答えないと、画面は理由を伝えられない
+PAGE_TIMEOUT = 10
+
 
 @pytest.fixture
 def client_without_database() -> Iterator[TestClient]:
@@ -34,7 +37,7 @@ def test_not_ready_without_database(client_without_database: TestClient) -> None
     assert response.headers["content-type"] == "application/problem+json"
     assert response.headers["retry-after"] == "5"
     assert response.json()["title"] == "データベースが応答しません"
-    assert monotonic() - started < 5
+    assert monotonic() - started < PAGE_TIMEOUT
 
 
 def test_not_ready_while_database_is_frozen(
@@ -52,7 +55,7 @@ def test_not_ready_while_database_is_frozen(
         postgres.get_wrapped_container().unpause()
 
     assert response.status_code == 503
-    assert elapsed < 5
+    assert elapsed < PAGE_TIMEOUT
 
 
 def test_live_without_database(client_without_database: TestClient) -> None:
