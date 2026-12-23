@@ -33,3 +33,4 @@ PR を出すと、同じ検査が [CI](.github/workflows/ci.yml) でも動く。
 ## 設計
 
 - [DB 設計](docs/database.md): 表、索引、CSV の取り込み
+- [API 設計](docs/api.md): 使い方と、決まりごと

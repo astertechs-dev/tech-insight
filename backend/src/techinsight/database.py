@@ -41,6 +41,7 @@ def build_engine(url: str) -> Engine:
         pool_pre_ping=True,
         pool_timeout=5,
         connect_args=_CONNECT_ARGS,
+        hide_parameters=True,  # SQL のエラーから、記事の本文や検索した語がログに残るのを防ぐ
     )
 
 

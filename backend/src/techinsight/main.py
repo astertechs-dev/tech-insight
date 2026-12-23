@@ -6,10 +6,18 @@ from importlib.metadata import version
 
 from fastapi import FastAPI
 from sqlalchemy.orm import sessionmaker
+from starlette.types import ASGIApp
 
 from techinsight import health, problems
 from techinsight.config import Settings
 from techinsight.database import build_engine, build_probe
+from techinsight.logs import RequestLog
+
+
+class Api(FastAPI):
+    def build_middleware_stack(self) -> ASGIApp:
+        """記録を、いちばん外側に置く。予期しないエラーの応答にも、番号を付けるためである。"""
+        return RequestLog(super().build_middleware_stack())
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -23,7 +31,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         yield
         engine.dispose()
 
-    app = FastAPI(title="TechInsight API", version=version("techinsight"), lifespan=lifespan)
+    app = Api(title="TechInsight API", version=version("techinsight"), lifespan=lifespan)
     app.state.sessions = sessionmaker(engine)
     app.state.probe = build_probe(url)
     problems.install(app)
