@@ -1,10 +1,10 @@
-import { onlineManager, QueryClientProvider, queryOptions } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { onlineManager, queryOptions } from "@tanstack/react-query";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api/error";
-import { createQueryClient } from "@/lib/query-client";
 import { deferred } from "@/test/deferred";
+import { renderInApp } from "@/test/render";
 import { Answer } from "./answer";
 
 const ask = vi.fn<() => Promise<string>>();
@@ -19,14 +19,13 @@ function Page({ number }: { number: number }) {
 }
 
 function renderPage() {
-  const client = createQueryClient();
   const page = (number: number) => (
-    <QueryClientProvider client={client}>
+    <>
       <input />
       <Page number={number} />
-    </QueryClientProvider>
+    </>
   );
-  const { rerender } = render(page(1));
+  const { client, rerender } = renderInApp(page(1));
   return { client, move: (number: number) => rerender(page(number)) };
 }
 

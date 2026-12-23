@@ -1,10 +1,9 @@
-import { QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ArticleFacets, ArticlePage, ArticleSummary } from "@/lib/api/schema";
 import type { Conditions } from "@/lib/conditions";
-import { createQueryClient } from "@/lib/query-client";
 import { deferred } from "@/test/deferred";
+import { renderInApp } from "@/test/render";
 import { semanticResults } from "@/test/semantic-results";
 import { ArticleList } from "./article-list";
 
@@ -39,14 +38,10 @@ function answer(page: Partial<ArticlePage>) {
 }
 
 function renderList(conditions = firstPage) {
-  const client = createQueryClient();
-  const list = (conditions: Conditions) => (
-    <QueryClientProvider client={client}>
-      <ArticleList conditions={conditions} />
-    </QueryClientProvider>
-  );
-  const { rerender } = render(list(conditions));
-  return { move: (conditions: Conditions) => rerender(list(conditions)) };
+  const { rerender } = renderInApp(<ArticleList conditions={conditions} />);
+  return {
+    move: (conditions: Conditions) => rerender(<ArticleList conditions={conditions} />),
+  };
 }
 
 describe("ArticleList", () => {
