@@ -11,6 +11,7 @@ import { Reader } from "./reader/reader";
 import { Examples } from "./search/examples";
 import { SearchBox } from "./search/search-box";
 import { RESULTS_ID, SideBySide } from "./side-by-side";
+import { useCatchUp } from "./switch-link";
 
 const STICKY_CLASSES =
   "z-20 -mx-2 -mt-7 bg-linear-to-b from-ground from-85% to-transparent px-2 pt-3.5 pb-4 roomy:sticky roomy:top-0";
@@ -22,6 +23,7 @@ export function Explorer() {
   const article = articleIn(usePathname());
   const reading = article !== undefined;
   const conditions = { ...parseConditions(Object.fromEntries(useSearchParams())), article };
+  useCatchUp();
 
   // 入力欄の形は、見えている記事に合わせる。先に変えると、画面が 2 回動く
   const { data } = useAnswer(articlesQuery(conditions));
