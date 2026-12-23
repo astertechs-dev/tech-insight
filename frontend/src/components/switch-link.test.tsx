@@ -22,11 +22,23 @@ function press(onClick: () => void, keys?: MouseEventInit): boolean {
 }
 
 describe("SwitchLink", () => {
-  it("押すと、開き直さずに URL を変える", () => {
+  it("押すと、開き直さずに URL を変え、「戻る」で戻れるようにする", () => {
     const onClick = vi.fn();
+    const before = window.history.length;
 
     expect(press(onClick)).toBe(false);
     expect(window.location.search).toBe("?page=2");
+    expect(window.history.length).toBe(before + 1);
+    expect(onClick).toHaveBeenCalledOnce();
+  });
+
+  it("今と同じ URL なら、履歴を増やさない", () => {
+    window.history.replaceState(null, "", "/?page=2");
+    const onClick = vi.fn();
+    const before = window.history.length;
+
+    expect(press(onClick)).toBe(false);
+    expect(window.history.length).toBe(before);
     expect(onClick).toHaveBeenCalledOnce();
   });
 

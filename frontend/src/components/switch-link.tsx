@@ -13,7 +13,10 @@ export function SwitchLink({ href, onClick, ...props }: SwitchLinkProps) {
   function switchTo(event: MouseEvent<HTMLAnchorElement>) {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    window.history.pushState(null, "", href);
+    // 今と同じ URL を足すと、「戻る」を押しても画面が変わらなくなる
+    if (event.currentTarget.href !== window.location.href) {
+      window.history.pushState(null, "", href);
+    }
     onClick?.(event);
   }
 
