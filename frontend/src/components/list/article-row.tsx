@@ -1,5 +1,5 @@
 import type { ArticleSummary } from "@/lib/api/schema";
-import { publishedOn } from "@/lib/article";
+import { dateOf } from "@/lib/article";
 import type { Conditions } from "@/lib/conditions";
 import { ROW_CLASSES, useArticleLink } from "../article-link";
 import { ArticleTitle } from "../article-title";
@@ -31,7 +31,7 @@ export function ArticleRow({ article, conditions }: ArticleRowProps) {
         </span>
         <Author name={article.author} />
         <time dateTime={article.published_at} className="tabular-nums @3xl:text-right">
-          {publishedOn(article.published_at).day}
+          {dateOf(article.published_at).day}
         </time>
       </div>
     </li>

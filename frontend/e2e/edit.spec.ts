@@ -46,6 +46,7 @@ test("読んでいる記事を直して保存すると、同じ一覧の横に�
   await expect(page).toHaveURL(`${path}?sort=oldest`);
   await expect(heading(page)).toHaveText("止めずにリリースする: 改訂版");
   await expect(reader(page).locator("strong")).toHaveText("60 秒");
+  await expect(reader(page).getByText("に更新")).toBeVisible();
   await expect(rows(page).first()).toHaveText("止めずにリリースする: 改訂版");
 
   // 読み終える前に消えないように、閉じるか、ほかの記事へ移るまで残す

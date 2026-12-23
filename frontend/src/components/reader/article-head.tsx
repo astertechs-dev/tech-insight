@@ -1,14 +1,16 @@
-import type { ArticleSummary } from "@/lib/api/schema";
-import { publishedOn } from "@/lib/article";
+import type { ArticleDetail, ArticleSummary } from "@/lib/api/schema";
+import { dateOf } from "@/lib/article";
 import { ArticleTitle } from "../article-title";
 import { Author } from "../author";
 import { CategoryBadge } from "../category";
 
 type ArticleHeadProps = {
-  article: Pick<ArticleSummary, "title" | "author" | "category" | "published_at">;
+  article: Pick<ArticleSummary, "title" | "author" | "category" | "published_at"> &
+    // 一覧で分かっていることだけで見せている間は、ない
+    Partial<Pick<ArticleDetail, "version" | "updated_at">>;
 };
 
-/** 記事の題名と、だれがいつ公開したか。 */
+/** 記事の題名と、だれがいつ公開したか。編集してあれば、最後に更新した日も出す。 */
 export function ArticleHead({ article }: ArticleHeadProps) {
   return (
     <header className="border-b border-line pb-5">
@@ -22,11 +24,19 @@ export function ArticleHead({ article }: ArticleHeadProps) {
           <span>
             が{" "}
             <time dateTime={article.published_at} className="tabular-nums">
-              {publishedOn(article.published_at).date}
+              {dateOf(article.published_at).date}
             </time>{" "}
             に公開
           </span>
         </span>
+        {article.updated_at && article.version! > 1 && (
+          <span>
+            <time dateTime={article.updated_at} className="tabular-nums">
+              {dateOf(article.updated_at).date}
+            </time>{" "}
+            に更新
+          </span>
+        )}
       </p>
     </header>
   );
