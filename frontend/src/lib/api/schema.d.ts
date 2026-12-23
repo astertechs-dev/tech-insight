@@ -305,14 +305,17 @@ export interface components {
         };
         /**
          * Highlight
-         * @description 探した語に一致した部分で区切った文章。順につなげると、元の文章になる。
+         * @description 探した語に一致した部分と、それ以外の部分に区切った文章。
          */
         Highlight: {
-            /** Title */
+            /**
+             * Title
+             * @description 順につなげると、題名になる
+             */
             title: components["schemas"]["TextPart"][];
             /**
              * Excerpt
-             * @description 本文のうち、最初に一致した箇所の前後
+             * @description 本文のうち、最初に一致した箇所の前後。前を省いたときは「…」で始まる
              */
             excerpt: components["schemas"]["TextPart"][];
         };
@@ -322,7 +325,7 @@ export interface components {
             highlight: components["schemas"]["Highlight"];
             /**
              * Same Content
-             * @description 題名も本文も同じ、ほかの記事の件数
+             * @description 題名も本文も同じ、ほかの記事の件数。絞り込みに関係なく数える
              */
             same_content: number;
         };

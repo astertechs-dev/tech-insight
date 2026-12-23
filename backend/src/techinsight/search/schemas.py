@@ -34,16 +34,21 @@ class TextPart(BaseModel):
 
 
 class Highlight(BaseModel):
-    """探した語に一致した部分で区切った文章。順につなげると、元の文章になる。"""
+    """探した語に一致した部分と、それ以外の部分に区切った文章。"""
 
-    title: list[TextPart]
-    excerpt: Annotated[list[TextPart], Field(description="本文のうち、最初に一致した箇所の前後")]
+    title: Annotated[list[TextPart], Field(description="順につなげると、題名になる")]
+    excerpt: Annotated[
+        list[TextPart],
+        Field(description="本文のうち、最初に一致した箇所の前後。前を省いたときは「…」で始まる"),
+    ]
 
 
 class KeywordHit(BaseModel):
     article: ArticleSummary
     highlight: Highlight
-    same_content: Annotated[int, Field(description="題名も本文も同じ、ほかの記事の件数")]
+    same_content: Annotated[
+        int, Field(description="題名も本文も同じ、ほかの記事の件数。絞り込みに関係なく数える")
+    ]
 
 
 class KeywordResults(BaseModel):
