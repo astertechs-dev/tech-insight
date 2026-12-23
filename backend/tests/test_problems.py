@@ -86,6 +86,12 @@ def test_missing_content_type_is_pointed_out(sample: TestClient) -> None:
     assert error["message"] == "Content-Type に application/json を指定してください"
 
 
+def test_wrong_encoding_is_pointed_out(sample: TestClient) -> None:
+    response = sample.post("/samples", content='{"name": "題名"}'.encode("cp932"), headers=JSON)
+
+    assert "UTF-8" in problem(response, 400)["detail"]
+
+
 def test_mistakes_in_the_url_are_explained(sample: TestClient) -> None:
     [error] = problem(sample.get("/samples/0"), 422)["errors"]
 

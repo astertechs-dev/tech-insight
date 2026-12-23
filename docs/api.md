@@ -28,7 +28,7 @@ JSON でやり取りする REST API である。起動すると、http://localho
 | `/problems/invalid-input`        | 422  | 入力に間違いがある。`errors` に、項目ごとの理由を並べる |
 | `/problems/database-unavailable` | 503  | データベースが止まっているか、混み合っている            |
 | `/problems/unexpected`           | 500  | 予期しないエラー。`detail` に、ログを探す番号を入れる   |
-| `about:blank`                    | 4xx  | URL や操作が間違っている                                |
+| `about:blank`                    | 4xx  | URL、操作、文字コードのどれかが間違っている             |
 
 ## ログ
 

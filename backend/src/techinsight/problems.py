@@ -84,6 +84,7 @@ def _field_name(error: ErrorDetails) -> str:
 
 def _http_error(_: Request, error: HTTPException) -> JSONResponse:
     title, detail = {
+        400: ("本文を読み取れません", "文字コードを UTF-8 にして、もう一度送ってください。"),
         404: ("見つかりません", "URL を確かめてください。"),
         405: ("この操作はできません", "API の説明で、使える操作を確かめてください。"),
     }.get(error.status_code, ("処理できません", "送った内容を確かめてください。"))
