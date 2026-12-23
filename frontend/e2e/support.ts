@@ -1,4 +1,28 @@
-import type { Locator, Page } from "@playwright/test";
+import { test as base, type Locator, type Page } from "@playwright/test";
+
+type Fixtures = {
+  /** 記事を投稿し、その URL を答える。ほかのテストは 1,000 件を前提にしているので、終わったら消す */
+  post: (title: string, content: string) => Promise<string>;
+};
+
+export const test = base.extend<Fixtures>({
+  post: async ({ request }, provide) => {
+    const others = { author: "Tanaka", category: "DevOps", published_at: "2020-01-01T09:00" };
+    const paths: string[] = [];
+    await provide(async (title, content) => {
+      const response = await request.post("/api/v1/articles", {
+        data: { title, content, ...others },
+      });
+      const path = `/articles/${(await response.json()).id}`;
+      paths.push(path);
+      return path;
+    });
+    for (const path of paths) {
+      const { version } = await (await request.get(`/api/v1${path}`)).json();
+      await request.delete(`/api/v1${path}?version=${version}`);
+    }
+  },
+});
 
 export const pathTo = (conditions: Record<string, string>) =>
   `/?${new URLSearchParams(conditions)}`;

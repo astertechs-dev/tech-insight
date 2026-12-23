@@ -1,6 +1,6 @@
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { expectAccessible } from "./accessibility";
-import { box, link, mode, pathTo, results, tabTo, width } from "./support";
+import { box, link, mode, pathTo, results, tabTo, test, width } from "./support";
 
 const reader = (page: Page) => page.getByRole("article");
 const heading = (page: Page) => reader(page).getByRole("heading", { level: 1 });
@@ -201,19 +201,8 @@ replicas: 3 # 台数
 `;
   let path: string;
 
-  test.beforeAll(async ({ request }) => {
-    const response = await request.post("/api/v1/articles", {
-      data: {
-        ...{ title: "止めずにリリースする: ローリング更新の手順", content },
-        ...{ author: "Tanaka", category: "DevOps", published_at: "2020-01-01T09:00" },
-      },
-    });
-    path = `/articles/${(await response.json()).id}`;
-  });
-
-  test.afterAll(async ({ request }) => {
-    const { version } = await (await request.get(`/api/v1${path}`)).json();
-    await request.delete(`/api/v1${path}?version=${version}`);
+  test.beforeEach(async ({ post }) => {
+    path = await post("止めずにリリースする: ローリング更新の手順", content);
   });
 
   test("見出し、コード、表、脚注を読みやすく見せ、コードをコピーできる", async ({
@@ -296,6 +285,39 @@ replicas: 3 # 台数
       await expectAccessible(page);
     });
   }
+});
+
+test("時間のかかる本文は、ほかの人を待たせないように、サーバーではなくブラウザーで組み立てる", async ({
+  page,
+  request,
+  post,
+}) => {
+  const html = async (path: string) => (await request.get(path)).text();
+  const ordinary = await post("ふつうの記事", "- **要点**は 1 つ。");
+  expect(await html(ordinary)).toContain("<strong>要点</strong>");
+
+  for (const content of [
+    `- **要点**は 1 つ。${"説明が続く。".repeat(2_000)}`,
+    `前書き\n${"- ".repeat(101)}**要点**は 1 つ。`,
+  ]) {
+    const heavy = await post("時間のかかる記事", content);
+    expect(await html(heavy)).not.toContain("<strong>要点</strong>");
+    await page.goto(heavy);
+    await expect(reader(page).getByText("要点", { exact: true })).toBeVisible();
+  }
+});
+
+test("組み立てに失敗する本文でも、書かれたままの文章と、横の一覧を見せる", async ({
+  page,
+  post,
+}) => {
+  const path = await post("深すぎる引用", `${">".repeat(9_000)} 引用の中身`);
+  const failed = page.waitForEvent("console", (message) => message.text().includes("call stack"));
+
+  await page.goto(path);
+  await failed;
+  await expect(reader(page).getByText("引用の中身")).toBeVisible();
+  await expect(rows(page)).toHaveCount(20);
 });
 
 test.describe("JavaScript が動く前", () => {
