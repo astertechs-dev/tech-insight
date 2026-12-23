@@ -1,0 +1,56 @@
+"""応答時間を、正しく測れることを確かめる。"""
+
+from typing import Any
+
+import pytest
+from conftest import AddArticle
+from fastapi.testclient import TestClient
+
+from techinsight.evaluation import speed
+from techinsight.evaluation.speed import TIMES, measure_operation, measure_speed
+
+
+def test_every_operation_works_with_the_api(
+    client: TestClient, add_searchable: AddArticle, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    add_searchable("Redis")
+    asked = set()
+
+    def get(path: str, **params: str | int) -> Any:
+        response = client.get(f"/api/v1{path}", params=params)
+        assert response.status_code == 200, response.text
+        asked.add(path)
+        return response.json()
+
+    monkeypatch.setattr(speed, "TIMES", 2)
+
+    assert len(measure_speed(get)) == 9
+    assert asked == {
+        "/articles",
+        "/articles/facets",
+        "/articles/1",
+        "/articles/1/related",
+        "/search/keyword",
+        "/search/semantic",
+    }
+
+
+@pytest.mark.parametrize(
+    ("slow", "value", "passed"), [(1, "10 ミリ秒", True), (3, "9000 ミリ秒", False)]
+)
+def test_operation_fails_when_it_is_slow_again_and_again(
+    monkeypatch: pytest.MonkeyPatch, slow: int, value: str, passed: bool
+) -> None:
+    """40 回のうち `slow` 回だけ遅い。その前の、初めての 1 回も遅いが、数えない。"""
+    durations = iter([9.0] * (1 + slow) + [0.01] * (TIMES - slow))
+    now = 0.0
+
+    def request(_: int) -> None:
+        nonlocal now
+        now += next(durations)
+
+    monkeypatch.setattr(speed, "perf_counter", lambda: now)
+
+    measure = measure_operation("一覧", request)
+
+    assert (measure.value, measure.passed) == (value, passed)

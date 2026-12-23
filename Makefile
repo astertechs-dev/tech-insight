@@ -51,12 +51,16 @@ ci-frontend: ## CI の frontend と同じ検査をする
 	$(MAKE) check-frontend
 
 .PHONY: ci-compose
-ci-compose: ## CI の compose と同じく、まっさらな状態から起動して、検索の正確さと画面を確かめる
+ci-compose: ## CI の compose と同じく、まっさらな状態から起動して、検索の正確さ、画面、応答時間を確かめる
 	./scripts/ci-compose.sh
 
 .PHONY: evaluate
 evaluate: ## 起動中の環境で、意味検索の正確さを測る
 	docker compose exec -T api techinsight evaluate
+
+.PHONY: benchmark
+benchmark: ## 記事が 1 万件ある環境を別に作り、応答時間を測る
+	./scripts/ci-compose.sh benchmark
 
 .PHONY: types
 types: ## API の定義と、画面で使う型を作り直す（API を変えたとき）
