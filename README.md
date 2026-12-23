@@ -2,6 +2,11 @@
 
 技術記事を書いて、読んで、探せるナレッジベース。
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/home-dark.webp">
+  <img src="docs/images/home-light.webp" alt="新しい記事が、公開した月ごとに区切って並んでいる。記事の左にカテゴリの色の粒が、右にカテゴリ、著者、公開した日がある" width="800">
+</picture>
+
 ## 起動のしかた
 
 [Docker](https://docs.docker.com/get-started/get-docker/) 25 以降（Compose 付き）があれば動く。動いている間は、合わせて 1 GB ほどのメモリを使う。
