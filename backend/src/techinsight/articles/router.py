@@ -2,10 +2,11 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Path, Query
 
-from techinsight.articles import queries
+from techinsight.articles import queries, service
 from techinsight.articles.schemas import (
+    ArticleDetail,
     ArticleFacets,
     ArticleFilter,
     ArticleListQuery,
@@ -20,12 +21,22 @@ router = APIRouter(
     responses=describe({422: "入力に間違いがある", 503: "データベースが応答しない"}),
 )
 
+ArticleId = Annotated[int, Path(ge=1, lt=2**63, description="記事の番号")]
+
+NOT_FOUND = describe({404: "記事がない"})
+
 
 @router.get("", summary="記事を一覧する")
 def list_articles(session: SessionDep, query: Annotated[ArticleListQuery, Query()]) -> ArticlePage:
     return queries.list_articles(session, query)
 
 
+# /{article_id} より前に置く。後に置くと、facets が記事の番号として読まれる
 @router.get("/facets", summary="絞り込みの選択肢と、それぞれの件数を答える")
 def count_facets(session: SessionDep, selected: Annotated[ArticleFilter, Query()]) -> ArticleFacets:
     return queries.count_facets(session, selected)
+
+
+@router.get("/{article_id}", summary="記事を 1 件取得する", responses=NOT_FOUND)
+def get_article(session: SessionDep, article_id: ArticleId) -> ArticleDetail:
+    return service.get_article(session, article_id)

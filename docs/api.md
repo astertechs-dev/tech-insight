@@ -7,6 +7,7 @@ JSON でやり取りする REST API である。起動すると、http://localho
 | 操作                          | 内容                       | 成功したとき          |
 | ----------------------------- | -------------------------- | --------------------- |
 | `GET /api/v1/articles`        | 一覧。絞り込み、並べ替え   | 200                   |
+| `GET /api/v1/articles/{id}`   | 1 件の全文                 | 200                   |
 | `GET /api/v1/articles/facets` | 絞り込みの選択肢と件数     | 200                   |
 | `GET /healthz`                | API が動いているか         | 200                   |
 | `GET /readyz`                 | データベースを使える状態か | 200。使えなければ 503 |
@@ -49,6 +50,7 @@ curl 'http://localhost:8000/api/v1/articles?category=Backend&author=Sato&sort=ol
 | `type`                           | 状態 | いつ返すか                                              |
 | -------------------------------- | ---- | ------------------------------------------------------- |
 | `/problems/invalid-input`        | 422  | 入力に間違いがある。`errors` に、項目ごとの理由を並べる |
+| `/problems/article-not-found`    | 404  | 記事がない                                              |
 | `/problems/database-unavailable` | 503  | データベースが止まっているか、混み合っている            |
 | `/problems/unexpected`           | 500  | 予期しないエラー。`detail` に、ログを探す番号を入れる   |
 | `about:blank`                    | 4xx  | URL、操作、文字コードのどれかが間違っている             |
