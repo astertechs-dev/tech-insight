@@ -1,15 +1,15 @@
 import { cleanup, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import type { Ranking } from "@/lib/api/queries";
+import type { Matches, Ranking } from "@/lib/api/queries";
 import { parseConditions } from "@/lib/conditions";
 import { renderInApp } from "@/test/render";
-import { semanticResults } from "@/test/semantic-results";
+import { keywordResults, semanticResults } from "@/test/search-results";
 import { Verdict } from "./verdict";
 
 function renderVerdict(results: Parameters<typeof semanticResults>[0], params = {}) {
   const conditions = parseConditions({ q: "止めたくない", ...params });
   const ranking: Ranking = { kind: "ranking", conditions, ...semanticResults(results) };
-  renderInApp(<Verdict ranking={ranking} conditions={conditions} />);
+  renderInApp(<Verdict articles={ranking} conditions={conditions} />);
 }
 
 describe("Verdict", () => {
@@ -62,5 +62,51 @@ describe("Verdict", () => {
     renderVerdict({ titles: ["近い記事"], pending: 1200 });
     expect(screen.getByRole("heading")).toHaveTextContent("近い記事が1件あります");
     expect(screen.getByText(new RegExp(`${pending}$`))).toBeVisible();
+  });
+
+  describe("キーワードで探したとき", () => {
+    function renderMatches(q: string, total: number, params = {}) {
+      const conditions = parseConditions({ q, mode: "keyword", ...params });
+      const matches: Matches = { kind: "matches", conditions, ...keywordResults({ total }) };
+      renderInApp(<Verdict articles={matches} conditions={conditions} />);
+      return screen.getByRole("heading").textContent;
+    }
+
+    it("何件あるかと、並び順を伝える", () => {
+      expect(renderMatches("PostgreSQL", 1200)).toBe("この語を含む記事が1,200件あります");
+      expect(
+        screen.getByText("題名に含む記事を先に、それぞれ新しい順に並べています。"),
+      ).toBeVisible();
+    });
+
+    it.each(["zero-downtime AWS", "検索　索引"])(
+      "空白で区切っていれば（%s）、すべての語を含む記事だけを探したことを伝える",
+      (q) => {
+        expect(renderMatches(q, 4)).toBe("すべての語を含む記事が4件あります");
+      },
+    );
+
+    it("見つからなければ、同じ言葉のまま、意味で探せるようにする", () => {
+      expect(renderMatches("データベース", 0)).toBe("この語を含む記事はありません");
+      expect(screen.getAllByRole("link")).toHaveLength(1);
+      expect(screen.getByRole("link", { name: "意味で探す" })).toHaveAttribute(
+        "href",
+        `/?${new URLSearchParams({ q: "データベース" })}`,
+      );
+    });
+
+    it("絞り込んだ中で見つからなければ、絞り込みも外せるようにする", () => {
+      expect(renderMatches("Redis", 0, { category: "Frontend" })).toBe(
+        "この絞り込みの中に、この語を含む記事はありません",
+      );
+      expect(screen.getByRole("link", { name: "絞り込みをすべて外す" })).toHaveAttribute(
+        "href",
+        "/?q=Redis&mode=keyword",
+      );
+      expect(screen.getByRole("link", { name: "意味で探す" })).toHaveAttribute(
+        "href",
+        "/?q=Redis&category=Frontend",
+      );
+    });
   });
 });

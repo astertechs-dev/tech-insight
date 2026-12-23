@@ -35,7 +35,7 @@ function filters(facets: ArticleFacets, conditions: Conditions) {
 }
 
 function renderFilters(chosen: Partial<Conditions> = {}, shown = facets) {
-  const { rerender } = renderInApp(filters(shown, { sort: "newest", page: 1, ...chosen }));
+  const { rerender } = renderInApp(filters(shown, { ...parseConditions({}), ...chosen }));
 
   /** 変わった URL の条件と、新しく受け取った件数で描き直す。 */
   function redraw(shown = facets) {

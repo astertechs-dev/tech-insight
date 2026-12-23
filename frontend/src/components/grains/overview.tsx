@@ -1,21 +1,34 @@
 "use client";
 
 import { useMemo } from "react";
-import type { Listing, Ranking } from "@/lib/api/queries";
+import type { Articles, Listing, Ranking } from "@/lib/api/queries";
 import type { Conditions } from "@/lib/conditions";
 import { CategoryStrip } from "../filters/category-strip";
 import { GrainCanvas } from "./grain-canvas";
 import { dunes, nearness } from "./layout";
 
 type OverviewProps = {
-  articles: Listing | Ranking;
+  articles: Articles;
   conditions: Conditions;
 };
 
 /** 並べた記事の全体を、1 件 1 粒の図で見せる。カテゴリの帯が、粒の色の説明を兼ねる。 */
 export function Overview({ articles, conditions }: OverviewProps) {
-  const { kind, facets } = articles;
-  const asked = kind === "ranking";
+  const strip = (
+    <CategoryStrip key="strip" categories={articles.facets.categories} conditions={conditions} />
+  );
+  // 語を含むかどうかには、図で見せるような違いがない。件数を伝える帯だけにして、記事を早く見せる
+  const figure = articles.kind !== "matches" && <GrainFigure key="figure" articles={articles} />;
+
+  return (
+    <div className="divide-y divide-line overflow-hidden rounded-card border border-line">
+      {articles.kind === "listing" ? [figure, strip] : [strip, figure]}
+    </div>
+  );
+}
+
+function GrainFigure({ articles }: { articles: Listing | Ranking }) {
+  const asked = articles.kind === "ranking";
   const { unit, layout } = useMemo(
     () =>
       articles.kind === "ranking"
@@ -24,18 +37,15 @@ export function Overview({ articles, conditions }: OverviewProps) {
     [articles],
   );
 
-  const strip = (
-    <CategoryStrip key="strip" categories={facets.categories} conditions={conditions} />
-  );
-  const figure = (
-    <figure key="figure">
+  return (
+    <figure>
       <figcaption className="px-4.5 pt-3.5 pb-1 text-data text-ink-faint">
         1 粒が{asked && "、内容の違う"}記事 {unit} 件です。
       </figcaption>
       <div className="px-4.5">
         <GrainCanvas
           layout={layout}
-          categories={facets.categories.map(({ name }) => name)}
+          categories={articles.facets.categories.map(({ name }) => name)}
           label={
             asked
               ? "質問に近い記事ほど、右に積んだ図"
@@ -53,11 +63,5 @@ export function Overview({ articles, conditions }: OverviewProps) {
         </p>
       )}
     </figure>
-  );
-
-  return (
-    <div className="divide-y divide-line overflow-hidden rounded-card border border-line">
-      {asked ? [strip, figure] : [figure, strip]}
-    </div>
   );
 }

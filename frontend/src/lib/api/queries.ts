@@ -1,7 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import type { Conditions } from "../conditions";
 import { callApi } from "./client";
-import type { ArticleFacets, ArticlePage, SemanticResults } from "./schema";
+import type { ArticleFacets, ArticlePage, KeywordResults, SemanticResults } from "./schema";
 
 /** 公開した日の順に並べた記事 */
 export type Listing = ArticlePage & {
@@ -13,17 +13,26 @@ export type Listing = ArticlePage & {
 /** 質問に近い順に並べた記事 */
 export type Ranking = SemanticResults & { kind: "ranking"; conditions: Conditions };
 
+/** 語を含む記事。題名に含む記事を先に、それぞれ新しい順に並ぶ */
+export type Matches = KeywordResults & { kind: "matches"; conditions: Conditions };
+
+export type Articles = Listing | Ranking | Matches;
+
 /**
- * 条件に合う記事と、絞り込みの選択肢ごとの件数。質問があれば近い順に、なければ公開した日の順に並ぶ。
+ * 条件に合う記事と、絞り込みの選択肢ごとの件数。
  *
  * 次の記事を待つ間も説明が食い違わないように、受け取ったときの条件も一緒に返す。
  * 準備中の記事があれば、すべて探せるようになるまで、3 秒ごとに尋ね直す。
  */
 export function articlesQuery(conditions: Conditions) {
+  const { q, mode, ...others } = conditions;
   return queryOptions({
-    queryKey: ["articles", conditions],
-    queryFn: ({ signal }): Promise<Listing | Ranking> =>
-      conditions.q ? rank(conditions.q, conditions, signal) : list(conditions, signal),
+    // 探すものがなければ、探し方を変えても、並ぶ記事は変わらない
+    queryKey: ["articles", q ? conditions : others],
+    queryFn: ({ signal }): Promise<Articles> => {
+      if (!q) return list(conditions, signal);
+      return mode === "semantic" ? rank(q, conditions, signal) : match(q, conditions, signal);
+    },
     refetchInterval: ({ state: { data } }) => data?.kind === "ranking" && data.pending > 0 && 3_000,
   });
 }
@@ -49,4 +58,15 @@ async function rank(q: string, conditions: Conditions, signal: AbortSignal): Pro
     }),
   );
   return { kind: "ranking", conditions, ...results };
+}
+
+async function match(q: string, conditions: Conditions, signal: AbortSignal): Promise<Matches> {
+  const { category, author, year, page } = conditions;
+  const results = await callApi((api) =>
+    api.GET("/api/v1/search/keyword", {
+      params: { query: { q, category, author, year, page } },
+      signal,
+    }),
+  );
+  return { kind: "matches", conditions, ...results };
 }

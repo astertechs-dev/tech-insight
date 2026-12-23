@@ -1,7 +1,9 @@
 /** 並べる記事の条件。URL に残すので、再読み込みや共有をしても、「戻る」でも同じ画面になる。 */
 export type Conditions = {
-  /** 文章で書いた質問。あれば、`sort` を使わずに、内容の近い順に並べる */
+  /** 探したいこと。あれば、`sort` を使わずに、`mode` で決まる順に並べる */
   q?: string;
+  /** `q` に内容の近い記事を探すか、`q` の語を含む記事を探すか */
+  mode: "semantic" | "keyword";
   category?: string;
   author?: string;
   /** 公開した年 */
@@ -10,7 +12,7 @@ export type Conditions = {
   page: number;
 };
 
-/** 質問に書ける長さ。API が受け付ける長さと同じ */
+/** 探したいことに書ける長さ。API が受け付ける長さと同じ */
 export const QUESTION_MAX_LENGTH = 200;
 
 /** URL の条件を読む。API が受け付けない値は、指定がないものとして扱う。 */
@@ -30,6 +32,7 @@ export function parseConditions(params: Record<string, string | string[] | undef
 
   return {
     q: readText("q", QUESTION_MAX_LENGTH),
+    mode: read("mode") === "keyword" ? "keyword" : "semantic",
     category: readText("category", 50),
     author: readText("author", 100),
     year: readInteger("year", 1970, 2099),
@@ -44,9 +47,10 @@ export function parseConditions(params: Record<string, string | string[] | undef
  * 並ぶ記事が変わるので、ページを選んだとき以外は、最初のページに戻る。
  */
 export function hrefWith(conditions: Conditions, changes: Partial<Conditions>): string {
-  const { q, category, author, year, sort, page } = { ...conditions, page: 1, ...changes };
+  const { q, mode, category, author, year, sort, page } = { ...conditions, page: 1, ...changes };
   const params = new URLSearchParams();
   if (q) params.set("q", q);
+  if (mode !== "semantic") params.set("mode", mode);
   if (category) params.set("category", category);
   if (author) params.set("author", author);
   if (year) params.set("year", String(year));
@@ -58,8 +62,8 @@ export function hrefWith(conditions: Conditions, changes: Partial<Conditions>): 
 }
 
 /** 並べた記事の呼び名 */
-export function listName({ q, sort }: Conditions): string {
-  if (q) return `「${q}」に近い記事`;
+export function listName({ q, mode, sort }: Conditions): string {
+  if (q) return mode === "semantic" ? `「${q}」に近い記事` : `「${q}」を含む記事`;
   return sort === "newest" ? "新しい記事" : "古い記事";
 }
 
