@@ -2,11 +2,10 @@
 
 from typing import Literal
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import Engine, select
 
-from techinsight.database import SessionDep
 from techinsight.problems import Problem
 
 router = APIRouter(tags=["稼働状況"])
@@ -27,6 +26,8 @@ def live() -> Health:
     summary="データベースを使える状態かを答える",
     responses={503: {"model": Problem, "description": "データベースが応答しない"}},
 )
-def ready(session: SessionDep) -> Health:
-    session.execute(select(1))
+def ready(request: Request) -> Health:
+    probe: Engine = request.app.state.probe
+    with probe.connect() as connection:
+        connection.execute(select(1))
     return Health()

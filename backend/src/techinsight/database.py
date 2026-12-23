@@ -4,7 +4,7 @@ from collections.abc import Iterator
 from typing import Annotated
 
 from fastapi import Depends, Request
-from sqlalchemy import Engine, create_engine
+from sqlalchemy import Engine, NullPool, create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
 # データベースが応答しないときに、待ち続けて画面まで固まらないようにするための上限
@@ -28,6 +28,15 @@ def build_engine(url: str) -> Engine:
         pool_timeout=5,
         connect_args=_CONNECT_ARGS,
     )
+
+
+def build_probe(url: str) -> Engine:
+    """つながるかどうかを確かめるためだけの接続を用意する。
+
+    使い回す接続では、データベースが固まったときに返事を待ち続けてしまう。毎回つなぎ直せば、
+    つながるまでの上限の時間で必ず終わる。
+    """
+    return create_engine(url, poolclass=NullPool, connect_args=_CONNECT_ARGS)
 
 
 def get_session(request: Request) -> Iterator[Session]:

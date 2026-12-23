@@ -16,12 +16,15 @@ BACKEND = Path(__file__).parents[1]
 
 
 @pytest.fixture(scope="session")
-def settings() -> Iterator[Settings]:
-    """空のデータベースを起動し、マイグレーションを適用する。"""
-    with (
-        PostgresContainer("pgvector/pgvector:0.8.7-pg18", driver="psycopg") as postgres,
-        pytest.MonkeyPatch.context() as patch,
-    ):
+def postgres() -> Iterator[PostgresContainer]:
+    with PostgresContainer("pgvector/pgvector:0.8.7-pg18", driver="psycopg") as container:
+        yield container
+
+
+@pytest.fixture(scope="session")
+def settings(postgres: PostgresContainer) -> Iterator[Settings]:
+    """空のデータベースに、マイグレーションを適用する。"""
+    with pytest.MonkeyPatch.context() as patch:
         patch.setenv("DATABASE_URL", postgres.get_connection_url())
         command.upgrade(Config(toml_file=BACKEND / "pyproject.toml"), "head")
         yield Settings()

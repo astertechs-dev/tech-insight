@@ -9,13 +9,14 @@ from sqlalchemy.orm import sessionmaker
 
 from techinsight import health, problems
 from techinsight.config import Settings
-from techinsight.database import build_engine
+from techinsight.database import build_engine, build_probe
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     """設定から API を組み立てる。テストでは、設定を差し替えて使う。"""
     settings = settings or Settings()
-    engine = build_engine(str(settings.database_url))
+    url = str(settings.database_url)
+    engine = build_engine(url)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -24,6 +25,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(title="TechInsight API", version=version("techinsight"), lifespan=lifespan)
     app.state.sessions = sessionmaker(engine)
+    app.state.probe = build_probe(url)
     problems.install(app)
     app.include_router(health.router)
     return app

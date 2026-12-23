@@ -5,6 +5,7 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import PostgresDsn
 from sqlalchemy import create_engine, text
+from testcontainers.community.postgres import PostgresContainer
 
 from techinsight.config import Settings
 from techinsight.main import create_app
@@ -34,6 +35,24 @@ def test_not_ready_without_database(client_without_database: TestClient) -> None
     assert response.headers["retry-after"] == "5"
     assert response.json()["title"] == "データベースが応答しません"
     assert monotonic() - started < 5
+
+
+def test_not_ready_while_database_is_frozen(
+    client: TestClient, postgres: PostgresContainer
+) -> None:
+    """接続は受け付けるのに返事をしない状態でも、待ち続けない。"""
+    assert client.get("/readyz").status_code == 200
+
+    postgres.get_wrapped_container().pause()
+    try:
+        started = monotonic()
+        response = client.get("/readyz")
+        elapsed = monotonic() - started
+    finally:
+        postgres.get_wrapped_container().unpause()
+
+    assert response.status_code == 503
+    assert elapsed < 5
 
 
 def test_live_without_database(client_without_database: TestClient) -> None:
