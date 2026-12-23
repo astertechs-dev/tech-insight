@@ -1,0 +1,65 @@
+import { expect, type Page, test } from "@playwright/test";
+import { box, link, mode, near, pathTo, tabTo, titles } from "./support";
+
+const answer = (page: Page) => page.getByRole("heading", { level: 2 }).first();
+
+test("1 回の操作でキーワード検索に切り替わり、「戻る」で意味検索に戻る", async ({ page }) => {
+  await page.goto(pathTo({ q: "PostgreSQL" }));
+  await expect(near(page)).toBeVisible();
+
+  await mode(page, "キーワード").check();
+  await expect(page).toHaveURL(pathTo({ q: "PostgreSQL", mode: "keyword" }));
+  await expect(answer(page)).toHaveText("この語を含む記事が 21 件あります");
+
+  await page.goBack();
+  await expect(near(page)).toBeVisible();
+  await expect(mode(page, "意味")).toBeChecked();
+});
+
+test("一致した語を、題名と本文の中で目立たせる", async ({ page }) => {
+  await page.goto("/");
+  await mode(page, "キーワード").check();
+  await link(page, "vector database").click();
+
+  await expect(answer(page)).toHaveText("すべての語を含む記事が 21 件あります");
+  await expect(titles(page)).toHaveCount(20);
+  const first = page.getByRole("group", { name: "一覧" }).getByRole("listitem").first();
+  await expect(first.locator("mark")).toHaveText(["Vector", "Database", "Vector", "Database"]);
+});
+
+test("見つからなければ、同じ言葉のまま、意味で探せる", async ({ page }) => {
+  await page.goto(pathTo({ q: "データベース", mode: "keyword" }));
+  await expect(answer(page)).toHaveText("この語を含む記事はありません");
+
+  await link(page, "意味で探す").click();
+
+  await expect(page).toHaveURL(pathTo({ q: "データベース" }));
+  await expect(near(page)).toBeVisible();
+  await expect(mode(page, "意味")).toBeChecked();
+});
+
+test("キーボードだけで、探し方を選び直せる", async ({ page }) => {
+  await page.goto(pathTo({ q: "Redis" }));
+  await tabTo(page, mode(page, "意味"));
+
+  await page.keyboard.press("ArrowRight");
+  await expect(answer(page)).toHaveText("この語を含む記事が 19 件あります");
+  await expect(mode(page, "キーワード")).toBeFocused();
+
+  await page.keyboard.press("ArrowLeft");
+  await expect(near(page)).toBeVisible();
+});
+
+test.describe("JavaScript が動く前", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("探し方を選んで探せる", async ({ page }) => {
+    await page.goto(pathTo({ category: "Backend" }));
+    await box(page).fill("Redis");
+    await mode(page, "キーワード").check();
+    await page.getByRole("button", { name: "探す" }).click();
+
+    await expect(page).toHaveURL(pathTo({ q: "Redis", mode: "keyword", category: "Backend" }));
+    await expect(answer(page)).toHaveText("この語を含む記事が 19 件あります");
+  });
+});

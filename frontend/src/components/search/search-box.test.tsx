@@ -8,6 +8,7 @@ import { SearchBox } from "./search-box";
 afterEach(() => window.history.replaceState(null, "", "/"));
 
 const input = () => screen.getByRole("searchbox", { name: "解決したいこと" });
+const mode = (name: "意味" | "キーワード") => screen.getByRole("radio", { name });
 
 function renderBox(url: string) {
   const onAsk = vi.fn<() => void>();
@@ -32,13 +33,52 @@ function renderBox(url: string) {
 const query = () => decodeURIComponent(window.location.search);
 
 describe("SearchBox", () => {
-  it("Enter キーで質問すると、絞り込みを残して、近い順の最初のページを開く", async () => {
-    const { onAsk } = renderBox("/?category=Backend&year=2025&sort=oldest&page=3");
+  it.each(["", "&mode=keyword"])(
+    "Enter キーで探すと、探し方（%s）と絞り込みを残して、最初のページを開く",
+    async (mode) => {
+      const { onAsk } = renderBox(`/?category=Backend&year=2025&sort=oldest&page=3${mode}`);
 
-    await userEvent.type(input(), " 検索が遅い {Enter}");
+      await userEvent.type(input(), " 検索が遅い {Enter}");
 
-    expect(query()).toBe("?q=検索が遅い&category=Backend&year=2025");
-    expect(onAsk).toHaveBeenCalledOnce();
+      expect(query()).toBe(`?q=検索が遅い${mode}&category=Backend&year=2025`);
+      expect(onAsk).toHaveBeenCalledOnce();
+    },
+  );
+
+  it("探し方を選ぶと、欄にあるものを、絞り込みを残してすぐに探し直す", async () => {
+    const { onAsk } = renderBox("/?q=Redis&category=Backend&page=2");
+    await userEvent.type(input(), " cluster");
+
+    await userEvent.click(mode("キーワード"));
+
+    expect(query()).toBe("?q=Redis+cluster&mode=keyword&category=Backend");
+    // 続けて選び直せる
+    expect(mode("キーワード")).toHaveFocus();
+    expect(onAsk).not.toHaveBeenCalled();
+  });
+
+  it("何も書かずに探し方を選ぶと、並んでいる記事はそのままで、書き方の例が変わる", async () => {
+    const { open } = renderBox("/?category=Backend&sort=oldest");
+    expect(input()).toHaveAttribute("placeholder", "例: デプロイ中にサービスを止めたくない");
+
+    await userEvent.click(mode("キーワード"));
+    open(window.location.href);
+
+    expect(query()).toBe("?mode=keyword&category=Backend&sort=oldest");
+    expect(input()).toHaveAttribute("placeholder", "例: PostgreSQL");
+  });
+
+  it("「戻る」で前の探し方に戻ったあとも、もう一度選べる", async () => {
+    const { open } = renderBox("/?q=Redis");
+    await userEvent.click(mode("キーワード"));
+    open("/?q=Redis&mode=keyword");
+    expect(mode("キーワード")).toBeChecked();
+
+    open("/?q=Redis");
+    expect(mode("意味")).toBeChecked();
+    await userEvent.click(mode("キーワード"));
+
+    expect(query()).toBe("?q=Redis&mode=keyword");
   });
 
   it("何も書かずに押したら、書く欄に戻す", async () => {
@@ -87,13 +127,13 @@ describe("SearchBox", () => {
     expect(query()).toBe("?category=Backend");
   });
 
-  it("× を押すと、絞り込みを残して一覧に戻り、続けて書ける", async () => {
-    const { open } = renderBox("/?q=検索が遅い&category=Backend");
+  it("× を押すと、探し方と絞り込みを残して一覧に戻り、続けて書ける", async () => {
+    const { open } = renderBox("/?q=検索が遅い&mode=keyword&category=Backend");
 
     await userEvent.click(screen.getByRole("link", { name: "質問を消して、一覧に戻る" }));
     open(window.location.href);
 
-    expect(query()).toBe("?category=Backend");
+    expect(query()).toBe("?mode=keyword&category=Backend");
     expect(input()).toHaveValue("");
     expect(input()).toHaveFocus();
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
@@ -117,12 +157,13 @@ describe("SearchBox", () => {
     expect(input()).toHaveValue("書きかけ");
   });
 
-  it("JavaScript が動く前に送っても、絞り込みが残る", () => {
-    renderBox("/?q=検索が遅い&category=Backend&author=Sato&year=2025&page=2");
+  it("JavaScript が動く前に送っても、探し方と絞り込みが残る", () => {
+    renderBox("/?q=検索が遅い&mode=keyword&category=Backend&author=Sato&year=2025&page=2");
 
     expect(screen.getByRole("search")).toHaveAttribute("action", "/");
     expect(screen.getByRole("search")).toHaveFormValues({
       q: "検索が遅い",
+      mode: "keyword",
       category: "Backend",
       author: "Sato",
       year: "2025",

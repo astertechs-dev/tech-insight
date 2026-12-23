@@ -128,6 +128,9 @@
 /* いくつかから 1 つを選ぶ部品の中の、選んでいるもの。リンクでも、ラジオボタンの隣の文字でも使える */
 @custom-variant chosen (&:is([aria-current="true"], input:checked + *));
 
+/* 入力欄を上に留めても、記事を読むところが十分に残る大きさの画面 */
+@custom-variant roomy (@media (min-width: 40rem) and (min-height: 40rem));
+
 @layer base {
   :root {
     color-scheme: light dark;
@@ -146,8 +149,8 @@
   }
 
   /* 上に留まる入力欄に、移った先が隠れないようにする */
-  @media (min-height: 40rem) {
-    :root {
+  :root {
+    @variant roomy {
       scroll-padding-top: 5.5rem;
     }
   }
