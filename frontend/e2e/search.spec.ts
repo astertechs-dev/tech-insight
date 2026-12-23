@@ -157,36 +157,40 @@ test("キーボードだけで、質問し、続きを読み、質問を消せ�
 });
 
 test.describe("粒の図", () => {
-  test("質問すると動いて並び直し、直接開いたときと同じ形になる", async ({ page }) => {
+  /** 質問して、直接開いたときと同じ形に並び終わるまでに、図が見せた形を順に答える。 */
+  async function shapesWhileAsking(page: Page): Promise<string[]> {
     await page.goto(pathTo({ q: DEPLOY }));
     const nearness = await picture(page);
     await page.goto("/");
-    const dunes = await picture(page);
-    expect(dunes).not.toBe(nearness);
+    expect(await picture(page)).not.toBe(nearness);
 
+    const shapes = await page.locator("canvas").evaluateHandle((canvas: HTMLCanvasElement) => {
+      const shapes = new Set<string>();
+      const look = () => {
+        shapes.add(canvas.toDataURL());
+        requestAnimationFrame(look);
+      };
+      look();
+      return shapes;
+    });
     await link(page, DEPLOY).click();
-    await expect(found(page)).toBeVisible();
     await expect.poll(() => picture(page)).toBe(nearness);
+    return shapes.evaluate((shapes) => [...shapes]);
+  }
+
+  test("質問すると、途中の形を経て並び直し、「戻る」で元の形に戻る", async ({ page }) => {
+    const shapes = await shapesWhileAsking(page);
+    expect(shapes.length).toBeGreaterThan(2);
 
     await page.goBack();
-    await expect.poll(() => picture(page)).toBe(dunes);
+    await expect.poll(() => picture(page)).toBe(shapes[0]);
   });
 
-  test("動きを減らす設定なら、動かさずに並べ直す", async ({ page }) => {
+  test("動きを減らす設定なら、途中の形を見せずに並べ直す", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.goto("/");
-    await page.locator("canvas").evaluate((canvas: HTMLCanvasElement) => {
-      let drawn = 0;
-      const { clearRect } = CanvasRenderingContext2D.prototype;
-      CanvasRenderingContext2D.prototype.clearRect = function (...area) {
-        canvas.dataset.drawn = String(++drawn);
-        clearRect.apply(this, area);
-      };
-    });
 
-    await link(page, DEPLOY).click();
-    await expect(found(page)).toBeVisible();
-    await expect(page.locator("canvas")).toHaveAttribute("data-drawn", "1");
+    const shapes = await shapesWhileAsking(page);
+    expect(shapes.length).toBe(2);
   });
 
   test("画面の幅を変えると描き直し、元の幅に戻すと、元と同じ形になる", async ({ page }) => {
