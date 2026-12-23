@@ -17,7 +17,7 @@ export default defineConfig([
           extends: [
             {
               kind: "variable",
-              name: "^[A-Z_]*CLASSES$",
+              name: "^[A-Z0-9_]*CLASSES$",
               match: [{ type: "strings" }, { type: "objectValues" }],
             },
           ],
@@ -31,8 +31,12 @@ export default defineConfig([
         {
           restrict: [
             {
-              pattern: `^(.*:)?(bg|text|font|leading|tracking|rounded|border|divide|ring|inset-ring|outline|shadow|fill|stroke|accent|caret|decoration|from|via|to)(-[a-z]+)*-\\[.*$`,
+              pattern: `^(.*:)?!?(bg|text|font|leading|tracking|rounded|border|divide|ring|inset-ring|outline|shadow|fill|stroke|accent|caret|decoration|from|via|to)(-[a-z]+)*-\\[.*$`,
               message: "色や文字の大きさは、globals.css で決めてから名前で使う",
+            },
+            {
+              pattern: "^(.*:)?!?\\[[a-z-]+:.*$",
+              message: "CSS を直接書く代わりに、globals.css で決めてから名前で使う",
             },
           ],
         },
