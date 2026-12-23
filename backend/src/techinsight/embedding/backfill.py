@@ -8,7 +8,7 @@ import logging
 from collections.abc import Iterator
 from contextlib import contextmanager
 from threading import Event, Thread
-from time import perf_counter
+from time import perf_counter, sleep
 
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -18,6 +18,7 @@ from techinsight.embedding.store import delete_unused, find_missing, store_vecto
 logger = logging.getLogger(__name__)
 
 INTERVAL = 60  # 秒
+PATIENCE = 5  # 秒。この間に 1 件も計算が進まなければ、誰も計算していないとみなす
 
 
 @contextmanager
@@ -46,6 +47,26 @@ def _run(sessions: sessionmaker[Session], embedder: Embedder, stopping: Event) -
         except Exception:  # データベースが止まっていても、次の回に続きから計算できる
             logger.exception("ベクトルを計算できなかった。%d 秒後にやり直す", INTERVAL)
         stopping.wait(INTERVAL)
+
+
+def finish(sessions: sessionmaker[Session], embedder: Embedder) -> None:
+    """すべてのベクトルをそろえる。API が裏側で計算していれば終わるのを待ち、残った分を計算する。
+
+    同じ計算機で一緒に計算すると、CPU を奪い合って、かえって遅くなる。
+    """
+
+    def count() -> int:
+        with sessions() as session:
+            return len(find_missing(session, embedder.name))
+
+    missing = count()
+    while missing:
+        logger.info("ベクトルの計算が終わるのを待っている（残り %d 種類）", missing)
+        sleep(PATIENCE)
+        before, missing = missing, count()
+        if missing >= before:  # ほかには誰も計算していない
+            break
+    fill(sessions, embedder, Event())
 
 
 def fill(sessions: sessionmaker[Session], embedder: Embedder, stopping: Event) -> None:

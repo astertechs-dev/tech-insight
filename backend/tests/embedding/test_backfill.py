@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from techinsight.config import Settings
 from techinsight.embedding import backfill
 from techinsight.embedding.models import ArticleVector
+from techinsight.embedding.store import find_missing, store_vector
 from techinsight.main import create_app
 
 
@@ -74,6 +75,28 @@ def test_computing_stops_between_articles(engine: Engine, add_article: AddArticl
     backfill.fill(sessionmaker(engine), Stopper(), stopping)
 
     assert len(fill(engine, FakeEmbedder())) == 1
+
+
+def test_finishing_waits_while_others_compute(
+    engine: Engine, add_article: AddArticle, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ほかが 1 件ずつ計算している間は待ち、止まったら、残りを自分で計算する。"""
+    for title in ("A", "B", "C", "D"):
+        add_article(title=title)
+    others, embedder = FakeEmbedder(), FakeEmbedder()
+    others_compute = iter([1, 1, 0])
+
+    def wait(_: float) -> None:
+        with Session(engine) as session:
+            for content_key in find_missing(session, "fake")[: next(others_compute)]:
+                store_vector(session, others, content_key)
+
+    monkeypatch.setattr(backfill, "sleep", wait)
+
+    backfill.finish(sessionmaker(engine), embedder)
+
+    assert (len(others.computed), len(embedder.computed)) == (2, 2)
+    assert next(others_compute, None) is None
 
 
 def test_running_api_computes_in_the_background(
