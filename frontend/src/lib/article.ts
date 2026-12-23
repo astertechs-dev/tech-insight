@@ -1,3 +1,5 @@
+import type { TextPart } from "./api/schema";
+
 const PARTS = new Intl.DateTimeFormat("en-US", {
   // どこから見ても、サーバーで表示しても、同じ日付になるようにする
   timeZone: "Asia/Tokyo",
@@ -19,12 +21,33 @@ export function publishedOn(publishedAt: string): { month: string; day: string; 
   };
 }
 
+/** そのままの文章か、目立たせるところを区切った文章 */
+export type MarkedText = string | TextPart[];
+
+/** 目立たせるところと、そうでないところに区切る。 */
+export function partsOf(text: MarkedText): TextPart[] {
+  return typeof text === "string" ? [{ text, matched: false }] : text;
+}
+
 /**
- * 「主題: 副題」の形の題名を 2 つに分ける。副題がなければ、主題だけを返す。
+ * 「主題: 副題」の形の題名を、目立たせるところを保ったまま、2 つに分ける。副題がなければ、主題だけを返す。
  *
  * 時刻や `std::vector` を分けないように、半角のコロンは、空白が続くときだけ区切りとして扱う。
  */
-export function splitTitle(title: string): [main: string, sub?: string] {
-  const [, main, sub] = /^(.+?)(?::\s+|：\s*)(\S.*)$/.exec(title) ?? [];
-  return main && sub ? [main, sub] : [title];
+export function splitTitle(title: MarkedText): [main: TextPart[], sub?: TextPart[]] {
+  const parts = partsOf(title);
+  const text = parts.map(({ text }) => text).join("");
+  const [, main, sub] = /^(.+?)(?::\s+|：\s*)(\S.*)$/.exec(text) ?? [];
+  if (!main || !sub) return [parts];
+  return [cut(parts, 0, main.length), cut(parts, text.length - sub.length, text.length)];
+}
+
+/** 文章の `from` 文字目から `to` 文字目の手前までを取り出す。 */
+function cut(parts: TextPart[], from: number, to: number): TextPart[] {
+  let start = 0;
+  return parts.flatMap(({ text, matched }) => {
+    const piece = text.slice(Math.max(0, from - start), Math.max(0, to - start));
+    start += text.length;
+    return piece ? [{ text: piece, matched }] : [];
+  });
 }

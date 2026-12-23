@@ -1,9 +1,10 @@
-import { splitTitle } from "@/lib/article";
+import { type MarkedText, splitTitle } from "@/lib/article";
+import { Marked } from "./marked";
 
 type ArticleTitleProps = {
   /** 見出しの深さ */
   as: "h3" | "h4";
-  title: string;
+  title: MarkedText;
   large?: boolean;
 };
 
@@ -13,14 +14,14 @@ export function ArticleTitle({ as: Heading, title, large }: ArticleTitleProps) {
 
   return (
     <Heading className={`wrap-anywhere ${large ? "text-first" : "text-row"}`}>
-      {main}
+      <Marked text={main} />
       {sub && (
         <>
           <span className="sr-only">: </span>
           <span
             className={`block text-ink-muted ${large ? "mt-1 text-deck" : "text-body font-normal"}`}
           >
-            {sub}
+            <Marked text={sub} />
           </span>
         </>
       )}

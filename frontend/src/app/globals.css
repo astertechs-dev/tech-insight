@@ -34,6 +34,10 @@
   --color-danger: light-dark(#b4232b, #ff8f92);
   --color-brand: light-dark(#e8590c, #e68100);
 
+  /* 探した語に一致したところ。背景と、その下の線 */
+  --color-mark: light-dark(#ffe58f, #54430f);
+  --color-mark-line: light-dark(#a87400, #d3a625);
+
   /* 記事のカテゴリを見分ける色。ほかの意味には使わない */
   --color-ai: light-dark(#a3195b, #c32e85);
   --color-backend: light-dark(#1f5fe0, #538bf5);

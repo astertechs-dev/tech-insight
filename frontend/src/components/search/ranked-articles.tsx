@@ -5,7 +5,7 @@ import type { Ranking } from "@/lib/api/queries";
 import type { Distribution, SemanticHit } from "@/lib/api/schema";
 import { Grain } from "../category";
 import { SummaryButton } from "../summary-button";
-import { RankedRow } from "./ranked-row";
+import { HitRow } from "./hit-row";
 
 type RankedArticlesProps = {
   ranking: Ranking;
@@ -43,7 +43,7 @@ export function RankedArticles({ ranking, children }: RankedArticlesProps) {
           <h2 className="px-4.5 text-ui text-ink-faint">ここからは、質問から離れた記事です</h2>
           <ol>
             {others.map((hit) => (
-              <RankedRow key={hit.article.id} hit={hit} />
+              <HitRow key={hit.article.id} hit={hit} />
             ))}
           </ol>
         </section>
@@ -74,14 +74,14 @@ function NearArticles({ hits, startsWithNearest, edge, distribution }: NearArtic
       {hits.map((hit, i) => {
         const nearest = startsWithNearest && i === 0;
         return (
-          <RankedRow key={hit.article.id} hit={hit} large={nearest}>
+          <HitRow key={hit.article.id} hit={hit} large={nearest}>
             <Trail spots={spots} at={i} />
             <Grain
               category={hit.article.category}
               style={{ left: `${spots[i]}%` }}
               className={`absolute top-1/2 -translate-1/2 ring-4 ring-ground ${nearest ? "size-5" : "size-3.25"}`}
             />
-          </RankedRow>
+          </HitRow>
         );
       })}
     </ol>
@@ -134,7 +134,7 @@ function FarArticles({ ranking: { items, page }, children }: RankedArticlesProps
       <SummaryButton>それでも、近い順に見る</SummaryButton>
       <ol className="mt-3">
         {items.map((hit) => (
-          <RankedRow key={hit.article.id} hit={hit} />
+          <HitRow key={hit.article.id} hit={hit} />
         ))}
       </ol>
       {children}
