@@ -1,0 +1,44 @@
+import { type Conditions, hrefWith } from "@/lib/conditions";
+import { SwitchLink } from "../switch-link";
+
+const EXAMPLES = {
+  semantic: {
+    name: "質問の例",
+    examples: [
+      "デプロイ中にサービスを止めたくない",
+      "データベースの検索が遅い",
+      "LLMの回答の良し悪しを確かめたい",
+      "ログインの仕組みを安全に作りたい",
+    ],
+  },
+  keyword: {
+    name: "キーワードの例",
+    examples: ["PostgreSQL", "Kubernetes", "vector database", "zero-downtime"],
+  },
+};
+
+type ExamplesProps = {
+  conditions: Conditions;
+  /** 押したあとに呼ぶ */
+  onAsk: () => void;
+};
+
+/** 押すだけで試せる例。意味で探すなら文章、キーワードで探すなら単語で書けばよいことを伝える。 */
+export function Examples({ conditions, onAsk }: ExamplesProps) {
+  const { name, examples } = EXAMPLES[conditions.mode];
+  return (
+    <ul aria-label={name} className="mt-3.5 flex flex-wrap gap-2">
+      {examples.map((q) => (
+        <li key={q}>
+          <SwitchLink
+            href={hrefWith(conditions, { q })}
+            onClick={onAsk}
+            className="flex min-h-8 items-center rounded-control bg-focus/13 px-3 text-ui hover:bg-focus/24 pointer-coarse:min-h-control"
+          >
+            {q}
+          </SwitchLink>
+        </li>
+      ))}
+    </ul>
+  );
+}

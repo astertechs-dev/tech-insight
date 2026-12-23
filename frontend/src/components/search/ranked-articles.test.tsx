@@ -2,7 +2,8 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import type { Ranking } from "@/lib/api/queries";
-import { semanticResults } from "@/test/semantic-results";
+import { parseConditions } from "@/lib/conditions";
+import { semanticResults } from "@/test/search-results";
 import { RankedArticles } from "./ranked-articles";
 
 type Results = Parameters<typeof semanticResults>[0];
@@ -10,7 +11,7 @@ type Results = Parameters<typeof semanticResults>[0];
 function articles({ q = "止めたくない", ...results }: Results & { q?: string }) {
   const ranking: Ranking = {
     kind: "ranking",
-    conditions: { q, sort: "newest", page: results.page ?? 1 },
+    conditions: { ...parseConditions({ q }), page: results.page ?? 1 },
     ...semanticResults(results),
   };
   return <RankedArticles ranking={ranking}>続きのページ</RankedArticles>;
@@ -63,7 +64,7 @@ describe("RankedArticles", () => {
       const similarities = [0.6, 0.55, 0.5];
       const ranking: Ranking = {
         kind: "ranking",
-        conditions: { q: "止めたくない", sort: "newest", page: 1 },
+        conditions: parseConditions({ q: "止めたくない" }),
         ...semanticResults({ titles: three, near: { count: 3, threshold } }),
         items: items.map((hit, i) => ({ ...hit, similarity: similarities[i]! })),
         distribution: {
@@ -94,7 +95,7 @@ describe("RankedArticles", () => {
     const { items } = semanticResults({ titles: three });
     const ranking: Ranking = {
       kind: "ranking",
-      conditions: { q: "止めたくない", sort: "newest", page: 1 },
+      conditions: parseConditions({ q: "止めたくない" }),
       ...semanticResults({ titles: three }),
       items: items.map((hit, i) => ({ ...hit, same_content: i * 2 })),
     };

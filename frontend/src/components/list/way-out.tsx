@@ -1,10 +1,10 @@
-import type { Listing, Ranking } from "@/lib/api/queries";
+import type { Articles } from "@/lib/api/queries";
 import { chosenFilters, type Conditions, hrefWith, NO_FILTERS } from "@/lib/conditions";
 import { SwitchLink } from "../switch-link";
 import { lastPageOf } from "./pages";
 
 type WayOutProps = {
-  articles: Listing | Ranking;
+  articles: Articles;
   conditions: Conditions;
   /** 押したあとに呼ぶ */
   onMove: () => void;
@@ -13,8 +13,8 @@ type WayOutProps = {
 /** 見せる記事がないときに、記事のあるところへ案内する。 */
 export function WayOut({ articles, conditions, onMove }: WayOutProps) {
   const { kind, total } = articles;
-  // 質問したときは、結論のところに、絞り込みを外すリンクがある
-  if (total === 0 && (kind === "ranking" || chosenFilters(conditions).length === 0)) return null;
+  // 探したときは、答えのところに、絞り込みを外すリンクがある
+  if (total === 0 && (kind !== "listing" || chosenFilters(conditions).length === 0)) return null;
 
   const [name, changes] =
     total > 0

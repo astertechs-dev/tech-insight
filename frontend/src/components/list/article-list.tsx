@@ -1,11 +1,12 @@
 "use client";
 
 import { type ReactNode, useRef } from "react";
-import { articlesQuery, type Listing, type Ranking } from "@/lib/api/queries";
+import { type Articles, articlesQuery } from "@/lib/api/queries";
 import { chosenFilters, type Conditions, listName } from "@/lib/conditions";
 import { Answer } from "../answer";
 import { Overview } from "../grains/overview";
 import { PageTitle } from "../page-title";
+import { MatchedArticles } from "../search/matched-articles";
 import { RankedArticles } from "../search/ranked-articles";
 import { ListHeader } from "./list-header";
 import { ListStatus } from "./list-status";
@@ -14,7 +15,7 @@ import { lastPageOf } from "./pages";
 import { Pagination } from "./pagination";
 import { WayOut } from "./way-out";
 
-/** 条件に合う記事を、図と一覧で見せる。質問があれば近い順に、なければ公開した日の順に並べる。 */
+/** 条件に合う記事を、図と一覧で見せる。 */
 export function ArticleList({ conditions }: { conditions: Conditions }) {
   const list = useRef<HTMLDivElement>(null);
   const name = listName(conditions);
@@ -55,29 +56,34 @@ export function ArticleList({ conditions }: { conditions: Conditions }) {
   );
 }
 
-type SummaryProps = { articles: Listing | Ranking; conditions: Conditions };
+type SummaryProps = { articles: Articles; conditions: Conditions };
 
-/** 並べた記事の全体を伝える。質問への答えは、図より先に見せる。 */
+/** 並べた記事の全体を伝える。探した結果の答えは、図より先に見せる。 */
 function Summary({ articles, conditions }: SummaryProps) {
   // 順を変えても、key が同じなら作り直されない。質問すると、図の粒が動いて並び直す
   const header = <ListHeader key="header" articles={articles} conditions={conditions} />;
   const overview = <Overview key="overview" articles={articles} conditions={conditions} />;
-  return articles.kind === "ranking" ? [header, overview] : [overview, header];
+  return articles.kind === "listing" ? [overview, header] : [header, overview];
 }
 
 type RowsProps = {
-  articles: Listing | Ranking;
+  articles: Articles;
   /** 記事のあとに置くもの */
   children: ReactNode;
 };
 
 function Rows({ articles, children }: RowsProps) {
-  return articles.kind === "ranking" ? (
-    <RankedArticles ranking={articles}>{children}</RankedArticles>
-  ) : (
-    <>
-      <Months articles={articles.items} />
-      {children}
-    </>
-  );
+  switch (articles.kind) {
+    case "ranking":
+      return <RankedArticles ranking={articles}>{children}</RankedArticles>;
+    case "matches":
+      return <MatchedArticles matches={articles}>{children}</MatchedArticles>;
+    case "listing":
+      return (
+        <>
+          <Months articles={articles.items} />
+          {children}
+        </>
+      );
+  }
 }

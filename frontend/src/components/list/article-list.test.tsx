@@ -1,10 +1,10 @@
 import { screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ArticleFacets, ArticlePage, ArticleSummary } from "@/lib/api/schema";
-import type { Conditions } from "@/lib/conditions";
+import { type Conditions, parseConditions } from "@/lib/conditions";
 import { deferred } from "@/test/deferred";
 import { renderInApp } from "@/test/render";
-import { semanticResults } from "@/test/semantic-results";
+import { keywordResults, semanticResults } from "@/test/search-results";
 import { ArticleList } from "./article-list";
 
 const facets: ArticleFacets = { categories: [], authors: [], years: [] };
@@ -20,7 +20,7 @@ beforeEach(() =>
 );
 afterEach(() => vi.useRealTimers());
 
-const firstPage: Conditions = { sort: "newest", page: 1 };
+const firstPage = parseConditions({});
 const asked: Conditions = { ...firstPage, q: "止めたくない" };
 
 function article(id: number, publishedAt = "2025-09-20T00:00:00Z"): ArticleSummary {
@@ -71,7 +71,7 @@ describe("ArticleList", () => {
     const { move } = renderList();
     const status = await screen.findByText("1,000 件のうち、新しい順に 1〜1 件目");
 
-    move({ sort: "oldest", page: 1 });
+    move({ ...firstPage, sort: "oldest" });
     expect(screen.getByRole("heading", { name: "古い記事" })).toBeVisible();
     expect(screen.getByText("記事 1000")).toBeVisible();
     expect(status).toHaveTextContent("1,000 件のうち、新しい順に 1〜1 件目");
@@ -107,7 +107,7 @@ describe("ArticleList", () => {
 
   it("最後より後ろのページを開いたら、最後のページへ案内する", async () => {
     fetchList.mockResolvedValueOnce(answer({ total: 1000, page: 51 }));
-    renderList({ sort: "oldest", page: 51 });
+    renderList({ ...firstPage, sort: "oldest", page: 51 });
 
     expect(await screen.findByText("このページに記事はありません。")).toBeVisible();
     expect(screen.getByRole("link", { name: "最後のページへ" })).toHaveAttribute(
@@ -127,7 +127,7 @@ describe("ArticleList", () => {
 
   it("絞り込んで 1 件もなければ、絞り込みを外せるようにする", async () => {
     fetchList.mockResolvedValueOnce(answer({}));
-    renderList({ author: "だれか", sort: "oldest", page: 1 });
+    renderList({ ...firstPage, author: "だれか", sort: "oldest" });
 
     expect(await screen.findByText("条件に合う記事はありません。")).toBeVisible();
     expect(screen.getByRole("link", { name: "絞り込みをすべて外す" })).toHaveAttribute(
@@ -141,7 +141,7 @@ describe("ArticleList", () => {
     const { move } = renderList();
     expect(document.title).toBe("新しい記事 | TechInsight");
 
-    move({ category: "Backend", year: 2025, sort: "oldest", page: 2 });
+    move({ ...firstPage, category: "Backend", year: 2025, sort: "oldest", page: 2 });
     expect(document.title).toBe("古い記事（Backend、2025 年、2 ページ目） | TechInsight");
 
     move({ ...asked, year: 2025 });
@@ -234,6 +234,44 @@ describe("ArticleList", () => {
       expect(new URL(link.getAttribute("href")!, "http://localhost").searchParams.get("page")).toBe(
         "23",
       );
+    });
+  });
+
+  describe("キーワードで探したとき", () => {
+    const matched = { ...asked, q: "Redis", mode: "keyword" as const };
+
+    it("答えのあとに、図を挟まずに、一致した記事を並べる", async () => {
+      const facets = { categories: [{ name: "Backend", count: 41 }], authors: [], years: [] };
+      const titles = ["Scaling Redis", "Tuning Redis"];
+      search.mockResolvedValueOnce(Response.json(keywordResults({ titles, total: 41, facets })));
+      renderList(matched);
+
+      expect(await screen.findByRole("link", { name: /^Backend/ })).toHaveTextContent("41");
+      expect(screen.queryByRole("img")).not.toBeInTheDocument();
+      expect(screen.getAllByRole("heading").map((heading) => heading.textContent)).toEqual([
+        "この語を含む記事が 41 件あります",
+        ...titles,
+      ]);
+      expect(screen.getByText("…Scaling Redisの前後")).toBeVisible();
+      expect(screen.getByRole("link", { name: "2 ページ目" })).toHaveAttribute(
+        "href",
+        "/?q=Redis&mode=keyword&page=2",
+      );
+      expect(document.title).toBe("「Redis」を含む記事 | TechInsight");
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "「Redis」への答えです。この語を含む記事が 41 件あります。41 件のうち、題名に含む記事から順に 1〜2 件目",
+      );
+    });
+
+    it("1 件もなければ、答えのところだけで伝える", async () => {
+      search.mockResolvedValueOnce(Response.json(keywordResults({})));
+      renderList({ ...matched, author: "だれか" });
+
+      expect(await screen.findByRole("link", { name: "絞り込みをすべて外す" })).toBeVisible();
+      expect(screen.getByRole("status")).toHaveTextContent(
+        /この絞り込みの中に、この語を含む記事はありません。$/,
+      );
+      expect(screen.getByRole("status")).toHaveClass("sr-only");
     });
   });
 });

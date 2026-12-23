@@ -1,6 +1,5 @@
 import type { ComponentProps } from "react";
 
-/** 見分けるための色。あとから増えたカテゴリは、色が決まるまで灰色で表す */
 const CATEGORY_CLASSES: Record<string, string> = {
   "AI/ML": "text-ai",
   Backend: "text-backend",
@@ -8,8 +7,13 @@ const CATEGORY_CLASSES: Record<string, string> = {
   Frontend: "text-frontend",
 };
 
+/**
+ * カテゴリを見分けるための色。あとから増えたカテゴリは、色が決まるまで灰色で表す。
+ *
+ * 色で見分けるものなので、OS の高コントラストでも、この色のまま見せる。
+ */
 export function categoryColor(category: string): string {
-  return CATEGORY_CLASSES[category] ?? "text-ink-faint";
+  return `forced-color-adjust-none ${CATEGORY_CLASSES[category] ?? "text-ink-faint"}`;
 }
 
 type GrainProps = ComponentProps<"span"> & { category: string };

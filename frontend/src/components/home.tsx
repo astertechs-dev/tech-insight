@@ -7,7 +7,7 @@ import { listName, parseConditions } from "@/lib/conditions";
 import { useAnswer } from "./answer";
 import { ArticleList } from "./list/article-list";
 import { Main } from "./main";
-import { ExampleQuestions } from "./search/example-questions";
+import { Examples } from "./search/examples";
 import { SearchBox } from "./search/search-box";
 
 /** 最初の画面。URL の条件が変わると、開き直さずに中身を入れ替える。 */
@@ -34,13 +34,13 @@ export function Home() {
       <div
         className={
           asked
-            ? "z-20 -mx-2 -mt-7 bg-linear-to-b from-ground from-85% to-transparent px-2 pt-3.5 pb-4 [@media(min-height:40rem)]:sticky [@media(min-height:40rem)]:top-0"
+            ? "z-20 -mx-2 -mt-7 bg-linear-to-b from-ground from-85% to-transparent px-2 pt-3.5 pb-4 roomy:sticky roomy:top-0"
             : "mt-8"
         }
       >
         <SearchBox conditions={conditions} compact={asked} onAsk={showResults} />
       </div>
-      {!asked && <ExampleQuestions conditions={conditions} onAsk={showResults} />}
+      {!asked && <Examples conditions={conditions} onAsk={showResults} />}
       <section
         ref={results}
         tabIndex={-1}

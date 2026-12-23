@@ -31,13 +31,39 @@ def test_marks_matches_in_the_original_spelling(text: str, words: list[str], exp
     assert "".join(part.text for part in parts) == text
 
 
-def test_excerpt_starts_a_little_before_the_first_match() -> None:
-    text = "Introduction\n" + "word " * 100 + "then Redis keeps the cache. " + "word " * 100
+@pytest.mark.parametrize(
+    ("opening", "words_before"),
+    [
+        ("then", 6),  # 120 文字目が、単語の途中に当たる
+        ("so", 7),  # 120 文字目が、単語の切れ目に当たる
+    ],
+)
+def test_excerpt_is_cut_between_words_around_the_first_match(
+    opening: str, words_before: int
+) -> None:
+    text = "Introduction\n" + "word " * 100 + f"{opening} Redis keeps the cache." + " word" * 100
 
-    parts = excerpt(text, ["redis"])
+    before = "word " * words_before + opening
+    after = "keeps the cache." + " word" * 12
+    assert shown(excerpt(text, ["redis"])) == f"…{before} 【Redis】 {after}…"
 
-    assert shown(parts).startswith("…word word word word word word then 【Redis】 keeps the cache.")
-    assert len("".join(part.text for part in parts)) == len("…") + 200
+
+def test_excerpt_in_japanese_is_cut_without_looking_for_spaces() -> None:
+    text = "前" * 100 + "Redis" + "後" * 100
+
+    assert shown(excerpt(text, ["redis"])) == "…" + "前" * 40 + "【Redis】" + "後" * 75 + "…"
+
+
+def test_excerpt_never_cuts_the_first_match() -> None:
+    phrase = "長い言葉" * 40
+
+    assert shown(excerpt(f"前置き{phrase}続き", [phrase])) == f"前置き【{phrase}】…"
+
+
+def test_excerpt_shows_a_short_text_whole() -> None:
+    text = "Redis" + " word" * 23  # ちょうど 120 文字
+
+    assert shown(excerpt(text + "\n", ["redis"])) == "【Redis】" + " word" * 23
 
 
 def test_excerpt_starts_from_the_beginning_when_the_match_is_near() -> None:

@@ -1,4 +1,5 @@
 import { type Conditions, hrefWith } from "@/lib/conditions";
+import { SEGMENT_CLASSES, SEGMENTS_CLASSES } from "../segments";
 import { SwitchLink } from "../switch-link";
 
 const ORDERS = [
@@ -8,17 +9,13 @@ const ORDERS = [
 
 export function SortSwitch({ conditions }: { conditions: Conditions }) {
   return (
-    <div
-      role="group"
-      aria-label="並べ替え"
-      className="flex rounded-control bg-inset text-ui text-ink-muted inset-ring inset-ring-line"
-    >
+    <div role="group" aria-label="並べ替え" className={SEGMENTS_CLASSES}>
       {ORDERS.map(([sort, name]) => (
         <SwitchLink
           key={sort}
           href={hrefWith(conditions, { sort })}
           aria-current={sort === conditions.sort ? "true" : undefined}
-          className="flex min-h-control items-center rounded-control px-3.5 hover:text-ink aria-[current=true]:bg-control aria-[current=true]:font-bold aria-[current=true]:text-ink aria-[current=true]:inset-ring aria-[current=true]:inset-ring-line-strong"
+          className={SEGMENT_CLASSES}
         >
           {name}
         </SwitchLink>

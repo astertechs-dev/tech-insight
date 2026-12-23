@@ -19,6 +19,7 @@
   --color-control: light-dark(#f0f3f6, #202731);
   --color-hover: light-dark(#f3f6f9, #1a212b);
   --color-popover: light-dark(#ffffff, #141a22);
+  --color-chosen: light-dark(#ffffff, #202731);
 
   /* 文字と線 */
   --color-ink: light-dark(#171c23, #eff4fa);
@@ -33,6 +34,10 @@
   --color-focus: light-dark(#1f5fe0, #6ea6ff);
   --color-danger: light-dark(#b4232b, #ff8f92);
   --color-brand: light-dark(#e8590c, #e68100);
+
+  /* 探した語に一致したところ。背景と、その下の線 */
+  --color-mark: light-dark(#ffe58f, #54430f);
+  --color-mark-line: light-dark(#a87400, #d3a625);
 
   /* 記事のカテゴリを見分ける色。ほかの意味には使わない */
   --color-ai: light-dark(#a3195b, #c32e85);
@@ -120,6 +125,19 @@
   --radius-card: 0.75rem;
 }
 
+/* いくつかから 1 つを選ぶ部品の中の、選んでいるもの。リンクでも、ラジオボタンの隣の文字でも使える */
+@custom-variant chosen (&:is([aria-current="true"], input:checked + *));
+
+/* 枠は影で描いているので、OS の高コントラストでは消える。そのときは、本物の線で描く */
+@utility inset-ring {
+  @media (forced-colors: active) {
+    border: 1px solid;
+  }
+}
+
+/* 入力欄を上に留めても、記事を読むところが十分に残る大きさの画面 */
+@custom-variant roomy (@media (min-width: 40rem) and (min-height: 40rem));
+
 @layer base {
   :root {
     color-scheme: light dark;
@@ -138,8 +156,8 @@
   }
 
   /* 上に留まる入力欄に、移った先が隠れないようにする */
-  @media (min-height: 40rem) {
-    :root {
+  :root {
+    @variant roomy {
       scroll-padding-top: 5.5rem;
     }
   }
@@ -165,6 +183,11 @@
 
   button {
     cursor: pointer;
+  }
+
+  /* 記入例の行の高さはブラウザーが決めていて、変えられない。余白がないと、g や y の下のほうが切れて見える */
+  ::placeholder {
+    padding-block: 0.25em;
   }
 
   :focus-visible {

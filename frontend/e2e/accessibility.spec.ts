@@ -1,4 +1,4 @@
-import { type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { expectAccessible } from "./accessibility";
 
 const PAGES: [name: string, path: string, prepare?: (page: Page) => Promise<void>][] = [
@@ -14,6 +14,8 @@ const PAGES: [name: string, path: string, prepare?: (page: Page) => Promise<void
     "/?q=今日の夕飯のレシピを教えて",
     (page) => page.getByText("それでも、近い順に見る").click(),
   ],
+  ["語を含む記事を並べた画面", "/?q=PostgreSQL&mode=keyword"],
+  ["語を含む記事がない画面", "/?q=データベース&mode=keyword"],
   ["ない URL を開いた画面", "/nothing"],
 ];
 
@@ -33,3 +35,11 @@ for (const [scheme, colorScheme] of [
     }
   });
 }
+
+test("OS の高コントラストでも、選んでいる探し方に枠が付く", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await page.goto("/?q=Redis");
+
+  await expect(page.getByText("意味", { exact: true })).toHaveCSS("border-top-width", "1px");
+  await expect(page.getByText("キーワード", { exact: true })).toHaveCSS("border-top-width", "0px");
+});

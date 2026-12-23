@@ -7,7 +7,7 @@ import {
   parseConditions,
 } from "./conditions";
 
-const initial: Conditions = { sort: "newest", page: 1 };
+const initial: Conditions = { mode: "semantic", sort: "newest", page: 1 };
 
 /** URL を開いたときと同じように、条件を読む。 */
 function open(href: string): Conditions {
@@ -25,6 +25,7 @@ describe("parseConditions", () => {
     ...["", " ", "a\0", "長".repeat(51)].map((category) => ({ category })),
     ...["", "\u3000", "a\0", "長".repeat(101)].map((author) => ({ author })),
     ...["", " ", "a\0", "長".repeat(201)].map((q) => ({ q })),
+    { mode: "vector" },
     { sort: "popular" },
   ])("API が受け付けない %j は、指定がないものとして扱う", (params) => {
     expect(parseConditions(params)).toEqual(initial);
@@ -54,6 +55,8 @@ describe("hrefWith", () => {
   it.each<Partial<Conditions>>([
     { q: "C# & .NET で、100% 動く?" },
     { q: "長".repeat(200), category: "Backend", author: "Sato", year: 2025, page: 2 },
+    { q: "zero-downtime AWS", mode: "keyword", category: "DevOps", page: 2 },
+    { mode: "keyword" },
     { sort: "oldest" },
     { page: 100_000 },
     { category: "AI/ML" },
@@ -68,20 +71,20 @@ describe("hrefWith", () => {
   });
 
   it("条件を変えると、ほかの条件は残したまま、最初のページに戻る", () => {
-    const conditions: Conditions = { category: "Backend", sort: "oldest", page: 3 };
+    const conditions: Conditions = { ...initial, category: "Backend", sort: "oldest", page: 3 };
 
     expect(open(hrefWith(conditions, { author: "Sato" }))).toEqual({
-      ...{ category: "Backend", author: "Sato" },
-      ...{ sort: "oldest", page: 1 },
+      ...{ ...conditions, author: "Sato" },
+      ...{ page: 1 },
     });
   });
 
-  it("質問すると、絞り込みは残し、使わない並べ替えの指定は書かない", () => {
-    const conditions: Conditions = { category: "Backend", sort: "oldest", page: 3 };
+  it("探すと、絞り込みは残し、使わない並べ替えの指定は書かない", () => {
+    const conditions: Conditions = { ...initial, category: "Backend", sort: "oldest", page: 3 };
 
     expect(open(hrefWith(conditions, { q: "検索が遅い" }))).toEqual({
+      ...initial,
       ...{ q: "検索が遅い", category: "Backend" },
-      ...{ sort: "newest", page: 1 },
     });
   });
 });
@@ -97,7 +100,7 @@ describe("chosenFilters", () => {
 
   it("まとめて外すと、1 つも残らず、並び順はそのままになる", () => {
     const conditions: Conditions = {
-      ...{ category: "Backend", author: "Sato", year: 2025 },
+      ...{ ...initial, category: "Backend", author: "Sato", year: 2025 },
       ...{ sort: "oldest", page: 2 },
     };
 

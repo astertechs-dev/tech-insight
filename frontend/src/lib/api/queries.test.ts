@@ -17,11 +17,11 @@ describe("articlesQuery", () => {
     });
   });
 
-  const ask = (conditions: Partial<Conditions>) =>
-    createQueryClient().fetchQuery(
+  const ask = (conditions: Partial<Conditions>, client = createQueryClient()) =>
+    client.fetchQuery(
       articlesQuery({
         ...{ category: "AI/ML", author: "Sato", year: 2025 },
-        ...{ sort: "oldest", page: 2 },
+        ...{ mode: "semantic", sort: "oldest", page: 2 },
         ...conditions,
       }),
     );
@@ -35,10 +35,23 @@ describe("articlesQuery", () => {
     ]);
   });
 
-  it("質問があれば、並べ替え以外の条件を付けて、内容の近い順に並べてもらう", async () => {
-    await ask({ q: "検索が遅い" });
+  it.each(["semantic", "keyword"] as const)(
+    "探すものがあれば、並べ替え以外の条件を付けて、選んだ方法（%s）で探してもらう",
+    async (mode) => {
+      await ask({ q: "検索が遅い", mode });
 
-    const q = encodeURIComponent("検索が遅い");
-    expect(asked).toEqual([`http://api.test/api/v1/search/semantic?q=${q}&${FILTERS}&page=2`]);
+      const q = encodeURIComponent("検索が遅い");
+      expect(asked).toEqual([`http://api.test/api/v1/search/${mode}?q=${q}&${FILTERS}&page=2`]);
+    },
+  );
+
+  it("探すものがなければ、探し方だけを変えても、尋ね直さない", async () => {
+    const client = createQueryClient();
+    await ask({}, client);
+    asked.length = 0;
+
+    await ask({ mode: "keyword" }, client);
+
+    expect(asked).toEqual([]);
   });
 });

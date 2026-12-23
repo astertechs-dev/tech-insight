@@ -39,7 +39,7 @@ class Highlight(BaseModel):
     title: Annotated[list[TextPart], Field(description="順につなげると、題名になる")]
     excerpt: Annotated[
         list[TextPart],
-        Field(description="本文のうち、最初に一致した箇所の前後。前を省いたときは「…」で始まる"),
+        Field(description="本文のうち、最初に一致した箇所の前後。省いた側には「…」が付く"),
     ]
 
 

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { TextPart } from "./api/schema";
 import { publishedOn, splitTitle } from "./article";
 
 describe("publishedOn", () => {
@@ -17,6 +18,9 @@ describe("publishedOn", () => {
 });
 
 describe("splitTitle", () => {
+  const plain = (text: string): TextPart => ({ text, matched: false });
+  const matched = (text: string): TextPart => ({ text, matched: true });
+
   it.each([
     ["Designing GraphQL: Distributed caching", ["Designing GraphQL", "Distributed caching"]],
     ["検索の速さ：索引を使わない理由", ["検索の速さ", "索引を使わない理由"]],
@@ -27,6 +31,24 @@ describe("splitTitle", () => {
     ["終わりのコロン:", ["終わりのコロン:"]],
     [": 始まりのコロン", [": 始まりのコロン"]],
   ])("%s", (title, expected) => {
-    expect(splitTitle(title)).toEqual(expected);
+    expect(splitTitle(title)).toEqual(expected.map((text) => [plain(text)]));
+  });
+
+  it("目立たせるところは、分けたあとも目立たせる", () => {
+    const title = [plain("Scaling "), matched("Redis"), plain(": Cache with "), matched("Redis")];
+
+    expect(splitTitle(title)).toEqual([
+      [plain("Scaling "), matched("Redis")],
+      [plain("Cache with "), matched("Redis")],
+    ]);
+  });
+
+  it("主題と副題にまたがって一致したら、どちらも目立たせる", () => {
+    const title = [plain("検索の"), matched("速さ：索引"), plain("を使わない理由")];
+
+    expect(splitTitle(title)).toEqual([
+      [plain("検索の"), matched("速さ")],
+      [matched("索引"), plain("を使わない理由")],
+    ]);
   });
 });
