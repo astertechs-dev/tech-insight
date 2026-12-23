@@ -1,8 +1,9 @@
 """記事の CSV を読み、すべての行が決まりに合っているかを確かめる。"""
 
 import csv
+from collections.abc import Iterator
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, TextIO
 
 from pydantic import BaseModel, Field, ValidationError
 
@@ -32,40 +33,50 @@ class InvalidCsvError(Exception):
 def read_articles(path: Path) -> list[CsvArticle]:
     # Excel で保存した CSV の先頭に付く、目に見えない印（BOM）も受け付ける
     with path.open(encoding="utf-8-sig", newline="") as file:
-        reader = csv.DictReader(file, strict=True)
         try:
-            return _validate(reader)
-        except csv.Error as error:
-            line = reader.line_num + 1  # 最後まで読めた行の、次の行
-            raise InvalidCsvError([f"{line} 行目: CSV として読めない（{error}）"]) from error
+            return _validate(_number_rows(file))
         except UnicodeDecodeError as error:
             raise InvalidCsvError(["文字コードが UTF-8 ではない"]) from error
 
 
-def _validate(reader: csv.DictReader[str]) -> list[CsvArticle]:
-    absent = CsvArticle.model_fields.keys() - set(reader.fieldnames or ())
+def _number_rows(file: TextIO) -> Iterator[tuple[int, list[str]]]:
+    """1 件ずつ、始まりの行番号を付けて返す。空行は飛ばすが、番号には数える。"""
+    reader = csv.reader(file, strict=True)
+    line = 1
+    try:
+        for values in reader:
+            if values:
+                yield line, values
+            line = reader.line_num + 1  # 1 件が複数の行にわたることもある
+    except csv.Error as error:
+        raise InvalidCsvError([f"{line} 行目: CSV として読めない（{error}）"]) from error
+
+
+def _validate(rows: Iterator[tuple[int, list[str]]]) -> list[CsvArticle]:
+    _, header = next(rows, (1, []))
+    absent = CsvArticle.model_fields.keys() - set(header)
     if absent:
         raise InvalidCsvError([f"1 行目: 見出しに {'、'.join(sorted(absent))} がない"])
 
     articles: list[CsvArticle] = []
     reasons: list[str] = []
     seen: dict[int, int] = {}
-    line = reader.line_num + 1
-    for row in reader:
-        if None in row or None in row.values():
-            reasons.append(f"{line} 行目: 列の数が見出しと合わない")
-        else:
+    try:
+        for line, values in rows:
+            if len(values) != len(header):
+                reasons.append(f"{line} 行目: 列の数が見出しと合わない")
+                continue
             try:
-                article = CsvArticle.model_validate(row)
+                article = CsvArticle.model_validate(dict(zip(header, values, strict=True)))
             except ValidationError as error:
                 reasons += [f"{line} 行目の {e['loc'][0]}: {explain(e)}" for e in error.errors()]
-            else:
-                if article.id in seen:
-                    reasons.append(f"{line} 行目の id: {seen[article.id]} 行目と同じ番号である")
-                seen.setdefault(article.id, line)
-                articles.append(article)
-        # 1 件が複数の行にわたることがあるので、件数ではなく、読み終えた行から数える
-        line = reader.line_num + 1
+                continue
+            if article.id in seen:
+                reasons.append(f"{line} 行目の id: {seen[article.id]} 行目と同じ番号である")
+            seen.setdefault(article.id, line)
+            articles.append(article)
+    except InvalidCsvError as broken:  # この先は読めないので、ここまでの分と合わせて知らせる
+        reasons += broken.reasons
     if reasons:
         raise InvalidCsvError(reasons)
     return articles

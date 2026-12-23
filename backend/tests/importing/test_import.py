@@ -109,6 +109,21 @@ def test_every_problem_is_reported_with_its_line(tmp_path: Path) -> None:
     ]
 
 
+def test_blank_lines_do_not_shift_line_numbers(tmp_path: Path) -> None:
+    """読めなくなる行があっても、それより前の間違いと一緒に知らせる。"""
+    file = tmp_path / "articles.csv"
+    lines = [",".join(ROW), "", "", "1,,本文,Sato,Backend,2025-01-31", "", '2,"閉じていない']
+    file.write_text("\n".join(lines), encoding="utf-8")
+
+    with pytest.raises(InvalidCsvError) as caught:
+        read_articles(file)
+
+    assert caught.value.reasons == [
+        "4 行目の title: 入力してください",
+        "6 行目: CSV として読めない（unexpected end of data）",
+    ]
+
+
 @pytest.mark.parametrize(
     ("text", "reason"),
     [
