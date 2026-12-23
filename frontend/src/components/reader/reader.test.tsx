@@ -38,9 +38,11 @@ function detail(id: number): ArticleDetail {
 }
 
 const fetchArticle = vi.fn<(id: number) => Response | Promise<Response>>();
+const fetchPage = vi.fn<(page: number) => Response | Promise<Response>>();
 
 beforeEach(() => {
   fetchArticle.mockImplementation((id) => Response.json(detail(id)));
+  fetchPage.mockImplementation((page) => Response.json(listPage(page)));
   vi.stubGlobal("fetch", async ({ url }: Request) => {
     const { pathname, searchParams } = new URL(url);
     if (pathname.endsWith("/facets")) {
@@ -48,7 +50,7 @@ beforeEach(() => {
     }
     const [, id] = /\/articles\/(\d+)$/.exec(pathname) ?? [];
     if (id) return fetchArticle(Number(id));
-    return Response.json(listPage(Number(searchParams.get("page"))));
+    return fetchPage(Number(searchParams.get("page")));
   });
 });
 afterEach(() => vi.restoreAllMocks());
@@ -109,6 +111,32 @@ describe("Reader", () => {
 
     move(6);
     await waitFor(() => expect(link("次の記事")).toHaveAttribute("href", "/articles/7?page=3"));
+  });
+
+  it("隣のページを受け取れなければ、受け取れるまで尋ね直す", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    let down = true;
+    fetchPage.mockImplementation((page) => {
+      if (page !== 2 && down) throw new Error("offline");
+      return Response.json(listPage(page));
+    });
+    const { move } = renderReader(6, { page: 2 });
+    expect(await screen.findByText("6 / 8")).toBeVisible();
+    expect(link("次の記事")).not.toBeInTheDocument();
+
+    down = false;
+    await vi.advanceTimersByTimeAsync(3_000);
+    await waitFor(() => expect(link("次の記事")).toHaveAttribute("href", "/articles/7?page=3"));
+
+    down = true;
+    move(4);
+    expect(await screen.findByText("4 / 8")).toBeVisible();
+    expect(link("前の記事")).not.toBeInTheDocument();
+    down = false;
+    await vi.advanceTimersByTimeAsync(3_000);
+    await waitFor(() => expect(link("前の記事")).toHaveAttribute("href", "/articles/3"));
+    vi.useRealTimers();
   });
 
   it("一覧の最初と最後の記事からは、その先へ移るリンクを出さない", async () => {

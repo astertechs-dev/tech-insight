@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery } from "@tanstack/react-query";
 import { articlesQuery, summariesOf } from "@/lib/api/queries";
 import type { ArticleSummary } from "@/lib/api/schema";
 import { type Conditions, hrefWith } from "@/lib/conditions";
@@ -21,6 +21,13 @@ export type Spot = {
 /** ページの端に、この件数まで近づいたら、隣のページを先に受け取っておく */
 const NEAR_EDGE = 2;
 
+/** 先に受け取っておく一覧。失敗しても、頼まれたものではないので伝えず、受け取れるまで 3 秒ごとに尋ね直す */
+const inAdvance = (conditions: Conditions) =>
+  queryOptions({
+    ...articlesQuery(conditions),
+    refetchInterval: ({ state }) => state.status === "error" && 3_000,
+  });
+
 /** 開いている記事の位置を、横に並んでいる一覧から求める。一覧にない記事なら `undefined` */
 export function useSpot(id: number, conditions: Conditions): Spot | undefined {
   const { data: articles } = useAnswer(articlesQuery(conditions));
@@ -33,11 +40,11 @@ export function useSpot(id: number, conditions: Conditions): Spot | undefined {
   const { page } = shown;
   const lastPage = articles ? lastPageOf(articles) : page;
   const previousPage = useQuery({
-    ...articlesQuery({ ...shown, page: page - 1 }),
+    ...inAdvance({ ...shown, page: page - 1 }),
     enabled: !!article && at < NEAR_EDGE && page > 1,
   });
   const nextPage = useQuery({
-    ...articlesQuery({ ...shown, page: page + 1 }),
+    ...inAdvance({ ...shown, page: page + 1 }),
     enabled: !!article && at >= listed.length - NEAR_EDGE && page < lastPage,
   });
 
