@@ -118,6 +118,38 @@ test("英語の記事では、本文を英語、部品の呼び名を日本語�
   }
 });
 
+test("目次から、本文の見出しへ移れる。URL は変えない", async () => {
+  const user = userEvent.setup();
+  show("[例](#設定の例) [2 つ目](#戻し方-1) [ない](#ない見出し) [誤り](#%zz)");
+  show("## 設定の例", "## 戻し方", "## 戻し方");
+  const before = window.location.href;
+
+  await user.click(screen.getByRole("link", { name: "例" }));
+  expect(screen.getByRole("heading", { name: "設定の例" })).toHaveFocus();
+  await user.click(screen.getByRole("link", { name: "2 つ目" }));
+  expect(screen.getAllByRole("heading", { name: "戻し方" })[1]).toHaveFocus();
+
+  await user.click(screen.getByRole("link", { name: "ない" }));
+  await user.click(screen.getByRole("link", { name: "誤り" }));
+  expect(window.location.href).toBe(before);
+});
+
+test("見出しの id は、画面の部品の id と重ならない", () => {
+  show("## reader");
+
+  expect(document.getElementById("reader")).toBeNull();
+});
+
+test("同じ脚注を 2 か所に付けたら、戻るリンクを読み上げで区別できる", () => {
+  show("一方は止めない[^1]。もう一方は止める[^1]。", "", "[^1]: 出典の本");
+
+  const backs = screen.getAllByRole("link", { name: /に戻る$/ });
+  expect(backs.map((link) => link.getAttribute("aria-label"))).toEqual([
+    "脚注 1 の付いたところに戻る",
+    "脚注 1 の付いたところ（2 か所目）に戻る",
+  ]);
+});
+
 test("脚注との行き来では、URL を変えない", async () => {
   const user = userEvent.setup();
   show("止めずに出す[^出典]。", "", "[^出典]: 出典の本");

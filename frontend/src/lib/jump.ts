@@ -9,11 +9,23 @@ import type { MouseEvent } from "react";
 export function jump(event: MouseEvent<HTMLElement>) {
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   const link = (event.target as Element).closest<HTMLAnchorElement>('a[href^="#"]');
-  const target = link && document.getElementById(link.hash.slice(1));
-  if (!target) return;
+  if (!link) return;
 
-  event.preventDefault();
+  event.preventDefault(); // 行き先がなくても、履歴は増やさない
+  const target = targetOf(link.hash.slice(1));
+  if (!target) return;
   if (target.tabIndex < 0) target.tabIndex = -1; // 現在地を移せるようにする
   target.focus({ preventScroll: true });
   target.scrollIntoView();
+}
+
+/** `#` の後ろが指すもの。日本語の id は、URL の中では % の付いた形になっている。 */
+function targetOf(fragment: string) {
+  const target = document.getElementById(fragment);
+  if (target) return target;
+  try {
+    return document.getElementById(decodeURIComponent(fragment));
+  } catch {
+    return null; // % の後ろが正しくない
+  }
 }

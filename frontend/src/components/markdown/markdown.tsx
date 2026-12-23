@@ -1,6 +1,7 @@
 import { Square, SquareCheckBig } from "lucide-react";
 import { memo } from "react";
-import ReactMarkdown, { type ExtraProps, type Options } from "react-markdown";
+import ReactMarkdown, { defaultUrlTransform, type ExtraProps, type Options } from "react-markdown";
+import rehypeSlug from "rehype-slug";
 import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
 import { languageOf } from "@/lib/article";
@@ -8,14 +9,25 @@ import { jump } from "@/lib/jump";
 import { CodeBlock } from "./code-block";
 import { startHeadingsFromH2 } from "./headings";
 
+/** 本文の中の id の前に付ける。画面のほかの部品の id と重ならないようにする。脚注には、はじめから付いている */
+const ID_PREFIX = "user-content-";
+
 /** 部品の呼び名は、本文が英語でも日本語なので、本文とは別に `lang` を付ける。 */
 const optionsFor = (language: string): Options => ({
   // 改行は、そのまま改行として見せる。Qiita や Zenn と同じ
   remarkPlugins: [remarkGfm, remarkBreaks, startHeadingsFromH2],
+  // 「[準備](#準備)」のように、本文の中の見出しへ移れるようにする。GitHub と同じ
+  rehypePlugins: [[rehypeSlug, { prefix: ID_PREFIX }]],
+  urlTransform: (url) =>
+    url.startsWith("#") && !url.startsWith(`#${ID_PREFIX}`)
+      ? `#${ID_PREFIX}${url.slice(1)}`
+      : defaultUrlTransform(url),
   remarkRehypeOptions: {
     footnoteLabel: "脚注",
     footnoteLabelProperties: { lang: "ja" }, // はじめの設定では、見出しが目に見えない
-    footnoteBackLabel: (index) => `脚注 ${index + 1} の付いたところに戻る`,
+    // 同じ脚注を 2 か所以上に付けると、戻るリンクも同じ数だけ並ぶ
+    footnoteBackLabel: (index, nth) =>
+      `脚注 ${index + 1} の付いたところ${nth > 1 ? `（${nth} か所目）` : ""}に戻る`,
   },
   components: {
     pre: ({ node }) => <CodeBlock {...readCode(node)} />,

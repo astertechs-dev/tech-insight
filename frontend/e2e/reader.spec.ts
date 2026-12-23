@@ -181,7 +181,7 @@ test("本文を表示する部品を読み込めなくても、書かれたま�
 
 test.describe("Markdown で書いた記事", () => {
   const content = `
-新しい版を**先に**起動する。詳しくは脚注[^1]にある。
+新しい版を**先に**起動する。詳しくは[設定の例](#設定の例)と脚注[^1]にある。
 
 # 切り替えの流れ
 
@@ -241,9 +241,11 @@ replicas: 3 # 台数
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("replicas: 3 # 台数");
   });
 
-  test("脚注へ移っても、「戻る」で一覧に戻れる", async ({ page }) => {
+  test("本文の見出しや脚注へ移っても、「戻る」で一覧に戻れる", async ({ page }) => {
     await page.goto("/?category=DevOps&year=2020");
     await rows(page).click();
+    await reader(page).getByRole("link", { name: "設定の例" }).click();
+    await expect(reader(page).getByRole("heading", { name: "設定の例" })).toBeFocused();
     await reader(page).getByRole("link", { name: "[1]" }).click();
 
     const note = reader(page).getByRole("listitem").filter({ hasText: "出典の本の 3 章" });
