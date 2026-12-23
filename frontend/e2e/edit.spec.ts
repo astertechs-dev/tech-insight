@@ -7,6 +7,7 @@ const CONTENT = "新しい版を先に起動する。\n\n30 秒だけ待つ。\n
 const title = (page: Page) => page.getByRole("textbox", { name: "タイトル" });
 const body = (page: Page) => page.getByRole("textbox", { name: "本文" });
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+const notice = (page: Page) => page.getByRole("region", { name: "お知らせ" });
 /** ほかの人と同じところを直したことを伝える枠 */
 const panel = (page: Page) => page.getByRole("region", { name: /同じところ/ });
 
@@ -46,6 +47,11 @@ test("読んでいる記事を直して保存すると、同じ一覧の横に�
   await expect(heading(page)).toHaveText("止めずにリリースする: 改訂版");
   await expect(reader(page).locator("strong")).toHaveText("60 秒");
   await expect(rows(page).first()).toHaveText("止めずにリリースする: 改訂版");
+
+  // 読み終える前に消えないように、閉じるか、ほかの記事へ移るまで残す
+  await expect(notice(page)).toHaveText("保存しました");
+  await page.getByRole("button", { name: "お知らせを閉じる" }).click();
+  await expect(notice(page)).toHaveText("");
 });
 
 test("変更は、再読み込みしても残る。取り消しても、元に戻せる", async ({ page, post }) => {
@@ -86,6 +92,7 @@ test("ほかの人が、違うところを先に直していたら、どちら�
 
   await expect(heading(page)).toHaveText("ほかの人の題名");
   await expect(reader(page)).toContainText("60 秒だけ待つ。 前の版を止める。");
+  await expect(notice(page)).toContainText("ほかの人が先に保存した変更も、残しています");
 });
 
 test("ほかの人が、同じところを先に直していたら、両方の内容を見て、どうするかを選べる", async ({
@@ -156,10 +163,12 @@ test("狭い画面でも、横にはみ出さずに、編集して、両方の�
   expect(await width(page)).toBe(320);
   await expectAccessible(page);
 
-  // 文字を 2 倍に拡大しても、はみ出さない
+  // 文字を 2 倍に拡大しても、はみ出さない。保存した後の知らせも、同じ
   await page.addStyleTag({ content: "html { font-size: 200% }" });
   expect(await width(page)).toBe(320);
   await button(page, "上書きして保存する").click();
+  await expect(notice(page)).toContainText("保存しました");
+  await expect(page.getByRole("button", { name: "お知らせを閉じる" })).toBeInViewport({ ratio: 1 });
   await expect(reader(page)).toContainText("a".repeat(100));
   expect(await width(page)).toBe(320);
 });

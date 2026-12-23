@@ -161,7 +161,7 @@ describe("公開する", () => {
     expect(store.read()).toMatchObject({ written: { draft: DRAFT }, sending: true });
 
     answer.reject(new ApiError(REFUSED));
-    await publishing;
+    expect(await publishing).toBe(false);
     expect(store.read()).toMatchObject({ sending: false, refusal: { sent: DRAFT } });
     void store.publish(DRAFT, send);
     expect(send).toHaveBeenCalledTimes(2);
@@ -170,7 +170,7 @@ describe("公開する", () => {
   it("公開した記事は消し、次の書きかけを残す。画面に出ているものは、画面を移るまで変えない", async () => {
     const { store, leave } = open();
     const send = vi.fn(async () => 7);
-    await store.publish(DRAFT, send, written({ author: "Mori" }));
+    expect(await store.publish(DRAFT, send, written({ author: "Mori" }))).toBe(true);
     expect(reopened().written).toEqual(written({ author: "Mori" }));
     expect(store.read()).toMatchObject({
       written: { draft: DRAFT },
@@ -188,7 +188,7 @@ describe("公開する", () => {
     const { store } = open();
     await store.publish(DRAFT, () => Promise.reject(new ApiError(REFUSED)));
 
-    await store.publish(DRAFT, async () => undefined);
+    expect(await store.publish(DRAFT, async () => undefined)).toBe(false);
     expect(store.read()).toEqual({ ...UNREAD, written: { draft: DRAFT }, watched: true });
   });
 

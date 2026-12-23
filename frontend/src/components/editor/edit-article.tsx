@@ -16,6 +16,7 @@ import { Button, BUTTON_CLASSES, LOOK_CLASSES } from "../button";
 import { useDraft } from "../draft-provider";
 import { KeepPlace } from "../keep-place";
 import { Main } from "../main";
+import { useNotify } from "../notice-provider";
 import { PageTitle } from "../page-title";
 import { ArticleForm } from "./article-form";
 import { Clashes } from "./clashes";
@@ -27,6 +28,7 @@ export function EditArticle({ id }: { id: number }) {
   const { written, replaced, saved, sending, refusal, published, watched } = writing;
   const router = useRouter();
   const client = useQueryClient();
+  const notify = useNotify();
   const conditions = parseConditions(Object.fromEntries(useSearchParams()));
   const back = hrefWith(conditions, { article: id });
 
@@ -56,10 +58,11 @@ export function EditArticle({ id }: { id: number }) {
     store.write(isSame(next, current) ? undefined : { draft: next, base: merged.base });
   }
 
-  function save() {
+  async function save() {
+    let notice = "保存しました";
     // 見せたところは、上書きすると決めて押している。同じ内容とは、もうぶつからないものとする
     const { draft, base } = settle(merged, clashes, ({ mine }) => mine);
-    void store.publish(draft, async () => {
+    const done = await store.publish(draft, async () => {
       try {
         await send(draft, article!);
       } catch (error) {
@@ -68,11 +71,15 @@ export function EditArticle({ id }: { id: number }) {
         const again = merge(draft, base, draftOf(latest));
         if (again.clashes.length) return undefined;
         await send(again.draft, latest);
+        notice = "保存しました。ほかの人が先に保存した変更も、残しています。";
       } finally {
         void client.invalidateQueries();
       }
       return id;
     });
+    if (done) notify(notice);
+    else if (!store.read().watched)
+      notify("保存できませんでした。変更は、編集する画面に残っています。", true);
   }
 
   async function send(draft: Draft, article: ArticleDetail) {

@@ -9,7 +9,10 @@ import { renderInApp } from "@/test/render";
 import { NewArticle } from "./new-article";
 
 const router = vi.hoisted(() => ({ replace: vi.fn() }));
-vi.mock("next/navigation", () => ({ useRouter: () => router }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => router,
+  usePathname: () => "/articles/new",
+}));
 
 const facet = (name: string) => ({ name, count: 1 });
 const CHOICES = {
@@ -51,6 +54,7 @@ const title = () => screen.getByRole("textbox", { name: "タイトル" });
 const body = () => screen.getByRole("textbox", { name: "本文" });
 const author = () => screen.getByRole("combobox", { name: "著者" });
 const publish = () => screen.getByRole("button", { name: /^公開/ });
+const notice = () => screen.getByRole("region", { name: "お知らせ" });
 
 /** ブラウザーに残っている書きかけ */
 const kept = () => new DraftStore("new").read().written?.draft;
@@ -75,6 +79,7 @@ describe("NewArticle", () => {
 
     answer.resolve(Response.json({ id: 7 }));
     await waitFor(() => expect(router.replace).toHaveBeenCalledExactlyOnceWith("/articles/7"));
+    expect(notice()).toHaveTextContent("公開しました");
     expect(publish()).toHaveTextContent("公開しています…");
     expect(title()).toHaveValue("題名"); // 記事が開くまでに、欄を空にして見せない
     expect(kept()).toEqual({ ...EMPTY_DRAFT, author: "Mori" });
@@ -127,6 +132,21 @@ describe("NewArticle", () => {
     await waitFor(() => expect(router.replace).toHaveBeenCalledExactlyOnceWith("/articles/8"));
   });
 
+  it("ほかの画面にいる間に断られたら、そこで伝える。戻ると、最初の間違いへ移る", async () => {
+    const answer = deferred<Response>();
+    post.mockReturnValue(answer.promise);
+    const { user, rerender } = open(WRITTEN);
+    await user.click(publish());
+    rerender(null);
+    answer.resolve(refuse({ author: "長すぎます" }));
+    await waitFor(() => expect(notice()).toHaveTextContent("公開できませんでした"));
+    expect(kept()).toMatchObject(WRITTEN);
+
+    rerender(<NewArticle />);
+    expect(author()).toHaveAccessibleDescription("長すぎます");
+    expect(author()).toHaveFocus();
+  });
+
   it("断られたら、理由をその欄のそばに出し、最初の間違いへ移る", async () => {
     post.mockImplementation(() => refuse({ author: "長すぎます", content: "短すぎます" }));
     const { user } = open(WRITTEN);
@@ -138,19 +158,7 @@ describe("NewArticle", () => {
     expect(author()).toHaveAccessibleDescription("長すぎます");
     expect(title()).toBeValid();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-  });
-
-  it("ほかの画面にいる間に断られていたら、戻ったときに、最初の間違いへ移る", async () => {
-    const answer = deferred<Response>();
-    post.mockReturnValue(answer.promise);
-    const { user, rerender } = open(WRITTEN);
-    await user.click(publish());
-    rerender(null);
-    await act(async () => answer.resolve(refuse({ author: "長すぎます" })));
-
-    rerender(<NewArticle />);
-    expect(author()).toHaveAccessibleDescription("長すぎます");
-    expect(author()).toHaveFocus();
+    expect(notice()).toHaveTextContent(/^$/);
   });
 
   it("直した欄の理由だけが消え、断られたときの内容に戻すと、また出る", async () => {

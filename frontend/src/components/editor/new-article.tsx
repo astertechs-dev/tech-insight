@@ -9,6 +9,7 @@ import { EMPTY_DRAFT, toInput } from "@/lib/draft";
 import { Button, BUTTON_CLASSES, LOOK_CLASSES } from "../button";
 import { useDraft } from "../draft-provider";
 import { Main } from "../main";
+import { useNotify } from "../notice-provider";
 import { PageTitle } from "../page-title";
 import { ArticleForm } from "./article-form";
 import { EditorHead } from "./editor-head";
@@ -20,15 +21,16 @@ export function NewArticle() {
   const draft = written?.draft ?? EMPTY_DRAFT;
   const router = useRouter();
   const client = useQueryClient();
+  const notify = useNotify();
 
   useEffect(() => {
     if (published) router.replace(`/articles/${published}`);
   }, [published, router]);
 
-  function publish() {
+  async function publish() {
     // 続けて書く人のために、著者の名前だけを残す
     const next = { draft: { ...EMPTY_DRAFT, author: draft.author } };
-    void store.publish(
+    const done = await store.publish(
       draft,
       async () => {
         try {
@@ -40,6 +42,9 @@ export function NewArticle() {
       },
       next,
     );
+    if (done) notify("公開しました");
+    else if (!store.read().watched)
+      notify("公開できませんでした。書きかけは、書く画面に残っています。", true);
   }
 
   const started = draft.title || draft.content || draft.category || draft.published_at;

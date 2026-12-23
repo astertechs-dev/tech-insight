@@ -101,28 +101,34 @@ export class DraftStore {
   }
 
   /**
-   * 書いたものを公開する。公開した記事が開くまでは、続けて呼んでも送らない。
+   * 書いたものを公開し、公開できたかを答える。公開した記事が開くまでは、続けて呼んでも送らない。
    *
    * @param sent 公開する内容。断られたら、どの項目を直せばよいのかを示すために、理由と一緒に覚えておく
    * @param send API に送り、公開した記事の番号を答える。断られたら `ApiError` を投げる。
    *   書いた人に決めてもらうことがあって、公開しなかったら `undefined` を答える
    * @param next 公開したら、代わりに残すもの
    */
-  async publish(sent: Draft, send: () => Promise<number | undefined>, next?: Written) {
-    if (this.read().sending) return;
+  async publish(
+    sent: Draft,
+    send: () => Promise<number | undefined>,
+    next?: Written,
+  ): Promise<boolean> {
+    if (this.read().sending) return false;
     const kept = JSON.stringify(this.load());
     this.update({ sending: true });
     try {
       const published = await send();
       if (published === undefined) {
         this.update({ sending: false, refusal: undefined });
-        return;
+        return false;
       }
       // 返事を待つ間に、ほかのタブで続きを書き始めていたら、消さない
       if (JSON.stringify(this.load()) === kept) this.save({ written: next });
       this.update({ published });
+      return true;
     } catch (error) {
       this.update({ sending: false, refusal: { sent, reason: (error as ApiError).reason } });
+      return false;
     }
   }
 

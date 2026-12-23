@@ -12,6 +12,7 @@ import { EditArticle } from "./edit-article";
 const router = vi.hoisted(() => ({ replace: vi.fn() }));
 vi.mock("next/navigation", () => ({
   useRouter: () => router,
+  usePathname: () => "/articles/7/edit",
   useSearchParams: () => new URLSearchParams("category=DevOps"),
 }));
 
@@ -73,6 +74,7 @@ const title = () => screen.getByRole("textbox", { name: "タイトル" });
 const body = () => screen.getByRole("textbox", { name: "本文" });
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
 const write = (field: HTMLElement, value: string) => fireEvent.change(field, { target: { value } });
+const notice = () => screen.getByRole("region", { name: "お知らせ" });
 
 /** ほかの人と同じところを直したことを伝える枠 */
 const panel = () => screen.queryByRole("region", { name: /同じところ/ });
@@ -113,6 +115,7 @@ describe("EditArticle", () => {
     await returned();
     expect(put).toHaveBeenCalledExactlyOnceWith({ ...WRITTEN, title: "新しい題名", version: 1 });
     expect(client.getQueryData(articleQuery(7).queryKey)).toEqual(article); // 受け取り直さなくても見える
+    expect(notice()).toHaveTextContent(/^保存しました$/);
     expect(localStorage).toHaveLength(0);
   });
 
@@ -164,6 +167,7 @@ describe("EditArticle", () => {
     await waitFor(() => expect(title()).toHaveFocus());
     expect(title()).toHaveAccessibleDescription("長すぎます");
     expect(kept()).toMatchObject({ title: "長い題名" });
+    expect(notice()).toHaveTextContent(/^$/);
   });
 
   it("返事だけが失われていたら、もう一度押したときに、送り直さずに記事へ戻る", async () => {
@@ -180,6 +184,25 @@ describe("EditArticle", () => {
     await user.click(button("保存する"));
     await returned();
     expect(put).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["保存できたら、", save, "保存しました"],
+    ["保存できなくても、", () => Response.error(), "保存できませんでした"],
+  ])("%s返事を待つ間に移ったほかの画面で伝える", async (_, answer, text) => {
+    const waiting = deferred<void>();
+    put.mockImplementation(async (update) => {
+      await waiting.promise;
+      return answer(update);
+    });
+    const { user, rerender } = await open();
+    write(title(), "新しい題名");
+    await user.click(button("保存する"));
+    rerender(null);
+    waiting.resolve();
+
+    await waitFor(() => expect(notice()).toHaveTextContent(text));
+    expect(router.replace).not.toHaveBeenCalled();
   });
 
   it("書いている間は、画面に戻ってきても、記事を受け取り直さない", async () => {
@@ -227,6 +250,7 @@ describe("ほかの人が先に保存していたとき", () => {
       content: "はじめに\n\n支度をする。\n\n入れ替える。",
       published_at: WRITTEN.published_at,
     });
+    expect(notice()).toHaveTextContent("ほかの人が先に保存した変更も、残しています");
   });
 
   it("同じところなら、保存せずに、両方の内容を見せる。上書きして保存することもできる", async () => {
