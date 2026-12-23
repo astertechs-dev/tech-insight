@@ -116,12 +116,13 @@ export class DraftStore {
    *
    * @param sent 公開する内容。断られたら、どの項目を直せばよいのかを示すために、理由と一緒に覚えておく
    * @param send API に送り、公開した記事の番号を答える。断られたら `ApiError` を投げる。
-   *   書いた人に決めてもらうことがあって、公開しなかったら、続きを書けるように残すものを答える
+   *   書いた人に決めてもらうことがあって、公開しなかったら、続きを書けるように残すものを答える。
+   *   `sent` とは違うものを送るときは、その前に `revise` で伝える
    * @param next 公開したら、代わりに残すもの
    */
   async publish(
     sent: Draft,
-    send: () => Promise<number | Written>,
+    send: (revise: (sent: Draft) => void) => Promise<number | Written>,
     next?: Written,
   ): Promise<boolean> {
     if (this.read().sending) return false;
@@ -132,7 +133,7 @@ export class DraftStore {
       JSON.stringify(this.load()) === before ? this.save(kept) : this.load();
     this.update({ sending: true });
     try {
-      const answer = await send();
+      const answer = await send((revised) => (sent = revised));
       if (typeof answer !== "number") {
         const kept = save({ written: answer, replaced });
         this.update({ ...kept, sending: false, refusal: undefined });

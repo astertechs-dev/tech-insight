@@ -196,6 +196,17 @@ describe("公開する", () => {
     expect(store.read()).toEqual({ ...reopened(), watched: true });
   });
 
+  it("送るものを途中で変えたら、断られた理由と一緒に、変えたものを覚えておく", async () => {
+    const { store } = open();
+    await store.publish(DRAFT, async (revise) => {
+      revise({ ...DRAFT, content: "合わせた本文" });
+      throw new ApiError(REFUSED);
+    });
+
+    expect(store.read().refusal?.sent).toEqual({ ...DRAFT, content: "合わせた本文" });
+    expect(store.read().written).toEqual({ draft: DRAFT });
+  });
+
   it("返事が届く前に画面を移っていたら、すぐに次の記事を書ける", async () => {
     const { store, leave } = open();
     leave();

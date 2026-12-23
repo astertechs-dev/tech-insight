@@ -71,7 +71,7 @@ export function EditArticle({ id }: { id: number }) {
   async function save() {
     let notice = "保存しました";
     setWritingNow(false);
-    const done = await store.publish(draft, async () => {
+    const done = await store.publish(draft, async (revise) => {
       try {
         await send(draft, article!);
       } catch (error) {
@@ -80,6 +80,7 @@ export function EditArticle({ id }: { id: number }) {
         // 見せたところは、上書きすると決めて押している。見せた記事をもとにして、合わせ直す
         const again = merge(draft, current, draftOf(latest));
         if (again.clashes.length) return basedOn(latest, again);
+        revise(again.draft);
         await send(again.draft, latest);
         notice = "保存しました。ほかの人が先に保存した変更も、残しています。";
       } finally {

@@ -260,6 +260,21 @@ describe("ほかの人が先に保存していたとき", () => {
     expect(notice()).toHaveTextContent("ほかの人が先に保存した変更も、残しています");
   });
 
+  it("合わせたものが断られても、直してほしいことを、その項目の近くで伝える", async () => {
+    const { user } = await openEdited();
+    saveByOther({ content: CONTENT.replace("切り替える", "入れ替える") });
+    put
+      .mockImplementationOnce(save)
+      .mockImplementationOnce(() =>
+        refuse(422, "invalid-input", "だめです", [{ field: "content", message: "長すぎます" }]),
+      );
+    await user.click(button("保存する"));
+
+    await waitFor(() => expect(body()).toHaveFocus());
+    expect(body()).toHaveValue("はじめに\n\n支度をする。\n\n入れ替える。");
+    expect(body()).toHaveAccessibleDescription(/長すぎます/);
+  });
+
   it("同じところなら、保存せずに、両方の内容を見せる。上書きして保存することもできる", async () => {
     const { user } = await openEdited();
     saveByOther({ content: CONTENT.replace("準備をする。", "用意をする。") });
