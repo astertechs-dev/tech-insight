@@ -8,7 +8,7 @@ export default async function HomePage() {
 
   return (
     <main className="mx-auto max-w-xl px-6 py-24">
-      <h1 className="text-4xl font-bold">TechInsight</h1>
+      <h1 className="text-verdict">TechInsight</h1>
       {readiness.ready ? (
         <p className="mt-6">画面、API、データベースがつながっています。</p>
       ) : (
