@@ -8,12 +8,12 @@ from techinsight import cli
 from techinsight.embedding import backfill
 from techinsight.evaluation.accuracy import (
     AnsweredQuestion,
-    Measure,
     NoAnswerError,
     Questions,
     measure_accuracy,
     read_questions,
 )
+from techinsight.evaluation.measure import Measure
 from techinsight.importing.csv_file import read_articles
 
 QUESTIONS = Questions(

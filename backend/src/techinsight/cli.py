@@ -15,6 +15,7 @@ from techinsight.database import build_job_engine
 from techinsight.embedding import backfill
 from techinsight.embedding.embedder import OnnxEmbedder
 from techinsight.evaluation.accuracy import NoAnswerError, measure_accuracy, read_questions
+from techinsight.evaluation.measure import Measure
 from techinsight.importing.csv_file import InvalidCsvError, read_articles
 from techinsight.importing.service import import_articles
 from techinsight.main import create_app
@@ -71,6 +72,10 @@ def _evaluate(_: argparse.Namespace) -> int:
         print("data/articles.csv を取り込んだデータベースで測ってください。", file=sys.stderr)
         return 1
 
+    return _report(measures)
+
+
+def _report(measures: Sequence[Measure]) -> int:
     for measure in measures:
         result = "OK" if measure.passed else "NG"
         print(f"{result}  {measure.value}（{measure.limit}）  {measure.name}")
