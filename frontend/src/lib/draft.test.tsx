@@ -100,6 +100,11 @@ describe("書きかけを残す", () => {
       replaced: { draft: DRAFT },
     });
 
+    // 続けて置き換えても、書いたものを失わない
+    store.replace(written({ title: "もう一度置き換えた題名" }));
+    store.replace();
+    expect(reopened()).toEqual({ ...UNREAD, replaced: { draft: DRAFT } });
+
     new DraftStore("new").write(written({ title: "ほかのタブで書いた題名" }));
     notifyFromOtherTab();
     expect(store.read().replaced).toBeUndefined();

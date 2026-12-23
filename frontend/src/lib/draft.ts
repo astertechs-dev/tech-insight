@@ -101,9 +101,12 @@ export class DraftStore {
     this.update(this.save({ written, replaced: undefined }));
   }
 
-  /** 書いたものを、消すか、置き換える。`replaced` を書き込むと、元に戻せる。 */
+  /**
+   * 書いたものを、消すか、置き換える。次に何かを書くまでは、`replaced` を書き込むと、元に戻せる。
+   * 続けて置き換えたときは、はじめに置き換える前まで戻す。
+   */
   replace(written?: Written) {
-    const { written: replaced, sending } = this.read();
+    const { written: before, replaced = before, sending } = this.read();
     if (sending) return;
     this.update({ ...this.save({ written, replaced }), refusal: undefined });
   }

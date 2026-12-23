@@ -360,33 +360,31 @@ describe("ほかの人が先に保存していたとき", () => {
     expect(body()).toHaveValue("はじめに\n\n支度をする。\n\n差し替える。");
   });
 
-  it("1 か所ずつ、今の記事に合わせるか、両方を残すかを選べる。選ぶ前にも戻せる", async () => {
+  it("1 か所ずつ、今の記事に合わせるか、両方を残すかを選べる。続けて選んでも、選ぶ前に戻せる", async () => {
     const { user } = await openEdited();
     write(title(), "自分の題名");
     saveByOther({ title: "ほかの人の題名", content: CONTENT.replace("準備", "用意") });
     await user.click(button("保存する"));
     await waitFor(() => expect(panel()).toHaveFocus());
+    const both = CONTENT.replace("準備をする。", "用意をする。\n支度をする。");
+    expect(comparison("タイトル").queryByRole("button", { name: "両方を残す" })).toBeNull();
 
     await user.click(comparison("タイトル").getByRole("button", { name: "今の記事に合わせる" }));
     expect(title()).toHaveValue("ほかの人の題名");
-    expect(panel()!.parentElement).toHaveFocus();
-    expect(mine("本文の 3 行目")).toBeVisible();
-    expect(within(panel()!).queryByRole("heading", { name: "タイトル" })).not.toBeInTheDocument();
+    expect(within(panel()!).getAllByRole("listitem")).toHaveLength(1);
+    await user.click(comparison("本文の 3 行目").getByRole("button", { name: "両方を残す" }));
+    expect(body()).toHaveValue(both);
+    expect(panel()).not.toBeInTheDocument();
 
     await user.click(button("合わせる前に戻す"));
     expect(title()).toHaveValue("自分の題名");
-    expect(button("変更を取り消す").parentElement).toHaveFocus();
+    expect(body()).toHaveValue(CONTENT.replace("準備", "支度"));
+    expect(within(panel()!).getAllByRole("listitem")).toHaveLength(2);
 
     await user.click(comparison("本文の 3 行目").getByRole("button", { name: "両方を残す" }));
-    expect(body()).toHaveValue(CONTENT.replace("準備をする。", "用意をする。\n支度をする。"));
-    expect(comparison("タイトル").queryByRole("button", { name: "両方を残す" })).toBeNull();
-
     await user.click(button("上書きして保存する"));
     await returned();
-    expect(article).toMatchObject({
-      title: "自分の題名",
-      content: CONTENT.replace("準備をする。", "用意をする。\n支度をする。"),
-    });
+    expect(article).toMatchObject({ title: "自分の題名", content: both });
   });
 
   it("すべて今の記事に合わせると、変更がなくなる。元に戻すと、また選べる", async () => {
