@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 
 export COMPOSE_PROJECT_NAME=tech-insight-ci
 export WEB_PORT=13000 API_PORT=18000
-export WEB_ORIGIN=http://localhost:$WEB_PORT
+export WEB_ORIGIN=http://localhost:$WEB_PORT API_ORIGIN=http://localhost:$API_PORT
 
 finish() {
   local status=$?

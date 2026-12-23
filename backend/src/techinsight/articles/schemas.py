@@ -1,0 +1,48 @@
+"""記事の API の入力と出力の形。"""
+
+from datetime import datetime
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from techinsight.articles.fields import Author, CategoryName
+
+
+class ArticleFilter(BaseModel):
+    """絞り込み。指定したすべてに当てはまる記事を選ぶ。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    category: Annotated[CategoryName | None, Field(description="カテゴリの名前")] = None
+    author: Annotated[Author | None, Field(description="著者の名前")] = None
+    year: Annotated[
+        int | None, Field(ge=1970, le=2099, description="公開した年。日本時間で数える")
+    ] = None
+
+
+class ArticleListQuery(ArticleFilter):
+    sort: Annotated[
+        Literal["newest", "oldest"], Field(description="公開日時の新しい順か、古い順か")
+    ] = "newest"
+    page: Annotated[int, Field(ge=1, le=100_000)] = 1
+    per_page: Annotated[int, Field(ge=1, le=100)] = 20
+
+
+class ArticleSummary(BaseModel):
+    """一覧に並べる 1 件。"""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    title: str
+    excerpt: Annotated[str, Field(description="本文の始めの部分。Markdown の記号は除いてある")]
+    author: str
+    category: str
+    published_at: datetime
+
+
+class ArticlePage(BaseModel):
+    items: list[ArticleSummary]
+    total: Annotated[int, Field(description="条件に合う記事の、全部の件数")]
+    page: int
+    per_page: int
