@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  hashKey,
-  keepPreviousData,
-  type QueryKey,
-  useQuery,
-  type UseQueryOptions,
-} from "@tanstack/react-query";
+import { hashKey, type QueryKey, useQuery, type UseQueryOptions } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 import type { ApiError } from "@/lib/api/error";
 import { Failure } from "./failure";
@@ -22,23 +16,22 @@ type Query<T, K extends QueryKey> = UseQueryOptions<T, ApiError, T, K>;
  * 受け取れなかったら、受け取れるか、ほかのことを尋ねるまで、理由を `failure` に残す。
  */
 export function useAnswer<T, K extends QueryKey>(query: Query<T, K>) {
-  const { data, error, isFetching, isPlaceholderData, refetch } = useQuery({
-    ...query,
-    placeholderData: keepPreviousData,
-  });
+  const { data, error, isFetching, refetch } = useQuery(query);
 
-  // やり直している間、React Query は error を消して、前のものを data に戻す
-  const asked = hashKey(query.queryKey);
-  const [last, setLast] = useState({ asked, error });
-  if (asked !== last.asked || (error && error !== last.error)) setLast({ asked, error });
-  const received = data !== undefined && !isPlaceholderData;
-  const failure = received ? null : last.error;
+  // React Query の keepPreviousData に任せると、失敗を見せたあとで、それより前のものに戻ってしまう
+  const received = data !== undefined;
+  const latest = { asked: hashKey(query.queryKey), data, failure: received ? null : error };
+  const [shown, setShown] = useState(latest);
+  const waiting = latest.asked !== shown.asked;
+  if (received ? waiting || data !== shown.data : error && error !== shown.failure) {
+    setShown(latest);
+  }
 
   return {
-    data: failure ? undefined : data,
+    data: shown.data,
     /** 次のものが届くまで、前のものを見せているか */
-    outdated: isPlaceholderData && !failure,
-    failure,
+    outdated: waiting && shown.data !== undefined,
+    failure: waiting ? null : shown.failure,
     asking: isFetching,
     askAgain: () => void refetch(),
   };

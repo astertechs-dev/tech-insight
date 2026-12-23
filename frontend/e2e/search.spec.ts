@@ -67,7 +67,9 @@ test("一覧の下のほうから質問を消しても、書く欄が見えて�
   }
 });
 
-test("答えを受け取れなくても、質問した画面のまま、やり直せる", async ({ page }) => {
+test("答えを受け取れなくても、質問した画面のまま、やり直したり、ほかの質問をしたりできる", async ({
+  page,
+}) => {
   const answer = deferred<void>();
   let asked = 0;
   await page.route("**/api/v1/search/semantic*", async (route) => {
@@ -85,6 +87,11 @@ test("答えを受け取れなくても、質問した画面のまま、やり�
   await page.getByRole("button", { name: "もう一度試す" }).click();
   await expect(page.getByRole("button", { name: "試しています…" })).toBeVisible();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(`「${SLOW}」に近い記事`);
+
+  await box(page).fill(DEPLOY); // 待たずに、ほかの質問をする
+  await box(page).press("Enter");
+  await expect(results(page).getByRole("status")).toHaveText("記事を読み込んでいます…");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`「${DEPLOY}」に近い記事`);
 
   answer.resolve();
   await expect(found(page)).toBeVisible();
