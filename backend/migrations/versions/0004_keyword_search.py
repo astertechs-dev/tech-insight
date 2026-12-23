@@ -13,7 +13,7 @@ def upgrade() -> None:
         sa.Column(
             "content_key",
             sa.Uuid,
-            sa.Computed("md5(title || chr(10) || body_text)::uuid", persisted=True),
+            sa.Computed("md5(title || chr(10) || content)::uuid", persisted=True),
             nullable=False,
             comment="題名と本文が同じ記事で、同じ値になる",
         ),

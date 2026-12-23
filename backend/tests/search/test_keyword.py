@@ -37,6 +37,7 @@ def test_finds_articles_that_contain_every_word(
         pytest.param("ログの設計", "ﾛｸﾞ", id="半角カナで探す"),
         pytest.param("キャッシュの設計", "ッシュの設", id="語の一部"),
         pytest.param("École の設計", "école", id="記号の付いた英字"),
+        pytest.param("ΔΣ変調の設計", "ΔΣ変調", id="ギリシャ文字"),
         pytest.param("Redis の設計", "　redis　設計　", id="全角の空白で区切る"),
     ],
 )
@@ -87,11 +88,23 @@ def test_articles_with_the_same_content_are_shown_once(
         (newest.id, 2),
         (newest.id + 2, 0),
     ]
+    # 同じ内容の記事は、絞り込みに関係なく数える
+    [by_sato] = search(client, "redis キャッシュ", author="Sato", year=2025)["items"]
+    assert by_sato["same_content"] == 2
     assert found["total"] == 2
     assert found["facets"]["categories"] == [
         {"name": "Backend", "count": 2},
         {"name": "Frontend", "count": 0},
     ]
+
+
+def test_articles_that_link_to_different_pages_are_not_the_same(
+    client: TestClient, add_article: AddArticle
+) -> None:
+    add_article(content="[手順書](https://example.com/old)")
+    add_article(content="[手順書](https://example.com/new)")
+
+    assert [item["same_content"] for item in search(client, "手順書")["items"]] == [0, 0]
 
 
 def test_options_match_the_results_after_switching(
