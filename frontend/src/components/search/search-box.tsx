@@ -1,7 +1,7 @@
 "use client";
 
 import { Search, X } from "lucide-react";
-import { type FormEvent, useEffect, useRef } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { type Conditions, hrefWith, QUESTION_MAX_LENGTH } from "@/lib/conditions";
 import { Button } from "../button";
 import { SwitchLink, useSwitchTo } from "../switch-link";
@@ -19,6 +19,8 @@ export function SearchBox({ conditions, compact, onAsk }: SearchBoxProps) {
   const switchTo = useSwitchTo();
   const input = useRef<HTMLInputElement>(null);
   const { q = "", category, author, year } = conditions;
+  /** 書ける長さに達したときの `q`。質問が変わったら、伝えるのをやめる */
+  const [fullAt, setFullAt] = useState<string>();
 
   // 「戻る」などで質問が変わったら、書いてあるものも合わせる。JavaScript が動く前に書いたものは消さない
   const asked = useRef(q);
@@ -47,7 +49,7 @@ export function SearchBox({ conditions, compact, onAsk }: SearchBoxProps) {
       role="search"
       action="/"
       onSubmit={submit}
-      className={`relative flex flex-wrap items-center gap-2 rounded-card bg-panel pr-2.5 pl-4.5 ${compact ? "py-1.5" : "py-2.5"}`}
+      className={`relative flex flex-wrap items-center gap-x-2 rounded-card bg-panel pr-2.5 pl-4.5 ${compact ? "py-1.5" : "py-2.5"}`}
     >
       <Search size={20} aria-hidden className="flex-none text-ink-faint" />
       <input
@@ -56,6 +58,9 @@ export function SearchBox({ conditions, compact, onAsk }: SearchBoxProps) {
         name="q"
         defaultValue={q}
         maxLength={QUESTION_MAX_LENGTH}
+        onInput={({ currentTarget: { value } }) =>
+          setFullAt(value.length >= QUESTION_MAX_LENGTH ? q : undefined)
+        }
         aria-label="解決したいこと"
         placeholder="例: デプロイ中にサービスを止めたくない"
         enterKeyHint="search"
@@ -88,6 +93,10 @@ export function SearchBox({ conditions, compact, onAsk }: SearchBoxProps) {
           探す
         </Button>
       </div>
+      {/* 長い文を貼り付けると、ブラウザーは何も伝えずに、入りきらない分を捨てる */}
+      <p aria-live="polite" className="basis-full text-data text-ink-faint">
+        {fullAt === q && `${QUESTION_MAX_LENGTH} 文字まで書けます。続きは入りません。`}
+      </p>
     </form>
   );
 }

@@ -52,6 +52,23 @@ describe("SearchBox", () => {
     expect(input()).toHaveFocus();
   });
 
+  it("長すぎる文を貼り付けたら、入りきらないことを伝える", async () => {
+    const { open } = renderBox("/");
+    await userEvent.click(input());
+
+    await userEvent.paste("あ".repeat(300));
+    expect(input()).toHaveValue("あ".repeat(200));
+    expect(screen.getByText("200 文字まで書けます。続きは入りません。")).toBeVisible();
+
+    await userEvent.keyboard("{Backspace}");
+    expect(screen.queryByText(/文字まで書けます/)).not.toBeInTheDocument();
+
+    await userEvent.keyboard("あ");
+    expect(screen.getByText(/文字まで書けます/)).toBeVisible();
+    open("/?q=別の質問");
+    expect(screen.queryByText(/文字まで書けます/)).not.toBeInTheDocument();
+  });
+
   it("質問を消して押すと、絞り込みを残して一覧に戻る", async () => {
     renderBox("/?q=検索が遅い&category=Backend");
 
