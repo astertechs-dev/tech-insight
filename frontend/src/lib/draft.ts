@@ -76,11 +76,10 @@ export class DraftStore {
   /** 様子が変わるたびに `notify` を呼ぶ。答えた関数を呼ぶと、やめる。 */
   watch = (notify: () => void) => {
     this.watchers.add(notify);
-    this.writing = { ...this.read(), watched: true };
+    this.update({ watched: true });
     return () => {
       this.watchers.delete(notify);
-      this.writing = { ...this.read(), watched: this.watchers.size > 0 };
-      this.startOver();
+      this.update({ watched: this.watchers.size > 0 });
     };
   };
 

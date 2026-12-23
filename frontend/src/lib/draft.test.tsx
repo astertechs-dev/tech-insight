@@ -26,7 +26,9 @@ function open(draft: Partial<typeof WRITTEN> = WRITTEN) {
   const store = new DraftStore("new");
   store.write(draft);
   const notify = vi.fn();
-  return { store, notify, leave: store.watch(notify) };
+  const leave = store.watch(notify);
+  notify.mockClear(); // 映せるようになった知らせは、数えない
+  return { store, notify, leave };
 }
 
 describe("書きかけを残す", () => {
@@ -66,7 +68,9 @@ describe("書きかけを残す", () => {
     const before = store.read();
     expect(before.watched).toBe(false);
 
-    const [leave, leaveOther] = [store.watch(vi.fn()), store.watch(vi.fn())];
+    const notify = vi.fn();
+    const [leave, leaveOther] = [store.watch(notify), store.watch(vi.fn())];
+    expect(notify).toHaveBeenCalled();
     expect(store.read()).toEqual({ ...before, watched: true });
     leave();
     expect(store.read().watched).toBe(true);
