@@ -1,9 +1,4 @@
-import {
-  keepPreviousData,
-  onlineManager,
-  QueryClientProvider,
-  useQuery,
-} from "@tanstack/react-query";
+import { onlineManager, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -22,9 +17,10 @@ beforeEach(() => {
 afterEach(() => onlineManager.setOnline(true));
 
 function Total({ page = 1 }) {
-  const query = useQuery({ ...articlesQuery({ page }), placeholderData: keepPreviousData });
   return (
-    <Answer query={query}>{(data) => <p>{data ? `${data.total} 件` : "読み込み中"}</p>}</Answer>
+    <Answer query={articlesQuery({ sort: "newest", page })}>
+      {(list) => <p>{list ? `${list.total} 件` : "読み込み中"}</p>}
+    </Answer>
   );
 }
 
@@ -41,7 +37,7 @@ function renderTotal() {
 }
 
 const unreachable = new TypeError("fetch failed");
-const answer = () => Response.json({ items: [], total: 1000, page: 1, per_page: 20 });
+const answer = (total = 1000) => Response.json({ items: [], total, page: 1, per_page: 20 });
 
 describe("Answer", () => {
   it("受け取れなかったら理由を伝え、もう一度試すと続きから使える", async () => {
@@ -99,20 +95,55 @@ describe("Answer", () => {
     expect(screen.getByRole("textbox")).toHaveFocus();
   });
 
-  it("前のページを受け取ってあっても、試している間は、次のページの理由を見せ続ける", async () => {
-    const third = deferred<Response>();
+  it("ほかのことを尋ねると、届くまでは前のものを残す", async () => {
+    const second = deferred<Response>();
+    fetch.mockResolvedValueOnce(answer()).mockReturnValueOnce(second.promise);
+    const { move } = renderTotal();
+    const shown = await screen.findByText("1000 件");
+    expect(shown.parentElement).toHaveAttribute("aria-busy", "false");
+
+    move(2);
+    expect(shown).toHaveTextContent("1000 件");
+    expect(shown.parentElement).toHaveAttribute("aria-busy", "true");
+
+    second.resolve(answer(999));
+    await waitFor(() => expect(shown).toHaveTextContent("999 件"));
+    expect(shown.parentElement).toHaveAttribute("aria-busy", "false");
+  });
+
+  it("前のものを受け取ってあっても、受け取れなかったら理由を伝え、試している間も見せ続ける", async () => {
     fetch
       .mockResolvedValueOnce(answer())
       .mockRejectedValueOnce(unreachable)
-      .mockReturnValueOnce(third.promise);
+      .mockReturnValueOnce(deferred<Response>().promise);
     const { move } = renderTotal();
     await screen.findByText("1000 件");
 
     move(2);
     await userEvent.click(await screen.findByRole("button", { name: "もう一度試す" }));
 
-    expect(screen.getByRole("alert")).toHaveTextContent("API から返事がありません");
+    const reason = screen.getByRole("alert");
+    expect(reason).toHaveTextContent("API から返事がありません");
+    expect(reason.parentElement).toHaveAttribute("aria-busy", "false");
     expect(screen.queryByText("1000 件")).not.toBeInTheDocument();
+  });
+
+  it("一度受け取れなかったものをもう一度尋ねると、結果が出るまで、前の失敗は見せない", async () => {
+    fetch
+      .mockResolvedValueOnce(answer())
+      .mockRejectedValueOnce(unreachable)
+      .mockReturnValueOnce(deferred<Response>().promise);
+    const { move } = renderTotal();
+    await screen.findByText("1000 件");
+    move(2);
+    await screen.findByRole("alert");
+
+    move(1);
+    expect(screen.getByText("1000 件")).toBeVisible();
+    move(2);
+
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByText("1000 件")).toBeVisible();
   });
 
   it("ブラウザーがオフラインだと判断していても、待ち続けずに理由を伝える", async () => {

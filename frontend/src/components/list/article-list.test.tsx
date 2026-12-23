@@ -57,22 +57,22 @@ describe("ArticleList", () => {
     expect(screen.queryByRole("navigation", { name: "ページの移動" })).not.toBeInTheDocument();
   });
 
-  it("次のページを待つ間は今の一覧を残し、受け取れなければ理由を伝える", async () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    const next = deferred<Response>();
+  it("並べ替えた一覧を待つ間は、今の一覧を残し、説明もそのままにする", async () => {
+    const oldest = deferred<Response>();
     fetch
-      .mockResolvedValueOnce(answer({ items: [article(1)], total: 1000 }))
-      .mockReturnValueOnce(next.promise);
+      .mockResolvedValueOnce(answer({ items: [article(1000)], total: 1000 }))
+      .mockReturnValueOnce(oldest.promise);
     const { move } = renderList();
-    const row = await screen.findByText("記事 1");
+    const status = await screen.findByText("1,000 件のうち、新しい順に 1〜1 件目");
 
-    move({ ...firstPage, page: 2 });
-    expect(row).toBeVisible();
-    expect(row.closest("[aria-busy=true]")).not.toBeNull();
+    move({ sort: "oldest", page: 1 });
+    expect(screen.getByRole("heading", { name: "古い記事" })).toBeVisible();
+    expect(screen.getByText("記事 1000")).toBeVisible();
+    expect(status).toHaveTextContent("1,000 件のうち、新しい順に 1〜1 件目");
 
-    next.reject(new TypeError("fetch failed"));
-    expect(await screen.findByRole("alert")).toHaveTextContent("API から返事がありません");
-    expect(row).not.toBeInTheDocument();
+    oldest.resolve(answer({ items: [article(1)], total: 1000 }));
+    expect(await screen.findByText("記事 1")).toBeVisible();
+    expect(status).toHaveTextContent("1,000 件のうち、古い順に 1〜1 件目");
   });
 
   it("最後より後ろのページを開いたら、最後のページへ案内する", async () => {

@@ -1,6 +1,5 @@
 "use client";
 
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useRef } from "react";
 import { articlesQuery } from "@/lib/api/queries";
 import type { ArticlePage, ArticleSummary } from "@/lib/api/schema";
@@ -15,11 +14,6 @@ import { SortSwitch } from "./sort-switch";
 
 /** 条件に合う記事を、公開した月ごとに区切って並べる。 */
 export function ArticleList({ conditions }: { conditions: Conditions }) {
-  const query = useQuery({
-    ...articlesQuery(conditions),
-    // 次の一覧が届くまで、今の一覧を残す
-    placeholderData: keepPreviousData,
-  });
   const heading = useRef<HTMLHeadingElement>(null);
   const name = conditions.sort === "newest" ? "新しい記事" : "古い記事";
 
@@ -37,35 +31,32 @@ export function ArticleList({ conditions }: { conditions: Conditions }) {
         </h1>
         <SortSwitch conditions={conditions} />
       </header>
-      <Answer query={query}>
-        {(data) => (
-          <div
-            aria-busy={query.isPlaceholderData}
-            className="transition-opacity aria-busy:opacity-60 aria-busy:delay-150"
-          >
+      <Answer query={articlesQuery(conditions)}>
+        {(list) => (
+          <>
             <p role="status" className="mt-1 text-ui text-ink-faint">
-              {data ? describe(data, conditions) : "記事を読み込んでいます…"}
+              {list ? describe(list, list.conditions.sort) : "記事を読み込んでいます…"}
             </p>
-            {data && data.items.length > 0 && (
+            {list && list.items.length > 0 && (
               <>
-                <Months articles={data.items} />
+                <Months articles={list.items} />
                 <Pagination
                   conditions={conditions}
-                  lastPage={lastPageOf(data)}
+                  lastPage={lastPageOf(list)}
                   onMove={returnToTop}
                 />
               </>
             )}
-            {data && data.items.length === 0 && data.total > 0 && (
+            {list && list.items.length === 0 && list.total > 0 && (
               <SwitchLink
-                href={toHref({ ...conditions, page: lastPageOf(data) })}
+                href={toHref({ ...conditions, page: lastPageOf(list) })}
                 onClick={returnToTop}
                 className="mt-2 inline-block font-bold underline underline-offset-3"
               >
                 最後のページへ
               </SwitchLink>
             )}
-          </div>
+          </>
         )}
       </Answer>
     </section>
@@ -101,7 +92,8 @@ function groupByMonth(articles: ArticleSummary[]) {
 }
 
 /** 一覧が何を見せているかを伝える。並び順も入れて、並べ替えたことが読み上げでも伝わるようにする。 */
-function describe({ items, total, page, per_page }: ArticlePage, { sort }: Conditions): string {
+function describe(list: ArticlePage, sort: Conditions["sort"]): string {
+  const { items, total, page, per_page } = list;
   const order = sort === "newest" ? "新しい順" : "古い順";
   const first = (page - 1) * per_page + 1;
   const [count, from, to] = [total, first, first + items.length - 1].map((n) =>
