@@ -10,6 +10,7 @@ from sqlalchemy.orm import sessionmaker
 from techinsight import health, problems
 from techinsight.config import Settings
 from techinsight.database import build_engine, build_probe
+from techinsight.logs import RequestLog
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -26,6 +27,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(title="TechInsight API", version=version("techinsight"), lifespan=lifespan)
     app.state.sessions = sessionmaker(engine)
     app.state.probe = build_probe(url)
+    app.add_middleware(RequestLog)
     problems.install(app)
     app.include_router(health.router)
     return app

@@ -32,10 +32,10 @@ def respond(problem: Problem, headers: Mapping[str, str] | None = None) -> JSONR
     )
 
 
-def _database_unavailable(request: Request, error: Exception) -> JSONResponse:
+def _database_unavailable(_: Request, error: Exception) -> JSONResponse:
     # 止まっている間は何度も起きるので、原因だけを 1 行で残す
     cause = " ".join(str(getattr(error, "orig", None) or error).split())
-    logger.error("データベースを使えない: %s %s: %s", request.method, request.url.path, cause)
+    logger.error("データベースを使えない: %s", cause)
     return respond(
         Problem(
             type="/problems/database-unavailable",
