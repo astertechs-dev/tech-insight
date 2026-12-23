@@ -4,6 +4,8 @@ from io import StringIO
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import text
+from sqlalchemy.exc import ProgrammingError
 
 from techinsight import logs
 from techinsight.config import Settings
@@ -73,3 +75,14 @@ def test_health_checks_do_not_bury_other_lines(client: TestClient, written: Stri
     client.get("/readyz")
 
     assert written.getvalue() == ""
+
+
+def test_sql_error_does_not_reveal_what_was_sent(client: TestClient) -> None:
+    with (
+        client.app.state.sessions() as session,  # type: ignore[attr-defined]
+        pytest.raises(ProgrammingError) as raised,
+    ):
+        session.execute(text("SELECT :value FROM no_such_table"), {"value": "secret"})
+
+    assert "no_such_table" in str(raised.value)
+    assert "secret" not in str(raised.value)
