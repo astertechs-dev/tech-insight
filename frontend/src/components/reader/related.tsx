@@ -12,15 +12,6 @@ import { Author } from "../author";
 import { Grain } from "../category";
 import { SwitchLink } from "../switch-link";
 
-const linkId = (article: ArticleSummary) => `related-${article.id}`;
-
-/** 選んだ記事を、今の履歴に残す。「戻る」で帰ってきたら、選んだところから続けて探せる。 */
-const leaveMark = (article: ArticleSummary) =>
-  window.history.replaceState({ ...window.history.state, chosen: linkId(article) }, "");
-
-/** 「戻る」で帰ってきた記事なら、選んだ記事のリンクを答える。 */
-export const chosenLink = () => document.getElementById(window.history.state?.chosen);
-
 type RelatedProps = {
   id: number;
   /** 横に並べた一覧の条件。選んだ記事を開いても、同じ一覧を横に残す */
@@ -36,9 +27,9 @@ export function Related({ id, conditions }: RelatedProps) {
   }, [id]);
 
   const linkTo = (article: ArticleSummary) => ({
-    id: linkId(article),
+    id: `related-${article.id}`,
     href: hrefWith(conditions, { article: article.id }),
-    onClickCapture: () => leaveMark(article), // URL が変わる前に残す
+    resume: true,
   });
 
   return (

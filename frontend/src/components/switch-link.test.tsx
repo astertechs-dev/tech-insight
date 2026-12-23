@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { fireEvent, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderInApp } from "@/test/render";
-import { SwitchLink } from "./switch-link";
+import { chosenLink, SwitchLink } from "./switch-link";
 
 const receive = vi.fn(() => Promise.resolve("受け取ったもの"));
 
@@ -66,4 +66,38 @@ describe("SwitchLink", () => {
       expect(onClick).not.toHaveBeenCalled();
     },
   );
+});
+
+describe("chosenLink", () => {
+  async function goBack() {
+    const moved = new Promise((resolve) => {
+      window.addEventListener("popstate", resolve, { once: true });
+    });
+    window.history.back();
+    await moved;
+  }
+
+  it("「戻る」で帰ってきたら、最後に選んだリンクが `resume` のときだけ、それを答える", async () => {
+    renderInApp(
+      <>
+        <SwitchLink id="here" resume href="/?page=2">
+          ここから続ける
+        </SwitchLink>
+        <SwitchLink id="other" href="/?page=3">
+          ほか
+        </SwitchLink>
+      </>,
+    );
+    const [here, other] = screen.getAllByRole("link");
+    expect(chosenLink()).toBeNull();
+
+    fireEvent.click(here!);
+    expect(chosenLink()).toBeNull();
+    await goBack();
+    expect(chosenLink()).toBe(here);
+
+    fireEvent.click(other!);
+    await goBack();
+    expect(chosenLink()).toBeNull();
+  });
 });

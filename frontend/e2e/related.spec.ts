@@ -113,6 +113,24 @@ test("狭い画面では本文の下に並び、「戻る」と、選んだと�
 test.describe("JavaScript が動く前", () => {
   test.use({ javaScriptEnabled: false });
 
+test("近い記事から戻ったあと、帯のボタンで前後へ移って戻っても、現在地はボタンに残る", async ({
+  page,
+}) => {
+  await page.goto("/articles/940");
+  const name = await heading(page).textContent();
+  const chosen = under(page, "内容の近い記事").first();
+  await chosen.click();
+  await expect(heading(page)).not.toHaveText(name!);
+  await page.goBack();
+  await expect(chosen).toBeFocused();
+
+  await link(page, "次の記事").click();
+  await expect(heading(page)).not.toHaveText(name!);
+  await page.goBack();
+  await expect(heading(page)).toHaveText(name!);
+  await expect(link(page, "次の記事")).toBeFocused();
+});
+
   test("近い記事を選んで読める", async ({ page }) => {
     await page.goto("/articles/940?category=Backend");
     const next = under(page, "内容の近い記事").first();

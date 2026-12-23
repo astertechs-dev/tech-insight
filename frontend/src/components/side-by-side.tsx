@@ -6,7 +6,7 @@ import { articleLinkId } from "./article-link";
 import { BUTTON_CLASSES, LOOK_CLASSES } from "./button";
 import { BAND_ID } from "./reader/band";
 import { READER_ID } from "./reader/reader";
-import { chosenLink } from "./reader/related";
+import { chosenLink } from "./switch-link";
 
 /** 閉じた記事が一覧にないときに現在地を移す、一覧の id */
 export const RESULTS_ID = "results";

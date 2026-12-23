@@ -7,18 +7,24 @@ import { type ComponentProps, type MouseEvent, useEffect } from "react";
  * 画面を開き直さずに、URL の条件だけを変える。
  *
  * 今と同じ URL なら、普通のリンクで開き直したときのように、API から受け取り直す。
+ * `chosen` には、「戻る」で帰ってきたら続きから選べるようにする、リンクの id を渡す。
  */
 export function useSwitchTo() {
   const client = useQueryClient();
 
-  return (href: string) => {
+  return (href: string, chosen?: string) => {
     if (new URL(href, window.location.href).href === window.location.href) {
       void client.refetchQueries({ type: "active" });
     } else {
+      // 今の履歴に残す。渡されなければ、前に残したものを消す
+      window.history.replaceState({ ...window.history.state, chosen }, "");
       window.history.pushState(null, "", href);
     }
   };
 }
+
+/** 「戻る」で帰ってきた画面なら、そこで最後に選んだリンクを答える。`resume` の付いたものに限る。 */
+export const chosenLink = () => document.getElementById(window.history.state?.chosen);
 
 /**
  * 画面が動き出した直後に押された `SwitchLink` に、追いつく。
@@ -34,20 +40,24 @@ export function useCatchUp() {
   }, []);
 }
 
-type SwitchLinkProps = ComponentProps<"a"> & { href: string };
+type SwitchLinkProps = ComponentProps<"a"> & {
+  href: string;
+  /** 「戻る」で帰ってきたら、ここから続けて選べるようにするか。`id` も要る */
+  resume?: boolean;
+};
 
 /**
  * 画面を開き直さずに、URL の条件だけを変えるリンク。
  *
  * 普通のリンクとしても働くので、新しいタブで開くことも、JavaScript が動く前に押すこともできる。
  */
-export function SwitchLink({ href, onClick, ...props }: SwitchLinkProps) {
+export function SwitchLink({ href, resume, onClick, ...props }: SwitchLinkProps) {
   const switchTo = useSwitchTo();
 
   function press(event: MouseEvent<HTMLAnchorElement>) {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    switchTo(href);
+    switchTo(href, resume ? props.id : undefined);
     onClick?.(event);
   }
 
