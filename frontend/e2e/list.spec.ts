@@ -1,8 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { link, tabTo, width } from "./support";
 
-const heading = (page: Page) => page.getByRole("heading", { level: 1 });
-const titles = (page: Page) => page.getByRole("heading", { level: 3 });
+const titles = (page: Page) => page.getByRole("heading", { level: 4 });
 
 test("並べ替えとページは URL に残り、再読み込みでも「戻る」でも同じ一覧になる", async ({
   page,
@@ -31,14 +30,15 @@ test("キーボードだけで、並べ替えとページの移動ができる",
 
   await tabTo(page, "古い順");
   await page.keyboard.press("Enter");
-  await expect(heading(page)).toHaveText("古い記事");
+  await expect(page.getByRole("heading", { name: "古い記事" })).toBeVisible();
   await expect(link(page, "古い順")).toBeFocused();
 
   await tabTo(page, "次へ");
   await page.keyboard.press("Enter");
   await expect(page.getByText("1,000 件のうち、古い順に 21〜40 件目")).toBeVisible();
-  await expect(heading(page)).toBeFocused();
-  await expect(heading(page)).toBeInViewport();
+  const list = page.getByRole("group", { name: "一覧" });
+  await expect(list).toBeFocused();
+  await expect(titles(page).first()).toBeInViewport();
 });
 
 test("もう一度試して受け取れたとき、見ている場所を動かさない", async ({ page }) => {

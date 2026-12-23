@@ -1,22 +1,27 @@
-import { QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ArticleFacets, ArticlePage, ArticleSummary } from "@/lib/api/schema";
 import type { Conditions } from "@/lib/conditions";
-import { createQueryClient } from "@/lib/query-client";
 import { deferred } from "@/test/deferred";
+import { renderInApp } from "@/test/render";
+import { semanticResults } from "@/test/semantic-results";
 import { ArticleList } from "./article-list";
 
 const facets: ArticleFacets = { categories: [], authors: [], years: [] };
 const fetchList = vi.fn<() => Promise<Response>>();
+const search = vi.fn<() => Promise<Response>>();
 
 beforeEach(() =>
-  vi.stubGlobal("fetch", async ({ url }: Request) =>
-    new URL(url).pathname.endsWith("/facets") ? Response.json(facets) : fetchList(),
-  ),
+  vi.stubGlobal("fetch", async ({ url }: Request) => {
+    const { pathname } = new URL(url);
+    if (pathname.endsWith("/facets")) return Response.json(facets);
+    return pathname.includes("/search/") ? search() : fetchList();
+  }),
 );
+afterEach(() => vi.useRealTimers());
 
 const firstPage: Conditions = { sort: "newest", page: 1 };
+const asked: Conditions = { ...firstPage, q: "止めたくない" };
 
 function article(id: number, publishedAt = "2025-09-20T00:00:00Z"): ArticleSummary {
   return {
@@ -34,14 +39,10 @@ function answer(page: Partial<ArticlePage>) {
 }
 
 function renderList(conditions = firstPage) {
-  const client = createQueryClient();
-  const list = (conditions: Conditions) => (
-    <QueryClientProvider client={client}>
-      <ArticleList conditions={conditions} />
-    </QueryClientProvider>
-  );
-  const { rerender } = render(list(conditions));
-  return { move: (conditions: Conditions) => rerender(list(conditions)) };
+  const { rerender } = renderInApp(<ArticleList conditions={conditions} />);
+  return {
+    move: (conditions: Conditions) => rerender(<ArticleList conditions={conditions} />),
+  };
 }
 
 describe("ArticleList", () => {
@@ -142,5 +143,97 @@ describe("ArticleList", () => {
 
     move({ category: "Backend", year: 2025, sort: "oldest", page: 2 });
     expect(document.title).toBe("古い記事（Backend、2025 年、2 ページ目） | TechInsight");
+
+    move({ ...asked, year: 2025 });
+    expect(document.title).toBe("「止めたくない」に近い記事（2025 年） | TechInsight");
+  });
+
+  describe("質問したとき", () => {
+    const headings = () => screen.getAllByRole("heading").map((heading) => heading.textContent);
+
+    it("答えが届くまで今の一覧を残し、届いたら、答え、図、近い記事の順に見せる", async () => {
+      const results = deferred<Response>();
+      fetchList.mockResolvedValueOnce(answer({ items: [article(1)], total: 1000 }));
+      search.mockReturnValueOnce(results.promise);
+      const { move } = renderList();
+      const status = await screen.findByText("1,000 件のうち、新しい順に 1〜1 件目");
+      const figure = screen.getByRole("img");
+
+      move(asked);
+      expect(headings()).toEqual(["新しい記事", "2025 年 9 月", "記事 1"]);
+
+      const near = { count: 1, threshold: 0.4 };
+      results.resolve(
+        Response.json(semanticResults({ titles: ["近い記事", "遠い記事"], total: 449, near })),
+      );
+      const verdict = await screen.findByRole("heading", { name: /近い記事が\s?1\s?件あります/ });
+      expect(headings().slice(1)).toEqual([
+        ...["近い記事", "ここからは、質問から離れた記事です", "遠い記事"],
+      ]);
+      expect(status).toHaveTextContent(
+        "「止めたくない」への答えです。近い記事が 1 件あります。449 件のうち、近い順に 1〜2 件目",
+      );
+      // 同じ図を使い続けるので、粒が今の場所から動いて並び直す
+      expect(screen.getByRole("img")).toBe(figure);
+      expect(verdict.compareDocumentPosition(figure)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    });
+
+    it("質問、絞り込み、答えを一緒に読み上げ、同じ答えが続いても、変わったことを伝える", async () => {
+      const near = { count: 0, threshold: 0.4 };
+      const results = semanticResults({ titles: ["遠い記事"], near });
+      search.mockImplementation(async () => Response.json(results));
+      const { move } = renderList({ ...asked, category: "Frontend" });
+      const status = screen.getByRole("status");
+      const answered = (q: string) =>
+        waitFor(() =>
+          expect(status).toHaveTextContent(
+            `「${q}」への答えです。Frontend で絞り込んでいます。この絞り込みの中に、近い記事はありません。1 件を、近い順に並べています`,
+          ),
+        );
+      await answered("止めたくない");
+
+      move({ ...asked, category: "Frontend", q: "速くしたい" });
+      await answered("速くしたい");
+    });
+
+    it("絞り込んで 1 件もなければ、答えのところだけで伝える", async () => {
+      const near = { count: 0, threshold: 0.4 };
+      search.mockResolvedValueOnce(Response.json(semanticResults({ near })));
+      renderList({ ...asked, author: "だれか" });
+
+      expect(await screen.findByRole("link", { name: "絞り込みをすべて外す" })).toBeVisible();
+      expect(screen.getByRole("status")).toHaveTextContent(/近い記事はありません。$/);
+      expect(screen.getByRole("status")).toHaveClass("sr-only");
+    });
+
+    it("準備中の記事があれば、すべて探せるようになるまで、自動で尋ね直す", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const preparing = { near: { count: 0, threshold: null }, pending: 449 };
+      search
+        .mockResolvedValueOnce(Response.json(semanticResults(preparing)))
+        .mockResolvedValueOnce(Response.json(semanticResults({ titles: ["近い記事"] })));
+      renderList(asked);
+      const status = screen.getByRole("status");
+      await waitFor(() =>
+        expect(status).toHaveTextContent(/この質問に近い記事は、まだ見当たりません。$/),
+      );
+
+      await vi.advanceTimersByTimeAsync(3_000);
+      expect(await screen.findByText("近い記事")).toBeVisible();
+
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(search).toHaveBeenCalledTimes(2);
+    });
+
+    it("最後より後ろのページを開いたら、最後のページへ案内する", async () => {
+      const results = semanticResults({ total: 449, near: { count: 25, threshold: 0.4 } });
+      search.mockResolvedValueOnce(Response.json(results));
+      renderList({ ...asked, page: 24 });
+
+      const link = await screen.findByRole("link", { name: "最後のページへ" });
+      expect(new URL(link.getAttribute("href")!, "http://localhost").searchParams.get("page")).toBe(
+        "23",
+      );
+    });
   });
 });

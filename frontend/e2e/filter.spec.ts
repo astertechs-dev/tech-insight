@@ -18,7 +18,7 @@ test("件数を見てから絞り込み、1 つずつ外せる", async ({ page }
   const rows = page.getByRole("listitem").filter({ has: page.getByRole("heading") });
   await expect(rows).toHaveCount(9);
   await expect(rows.filter({ hasText: "Backend" }).filter({ hasText: "Sato" })).toHaveCount(9);
-  for (const month of await page.getByRole("heading", { level: 2 }).allTextContents()) {
+  for (const month of await page.getByRole("heading", { level: 3 }).allTextContents()) {
     expect(month).toMatch(/^2025 年/);
   }
 

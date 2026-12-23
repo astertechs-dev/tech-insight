@@ -1,27 +1,32 @@
+import type { Facet } from "@/lib/api/schema";
+import type { Conditions } from "@/lib/conditions";
 import { categoryColor, Grain } from "../category";
+import { KeepPlace } from "../keep-place";
 import { SwitchLink } from "../switch-link";
-import type { Option } from "./options";
+import { type Option, optionsOf } from "./options";
 
 const CELL_CLASSES =
   "relative flex h-full flex-wrap items-center gap-x-2 px-3 py-3.5 text-ui @xl:px-4.5";
 
-/** カテゴリごとの件数を、1 つずつの枠に並べる。 */
-export function CategoryStrip({ options }: { options: Option[] }) {
-  if (options.length === 0) return null;
+type CategoryStripProps = {
+  categories: Facet[];
+  conditions: Conditions;
+};
+
+/** カテゴリごとの件数を、1 つずつの枠に並べる。押すと、そのカテゴリに絞り込む。 */
+export function CategoryStrip({ categories, conditions }: CategoryStripProps) {
+  if (categories.length === 0) return null;
 
   return (
-    <div className="overflow-hidden rounded-card border border-line bg-panel">
-      <ul
-        aria-label="カテゴリ"
-        className="-mt-px -ml-px grid @3xs:grid-cols-2 @xl:grid-cols-[repeat(auto-fit,minmax(8rem,1fr))]"
-      >
-        {options.map((option) => (
+    <KeepPlace role="group" aria-label="カテゴリ" className="overflow-hidden bg-panel">
+      <ul className="-mt-px -ml-px grid @3xs:grid-cols-2 @xl:grid-cols-[repeat(auto-fit,minmax(8rem,1fr))]">
+        {optionsOf("category", categories, conditions).map((option) => (
           <li key={option.name} className="min-w-0 border-t border-l border-line">
             <Cell {...option} />
           </li>
         ))}
       </ul>
-    </div>
+    </KeepPlace>
   );
 }
 

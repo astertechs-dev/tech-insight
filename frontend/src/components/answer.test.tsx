@@ -1,10 +1,10 @@
-import { onlineManager, QueryClientProvider, queryOptions } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { onlineManager, queryOptions } from "@tanstack/react-query";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api/error";
-import { createQueryClient } from "@/lib/query-client";
 import { deferred } from "@/test/deferred";
+import { renderInApp } from "@/test/render";
 import { Answer } from "./answer";
 
 const ask = vi.fn<() => Promise<string>>();
@@ -19,14 +19,13 @@ function Page({ number }: { number: number }) {
 }
 
 function renderPage() {
-  const client = createQueryClient();
   const page = (number: number) => (
-    <QueryClientProvider client={client}>
+    <>
       <input />
       <Page number={number} />
-    </QueryClientProvider>
+    </>
   );
-  const { rerender } = render(page(1));
+  const { client, rerender } = renderInApp(page(1));
   return { client, move: (number: number) => rerender(page(number)) };
 }
 
@@ -130,6 +129,24 @@ describe("Answer", () => {
     expect(reason).toHaveTextContent("API から返事がありません");
     expect(boxOf(reason)).toHaveAttribute("aria-busy", "false");
     expect(screen.queryByText("前のもの")).not.toBeInTheDocument();
+  });
+
+  it("受け取れなかったあとで、ほかのことを尋ねたら、それより前のものにも、失敗にも戻さない", async () => {
+    ask
+      .mockResolvedValueOnce("前のもの")
+      .mockRejectedValueOnce(unreachable)
+      .mockReturnValueOnce(deferred<string>().promise)
+      .mockReturnValueOnce(deferred<string>().promise);
+    const { move } = renderPage();
+    await screen.findByText("前のもの");
+    move(2);
+    await screen.findByRole("alert");
+
+    for (const number of [3, 2]) {
+      move(number);
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      expect(screen.getByText("読み込み中")).toBeVisible();
+    }
   });
 
   it("一度受け取れなかったものをもう一度尋ねると、結果が出るまで、前の失敗は見せない", async () => {

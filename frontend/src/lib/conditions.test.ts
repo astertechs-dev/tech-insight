@@ -24,6 +24,7 @@ describe("parseConditions", () => {
     ...["1969", "2100", "2025.5", "今年", ""].map((year) => ({ year })),
     ...["", " ", "a\0", "長".repeat(51)].map((category) => ({ category })),
     ...["", "\u3000", "a\0", "長".repeat(101)].map((author) => ({ author })),
+    ...["", " ", "a\0", "長".repeat(201)].map((q) => ({ q })),
     { sort: "popular" },
   ])("API が受け付けない %j は、指定がないものとして扱う", (params) => {
     expect(parseConditions(params)).toEqual(initial);
@@ -51,6 +52,8 @@ describe("hrefWith", () => {
   });
 
   it.each<Partial<Conditions>>([
+    { q: "C# & .NET で、100% 動く?" },
+    { q: "長".repeat(200), category: "Backend", author: "Sato", year: 2025, page: 2 },
     { sort: "oldest" },
     { page: 100_000 },
     { category: "AI/ML" },
@@ -70,6 +73,15 @@ describe("hrefWith", () => {
     expect(open(hrefWith(conditions, { author: "Sato" }))).toEqual({
       ...{ category: "Backend", author: "Sato" },
       ...{ sort: "oldest", page: 1 },
+    });
+  });
+
+  it("質問すると、絞り込みは残し、使わない並べ替えの指定は書かない", () => {
+    const conditions: Conditions = { category: "Backend", sort: "oldest", page: 3 };
+
+    expect(open(hrefWith(conditions, { q: "検索が遅い" }))).toEqual({
+      ...{ q: "検索が遅い", category: "Backend" },
+      ...{ sort: "newest", page: 1 },
     });
   });
 });

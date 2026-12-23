@@ -1,27 +1,52 @@
 import { queryOptions } from "@tanstack/react-query";
 import type { Conditions } from "../conditions";
 import { callApi } from "./client";
+import type { ArticleFacets, ArticlePage, SemanticResults } from "./schema";
+
+/** 公開した日の順に並べた記事 */
+export type Listing = ArticlePage & {
+  kind: "listing";
+  conditions: Conditions;
+  facets: ArticleFacets;
+};
+
+/** 質問に近い順に並べた記事 */
+export type Ranking = SemanticResults & { kind: "ranking"; conditions: Conditions };
 
 /**
- * 条件に合う記事の一覧と、絞り込みの選択肢ごとの件数。
+ * 条件に合う記事と、絞り込みの選択肢ごとの件数。質問があれば近い順に、なければ公開した日の順に並ぶ。
  *
- * 次の一覧を待つ間も説明が食い違わないように、受け取ったときの条件も一緒に返す。
+ * 次の記事を待つ間も説明が食い違わないように、受け取ったときの条件も一緒に返す。
+ * 準備中の記事があれば、すべて探せるようになるまで、3 秒ごとに尋ね直す。
  */
 export function articlesQuery(conditions: Conditions) {
   return queryOptions({
     queryKey: ["articles", conditions],
-    queryFn: async ({ signal }) => {
-      const { category, author, year } = conditions;
-      const [list, facets] = await Promise.all([
-        callApi((api) => api.GET("/api/v1/articles", { params: { query: conditions }, signal })),
-        callApi((api) =>
-          api.GET("/api/v1/articles/facets", {
-            params: { query: { category, author, year } },
-            signal,
-          }),
-        ),
-      ]);
-      return { conditions, facets, ...list };
-    },
+    queryFn: ({ signal }): Promise<Listing | Ranking> =>
+      conditions.q ? rank(conditions.q, conditions, signal) : list(conditions, signal),
+    refetchInterval: ({ state: { data } }) => data?.kind === "ranking" && data.pending > 0 && 3_000,
   });
+}
+
+async function list(conditions: Conditions, signal: AbortSignal): Promise<Listing> {
+  const { category, author, year, sort, page } = conditions;
+  const filters = { category, author, year };
+  const [articles, facets] = await Promise.all([
+    callApi((api) =>
+      api.GET("/api/v1/articles", { params: { query: { ...filters, sort, page } }, signal }),
+    ),
+    callApi((api) => api.GET("/api/v1/articles/facets", { params: { query: filters }, signal })),
+  ]);
+  return { kind: "listing", conditions, facets, ...articles };
+}
+
+async function rank(q: string, conditions: Conditions, signal: AbortSignal): Promise<Ranking> {
+  const { category, author, year, page } = conditions;
+  const results = await callApi((api) =>
+    api.GET("/api/v1/search/semantic", {
+      params: { query: { q, category, author, year, page } },
+      signal,
+    }),
+  );
+  return { kind: "ranking", conditions, ...results };
 }

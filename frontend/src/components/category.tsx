@@ -1,3 +1,5 @@
+import type { ComponentProps } from "react";
+
 /** 見分けるための色。あとから増えたカテゴリは、色が決まるまで灰色で表す */
 const CATEGORY_CLASSES: Record<string, string> = {
   "AI/ML": "text-ai",
@@ -10,12 +12,15 @@ export function categoryColor(category: string): string {
   return CATEGORY_CLASSES[category] ?? "text-ink-faint";
 }
 
+type GrainProps = ComponentProps<"span"> & { category: string };
+
 /** 記事 1 件を表す粒。カテゴリの色で塗る。 */
-export function Grain({ category, className = "" }: { category: string; className?: string }) {
+export function Grain({ category, className = "", ...props }: GrainProps) {
   return (
     <span
       aria-hidden
       className={`flex-none rounded-full bg-current ${categoryColor(category)} ${className}`}
+      {...props}
     />
   );
 }

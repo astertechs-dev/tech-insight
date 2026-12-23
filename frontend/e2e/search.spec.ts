@@ -1,0 +1,293 @@
+import { expect, type Page, test } from "@playwright/test";
+import { deferred } from "@/test/deferred";
+import { link, tabTo, width } from "./support";
+
+const SLOW = "データベースの検索が遅い";
+const DEPLOY = "デプロイ中にサービスを止めたくない";
+const DINNER = "今日の夕飯のレシピを教えて";
+
+const pathTo = (conditions: Record<string, string>) => `/?${new URLSearchParams(conditions)}`;
+const box = (page: Page) => page.getByRole("searchbox", { name: "解決したいこと" });
+const results = (page: Page) => page.getByRole("region", { name: "記事" });
+const titles = (page: Page) => results(page).getByRole("heading", { level: 3 });
+/** 件数は、計算する機械のわずかな違いで 1 件ほど変わりうるので、決め打ちにしない */
+const found = (page: Page) =>
+  page.getByRole("heading", { name: /^近い記事が\s*\d+\s*件あります$/ });
+const picture = (page: Page) =>
+  page.locator("canvas").evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL());
+
+test("文章で質問すると近い順に並び、再読み込みでも「戻る」でも同じ画面になる", async ({ page }) => {
+  await page.goto("/");
+  const newest = await titles(page).allTextContents();
+
+  await box(page).fill(SLOW);
+  await box(page).press("Enter");
+  await expect(page).toHaveURL(pathTo({ q: SLOW }));
+  await expect(found(page)).toBeVisible();
+  await expect(titles(page).first()).toHaveText(/Database/);
+  const nearest = await titles(page).allTextContents();
+
+  await page.reload();
+  await expect(titles(page)).toHaveText(nearest);
+  await expect(box(page)).toHaveValue(SLOW);
+
+  await page.goBack();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("何を解決したいですか？");
+  await expect(titles(page)).toHaveText(newest);
+  await expect(box(page)).toHaveValue("");
+});
+
+test("一覧の下のほうから質問しても、答えを上から見られる", async ({ page }) => {
+  await page.goto(pathTo({ q: DEPLOY }));
+  await titles(page).last().scrollIntoViewIfNeeded();
+
+  await box(page).fill(SLOW); // 上に留まっているので、戻らずに書ける
+  await page.getByRole("button", { name: "探す" }).click();
+
+  await expect(titles(page).first()).toHaveText(/Database/);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  await expect(results(page)).toBeFocused();
+});
+
+test("一覧の下のほうから質問を消しても、書く欄が見えている", async ({ page }) => {
+  for (const clear of [
+    () => link(page, "質問を消して、一覧に戻る").click(),
+    async () => {
+      await box(page).fill("");
+      await box(page).press("Enter");
+    },
+  ]) {
+    await page.goto(pathTo({ q: DEPLOY }));
+    await titles(page).last().scrollIntoViewIfNeeded();
+    await clear();
+
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("何を解決したいですか？");
+    await expect(box(page)).toBeFocused();
+    await expect(box(page)).toBeInViewport();
+  }
+});
+
+test("答えを受け取れなくても、質問した画面のまま、やり直したり、ほかの質問をしたりできる", async ({
+  page,
+}) => {
+  const answer = deferred<void>();
+  let asked = 0;
+  await page.route("**/api/v1/search/semantic*", async (route) => {
+    asked += 1;
+    if (asked < 3) return route.abort();
+    await answer.promise;
+    await route.continue();
+  });
+  await page.goto("/");
+  await link(page, SLOW).click();
+  await expect(results(page).getByRole("alert")).toBeVisible();
+
+  await box(page).press("Enter"); // 同じ質問をもう一度送る
+  await expect.poll(() => asked).toBe(2);
+  await page.getByRole("button", { name: "もう一度試す" }).click();
+  await expect(page.getByRole("button", { name: "試しています…" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`「${SLOW}」に近い記事`);
+
+  await box(page).fill(DEPLOY); // 待たずに、ほかの質問をする
+  await box(page).press("Enter");
+  await expect(results(page).getByRole("status")).toHaveText("記事を読み込んでいます…");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`「${DEPLOY}」に近い記事`);
+
+  answer.resolve();
+  await expect(found(page)).toBeVisible();
+});
+
+test("近い記事がなければそう伝え、頼まれたときだけ、近い順に見せる", async ({ page }) => {
+  await page.goto(pathTo({ q: DINNER }));
+
+  await expect(
+    page.getByRole("heading", { name: "この質問に近い記事は、見当たりません" }),
+  ).toBeVisible();
+  await expect(titles(page)).toHaveCount(0);
+
+  await page.getByText("それでも、近い順に見る").click();
+  await expect(titles(page)).toHaveCount(20);
+  await link(page, "次へ").click();
+  await expect(page).toHaveURL(pathTo({ q: DINNER, page: "2" }));
+  await expect(titles(page)).toHaveCount(20);
+});
+
+test("質問を残したまま、絞り込みと解除ができる", async ({ page }) => {
+  await page.goto("/");
+  await link(page, DEPLOY).click();
+  await expect(found(page)).toBeVisible();
+
+  const category = link(page, /^DevOps \d+ 件$/);
+  await category.click();
+  await expect(page).toHaveURL(pathTo({ q: DEPLOY, category: "DevOps" }));
+  await expect(category).toHaveAttribute("aria-current", "true");
+  await expect(found(page)).toBeVisible();
+
+  await page.goto(pathTo({ q: DEPLOY, category: "Frontend" }));
+  await expect(
+    page.getByRole("heading", { name: "この絞り込みの中に、近い記事はありません" }),
+  ).toBeVisible();
+  await link(page, "絞り込みをすべて外す").click();
+  await expect(page).toHaveURL(pathTo({ q: DEPLOY }));
+  await expect(found(page)).toBeVisible();
+});
+
+test("キーボードだけで、質問し、続きを読み、質問を消せる", async ({ page }) => {
+  await page.goto("/");
+
+  await tabTo(page, box(page));
+  await page.keyboard.type(DEPLOY);
+  await page.keyboard.press("Enter");
+  await expect(found(page)).toBeVisible();
+  await expect(results(page)).toBeFocused();
+
+  await tabTo(page, link(page, "次へ"));
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(pathTo({ q: DEPLOY, page: "2" }));
+  await expect(page.getByRole("status")).toContainText("近い順に 21〜40 件目");
+  const list = page.getByRole("group", { name: "一覧" });
+  await expect(list).toBeFocused();
+  // 上に留まる入力欄に隠れない
+  const [bar, target] = await Promise.all([
+    page.getByRole("search").boundingBox(),
+    list.boundingBox(),
+  ]);
+  expect(target!.y).toBeGreaterThanOrEqual(bar!.y + bar!.height);
+
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Home");
+  const clear = link(page, "質問を消して、一覧に戻る");
+  await clear.focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL("/");
+  await expect(box(page)).toBeFocused();
+});
+
+test.describe("粒の図", () => {
+  /** 質問して、直接開いたときと同じ形に並び終わるまでに、図が見せた形を順に答える。 */
+  async function shapesWhileAsking(page: Page): Promise<string[]> {
+    await page.goto(pathTo({ q: DEPLOY }));
+    const nearness = await picture(page);
+    await page.goto("/");
+    expect(await picture(page)).not.toBe(nearness);
+
+    const shapes = await page.locator("canvas").evaluateHandle((canvas: HTMLCanvasElement) => {
+      const shapes = new Set<string>();
+      const look = () => {
+        shapes.add(canvas.toDataURL());
+        requestAnimationFrame(look);
+      };
+      look();
+      return shapes;
+    });
+    await link(page, DEPLOY).click();
+    await expect.poll(() => picture(page)).toBe(nearness);
+    return shapes.evaluate((shapes) => [...shapes]);
+  }
+
+  test("質問すると、途中の形を経て並び直し、「戻る」で元の形に戻る", async ({ page }) => {
+    const shapes = await shapesWhileAsking(page);
+    expect(shapes.length).toBeGreaterThan(2);
+
+    await page.goBack();
+    await expect.poll(() => picture(page)).toBe(shapes[0]);
+  });
+
+  test("動きを減らす設定なら、途中の形を見せずに並べ直す", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+
+    const shapes = await shapesWhileAsking(page);
+    expect(shapes.length).toBe(2);
+  });
+
+  test("画面の幅を変えると描き直し、元の幅に戻すと、元と同じ形になる", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto(pathTo({ q: DEPLOY }));
+    const wide = await picture(page);
+
+    await page.setViewportSize({ width: 390, height: 720 });
+    await expect.poll(() => picture(page)).not.toBe(wide);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await expect.poll(() => picture(page)).toBe(wide);
+  });
+
+  test("画面を拡大すると、図の幅は同じでも、にじまないように描き直す", async ({ page }) => {
+    const devtools = await page.context().newCDPSession(page);
+    /** ブラウザーの拡大と同じように、画面を狭く、細かくする。 */
+    const zoom = (scale: number) =>
+      devtools.send("Emulation.setDeviceMetricsOverride", {
+        width: 1920 / scale,
+        height: 1080 / scale,
+        deviceScaleFactor: scale,
+        mobile: false,
+      });
+    const canvas = page.locator("canvas");
+    const size = () =>
+      canvas.evaluate(({ width, clientWidth }: HTMLCanvasElement) => [width, clientWidth]);
+    await zoom(1);
+    await page.goto(pathTo({ q: DEPLOY }));
+    const [width] = await size();
+
+    for (const scale of [1.25, 1]) {
+      await zoom(scale);
+      await expect.poll(size).toEqual([Math.round(width! * scale), width]);
+    }
+  });
+
+  test("配色を変えると、粒の色も変わる", async ({ page }) => {
+    await page.goto("/");
+    const before = await picture(page);
+
+    await page.getByRole("button", { name: "明るい配色と暗い配色を切り替える" }).click();
+    await expect.poll(() => picture(page)).not.toBe(before);
+  });
+});
+
+test("幅 320px の画面で文字を 2 倍に拡大しても、横にはみ出さない", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  for (const path of ["/", pathTo({ q: DEPLOY.repeat(5) }), pathTo({ q: DINNER })]) {
+    await page.goto(path);
+    expect(await width(page)).toBe(320);
+    await page.addStyleTag({ content: "html { font-size: 200% }" });
+    expect(await width(page)).toBe(320);
+  }
+});
+
+test("JavaScript が動く前に書き始めた質問は、動き出しても消えない", async ({ page }) => {
+  const scripts = deferred<void>();
+  await page.route("**/*.js", async (route) => {
+    await scripts.promise;
+    await route.continue();
+  });
+  await page.goto("/", { waitUntil: "commit" });
+  await box(page).fill(SLOW);
+
+  scripts.resolve();
+  await box(page).evaluate(
+    (input) =>
+      new Promise<void>((resolve) => {
+        // React が受け持った要素には、印が付く
+        const timer = setInterval(() => {
+          if (!Object.keys(input).some((key) => key.startsWith("__reactProps"))) return;
+          clearInterval(timer);
+          resolve();
+        }, 20);
+      }),
+  );
+  await expect(box(page)).toHaveValue(SLOW);
+});
+
+test.describe("JavaScript が動く前", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("絞り込みを残して質問でき、続きも読める", async ({ page }) => {
+    await page.goto(pathTo({ category: "DevOps" }));
+    await box(page).fill(DEPLOY);
+    await page.getByRole("button", { name: "探す" }).click();
+
+    await expect(page).toHaveURL(pathTo({ q: DEPLOY, category: "DevOps" }));
+    await expect(found(page)).toBeVisible();
+    await link(page, "次へ").click();
+    await expect(page.getByRole("status")).toContainText("近い順に 21〜40 件目");
+  });
+});
