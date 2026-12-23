@@ -62,7 +62,7 @@ CSV の取り込みでも、同じ決まりで確かめている。違うのは�
 
 1. 記事を取得すると、`version` が付いている。
 2. 変えない項目も含めたすべてと、その `version` を送る。
-3. その間にほかの人が書き換えていれば、保存せずに 409 を返す。
+3. その間に記事が更新されていれば、保存せずに 409 を返す。
 
 ```sh
 curl -X PUT http://localhost:8000/api/v1/articles/1 \
@@ -91,7 +91,7 @@ curl -X PUT http://localhost:8000/api/v1/articles/1 \
 | -------------------------------- | ---- | ------------------------------------------------------- |
 | `/problems/invalid-input`        | 422  | 入力に間違いがある。`errors` に、項目ごとの理由を並べる |
 | `/problems/article-not-found`    | 404  | 記事がない                                              |
-| `/problems/article-conflict`     | 409  | ほかの人が先に書き換えている                            |
+| `/problems/article-conflict`     | 409  | 読んだ後に、記事が更新されている                        |
 | `/problems/database-unavailable` | 503  | データベースが止まっているか、混み合っている            |
 | `/problems/unexpected`           | 500  | 予期しないエラー。`detail` に、ログを探す番号を入れる   |
 | `about:blank`                    | 4xx  | URL、操作、文字コードのどれかが間違っている             |

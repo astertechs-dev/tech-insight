@@ -26,7 +26,7 @@ router = APIRouter(
 ArticleId = Annotated[int, Path(ge=1, lt=2**63, description="記事の番号")]
 
 NOT_FOUND = describe({404: "記事がない"})
-CONFLICT = describe({409: "ほかの人が先に更新している"})
+CONFLICT = describe({409: "読んだ後に、記事が更新されている"})
 
 
 @router.get("", summary="記事を一覧する")

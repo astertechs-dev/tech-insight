@@ -491,7 +491,7 @@
             }
           },
           "409": {
-            "description": "ほかの人が先に更新している",
+            "description": "読んだ後に、記事が更新されている",
             "content": {
               "application/problem+json": {
                 "schema": {

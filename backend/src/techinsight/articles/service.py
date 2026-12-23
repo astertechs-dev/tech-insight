@@ -25,9 +25,9 @@ class ArticleConflictError(ProblemError):
         super().__init__(
             Problem(
                 type="/problems/article-conflict",
-                title="ほかの人が先に更新しています",
+                title="読み込んだ後に、この記事が更新されています",
                 status=409,
-                detail="まだ何も変えていません。最新の内容を読み込んで、確かめてください。",
+                detail="今回の操作は反映していません。最新の内容を読み込んで、確かめてください。",
             )
         )
 

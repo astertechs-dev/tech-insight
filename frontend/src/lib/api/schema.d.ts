@@ -605,7 +605,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description ほかの人が先に更新している */
+            /** @description 読んだ後に、記事が更新されている */
             409: {
                 headers: {
                     [name: string]: unknown;
