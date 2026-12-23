@@ -3,6 +3,7 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from importlib.metadata import version
+from typing import Any
 
 from fastapi import FastAPI
 from sqlalchemy.orm import sessionmaker
@@ -18,6 +19,11 @@ class Api(FastAPI):
     def build_middleware_stack(self) -> ASGIApp:
         """記録を、いちばん外側に置く。予期しないエラーの応答にも、番号を付けるためである。"""
         return RequestLog(super().build_middleware_stack())
+
+    def openapi(self) -> dict[str, Any]:
+        if self.openapi_schema is None:
+            problems.correct_media_types(super().openapi())
+        return super().openapi()
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
