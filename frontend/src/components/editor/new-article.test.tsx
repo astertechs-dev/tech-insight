@@ -137,6 +137,19 @@ describe("NewArticle", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
+  it("ほかの画面にいる間に断られていたら、戻ったときに、最初の間違いへ移る", async () => {
+    const answer = deferred<Response>();
+    post.mockReturnValue(answer.promise);
+    const { user, rerender } = open(WRITTEN);
+    await user.click(publish());
+    rerender(null);
+    await act(async () => answer.resolve(refuse({ author: "長すぎます" })));
+
+    rerender(<NewArticle />);
+    expect(author()).toHaveAccessibleDescription("長すぎます");
+    expect(author()).toHaveFocus();
+  });
+
   it("直した欄の理由だけが消え、断られたときの内容に戻すと、また出る", async () => {
     post.mockImplementation(() => refuse({ title: "だめです", author: "長すぎます" }));
     const { user } = open(WRITTEN);

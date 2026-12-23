@@ -198,8 +198,8 @@ test("返事を待つ間にほかの画面へ移っても、戻ると、その�
     await route.continue();
   });
   await page.goto("/articles/new");
+  await title(page).fill("題名");
   await body(page).fill("本文");
-  await author(page).fill("Mori");
   await category(page, "Backend").check();
 
   // ほかの画面にいる間に断られても、戻ると理由が分かる
@@ -210,12 +210,12 @@ test("返事を待つ間にほかの画面へ移っても、戻ると、その�
   answer.resolve();
   await refused;
   await link(page, "記事を書く").click();
-  await expect(title(page)).toHaveAccessibleDescription("入力してください");
-  await expect(title(page)).toBeFocused();
+  await expect(author(page)).toHaveAccessibleDescription("入力してください");
+  await expect(author(page)).toBeFocused();
 
   // まだ返事がなければ、もう一度は公開できない。公開できたら、その記事を開く
   answer = deferred();
-  await page.keyboard.type("題名");
+  await page.keyboard.type("Mori");
   await button(page, "公開する").click();
   await link(page, "一覧に戻る").click();
   await link(page, "記事を書く").click();

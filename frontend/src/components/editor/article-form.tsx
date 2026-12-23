@@ -56,13 +56,13 @@ export function ArticleForm({
 
   // 断られたら、また書けるようになったところで、最初の間違いへ移る
   useEffect(() => {
-    if (sending || !refusal) return;
+    if (locked || !refusal) return;
     form.current
       ?.querySelector<HTMLElement>(
         ':is(input, textarea)[aria-invalid="true"], fieldset[aria-invalid="true"] input',
       )
       ?.focus();
-  }, [sending, refusal]);
+  }, [locked, refusal]);
 
   return (
     <form
