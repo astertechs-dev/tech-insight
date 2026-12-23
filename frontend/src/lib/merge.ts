@@ -1,6 +1,6 @@
 import { diff3Merge, diffComm } from "node-diff3";
 import type { TextPart } from "./api/schema";
-import { type Draft, EMPTY_DRAFT } from "./draft";
+import { type Draft, FIELDS } from "./draft";
 
 /** 同じところを、ほかの人と違うように直したところ */
 export type Clash = {
@@ -34,7 +34,7 @@ export type Merged = {
  */
 export function merge(mine: Draft, base: Draft, theirs: Draft): Merged {
   const merged: Merged = { draft: { ...theirs }, base: { ...theirs }, clashes: [] };
-  for (const field of Object.keys(EMPTY_DRAFT) as (keyof Draft)[]) {
+  for (const field of FIELDS) {
     const [draft, rest, clashes] = mergeText(
       mine[field] ?? "",
       base[field] ?? "",

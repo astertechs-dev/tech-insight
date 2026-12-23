@@ -1,5 +1,6 @@
 import type { ApiError, Reason } from "./api/error";
-import type { ArticleInput } from "./api/schema";
+import type { ArticleDetail, ArticleInput, ArticleUpdate } from "./api/schema";
+import { forDateField } from "./article";
 
 /** 書きかけの記事。どの項目も、欄に書いたままの文字で持つ */
 export type Draft = Omit<ArticleInput, "published_at"> & {
@@ -14,6 +15,8 @@ export const EMPTY_DRAFT: Draft = {
   category: "",
   published_at: undefined,
 };
+
+export const FIELDS = Object.keys(EMPTY_DRAFT) as (keyof Draft)[];
 
 /** 書いたもの */
 export type Written = {
@@ -178,7 +181,39 @@ function toDraft(value: unknown): Draft {
   return { ...EMPTY_DRAFT, ...Object.fromEntries(written) };
 }
 
-/** API に送る形にする。 */
+/** 新しい記事を、API に送る形にする。 */
 export function toInput({ published_at, ...draft }: Draft): ArticleInput {
   return { ...draft, published_at: published_at ?? new Date().toISOString() };
+}
+
+/** 公開した記事を、欄に入れる形にする。 */
+export function draftOf({ title, content, author, category, published_at }: ArticleInput): Draft {
+  return {
+    title,
+    content: content.replace(/\r\n?/g, "\n"), // 欄に入れると、ブラウザーが改行をこの形にそろえる
+    author,
+    category,
+    published_at: forDateField(new Date(published_at)),
+  };
+}
+
+/** 編集した記事を、API に送る形にする。 */
+export function toUpdate(draft: Draft, article: ArticleDetail): ArticleUpdate {
+  const { title, content, author, category, published_at, version } = article;
+  // 欄に入れると、日時の秒や、改行の形が失われる。変えていない項目は、記事のものをそのまま送る
+  const before = draftOf(article);
+  const changes = FIELDS.filter((field) => draft[field] !== before[field]).map((field) => [
+    field,
+    draft[field],
+  ]);
+  return {
+    ...{ title, content, author, category, published_at },
+    ...Object.fromEntries(changes),
+    version,
+  };
+}
+
+/** どの項目も、同じ内容か。 */
+export function isSame(one: Draft, other: Draft): boolean {
+  return FIELDS.every((field) => one[field] === other[field]);
 }

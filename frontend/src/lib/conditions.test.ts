@@ -3,6 +3,7 @@ import {
   articleIn,
   chosenFilters,
   type Conditions,
+  editHref,
   hrefWith,
   NO_FILTERS,
   parseConditions,
@@ -87,6 +88,17 @@ describe("hrefWith", () => {
       ...initial,
       ...{ q: "検索が遅い", category: "Backend" },
     });
+  });
+});
+
+describe("editHref", () => {
+  it("開いている記事を編集する画面の URL に、一覧の条件も残す", () => {
+    expect(editHref({ ...initial, article: 5 })).toBe("/articles/5/edit");
+
+    const conditions: Conditions = { ...initial, category: "DevOps", page: 2 };
+    const href = editHref({ ...conditions, article: 5 });
+    expect(href).toBe("/articles/5/edit?category=DevOps&page=2");
+    expect(open(href)).toEqual(conditions);
   });
 });
 

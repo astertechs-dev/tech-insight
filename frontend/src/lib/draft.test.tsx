@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { deferred } from "@/test/deferred";
 import { ApiError } from "./api/error";
-import { type Draft, DraftStore, EMPTY_DRAFT, toInput, UNREAD } from "./draft";
+import type { ArticleDetail } from "./api/schema";
+import { type Draft, draftOf, DraftStore, EMPTY_DRAFT, toInput, toUpdate, UNREAD } from "./draft";
 
 const DRAFT = {
   title: "題名",
@@ -237,5 +238,43 @@ describe("toInput", () => {
     expect(toInput(EMPTY_DRAFT).published_at).toBe("2026-12-24T03:00:00.000Z");
 
     vi.useRealTimers();
+  });
+});
+
+/** 欄に入れると、本文の改行の形と、日時の秒が失われる内容 */
+const SAVED = {
+  ...DRAFT,
+  content: "1 行目\r\n2 行目\r3 行目\n",
+  published_at: "2026-01-31T00:00:30.5Z",
+  version: 3,
+};
+const ARTICLE: ArticleDetail = {
+  ...SAVED,
+  id: 7,
+  created_at: "2026-02-01T00:00:00Z",
+  updated_at: "2026-02-01T00:00:00Z",
+};
+
+describe("draftOf", () => {
+  it("改行の形と日時を、欄に入れたときの形にそろえる", () => {
+    expect(draftOf(ARTICLE)).toEqual({ ...DRAFT, content: "1 行目\n2 行目\n3 行目\n" });
+  });
+});
+
+describe("toUpdate", () => {
+  it("変えていない項目は、欄に入れて失われたものも、元のまま送る", () => {
+    expect(toUpdate({ ...draftOf(ARTICLE), title: "新しい題名" }, ARTICLE)).toEqual({
+      ...SAVED,
+      title: "新しい題名",
+    });
+  });
+
+  it("変えた項目は、書いたまま送る", () => {
+    const changes = { content: "1 行目\n", published_at: "2026-02-01T10:00" };
+
+    expect(toUpdate({ ...draftOf(ARTICLE), ...changes }, ARTICLE)).toEqual({
+      ...SAVED,
+      ...changes,
+    });
   });
 });

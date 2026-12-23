@@ -29,6 +29,11 @@ export function isNotFound(error: ApiError | null | undefined): boolean {
   return error?.reason.type === "/problems/article-not-found";
 }
 
+/** 読み込んだ後に、ほかの人が記事を更新していた。 */
+export function isConflict(error: ApiError): boolean {
+  return error.reason.type === "/problems/article-conflict";
+}
+
 function isReason(value: unknown): value is Reason {
   return typeof value === "object" && value !== null && "title" in value && "detail" in value;
 }

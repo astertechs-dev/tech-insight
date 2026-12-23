@@ -55,11 +55,20 @@ export function articleIn(pathname: string | null): number | undefined {
  * 並ぶ記事が変わるときは、最初のページに戻る。記事を開いたり閉じたりするだけなら、ページを変えない。
  */
 export function hrefWith(conditions: Conditions, changes: Partial<Conditions>): string {
-  const { q, mode, category, author, year, sort, page, article } = {
+  const next = {
     ...conditions,
     page: "article" in changes ? conditions.page : 1,
     ...changes,
   };
+  return (next.article ? `/articles/${next.article}` : "/") + searchOf(next);
+}
+
+/** 開いている記事を編集する画面の URL。条件も残すので、終えると、同じ一覧の横に戻れる。 */
+export function editHref(conditions: Conditions): string {
+  return `/articles/${conditions.article}/edit${searchOf(conditions)}`;
+}
+
+function searchOf({ q, mode, category, author, year, sort, page }: Conditions): string {
   const params = new URLSearchParams();
   if (q) params.set("q", q);
   if (mode !== "semantic") params.set("mode", mode);
@@ -69,9 +78,8 @@ export function hrefWith(conditions: Conditions, changes: Partial<Conditions>): 
   if (sort !== "newest" && !q) params.set("sort", sort);
   if (page !== 1) params.set("page", String(page));
 
-  const path = article ? `/articles/${article}` : "/";
   const query = params.toString();
-  return query ? `${path}?${query}` : path;
+  return query && `?${query}`;
 }
 
 /** 並べた記事の呼び名 */
