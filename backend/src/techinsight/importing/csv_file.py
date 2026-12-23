@@ -53,10 +53,10 @@ def _number_rows(file: TextIO) -> Iterator[tuple[int, list[str]]]:
 
 
 def _validate(rows: Iterator[tuple[int, list[str]]]) -> list[CsvArticle]:
-    _, header = next(rows, (1, []))
+    line, header = next(rows, (1, []))
     absent = CsvArticle.model_fields.keys() - set(header)
     if absent:
-        raise InvalidCsvError([f"1 行目: 見出しに {'、'.join(sorted(absent))} がない"])
+        raise InvalidCsvError([f"{line} 行目: 見出しに {'、'.join(sorted(absent))} がない"])
 
     articles: list[CsvArticle] = []
     reasons: list[str] = []

@@ -129,6 +129,7 @@ def test_blank_lines_do_not_shift_line_numbers(tmp_path: Path) -> None:
     ("text", "reason"),
     [
         ("", "1 行目: 見出しに author、category、content、id、published_at、title がない"),
+        ("\nid,title,content,author,category\n", "2 行目: 見出しに published_at がない"),
         (",".join(ROW) + "\n1,題名だけ\n", "2 行目: 列の数が見出しと合わない"),
         (",".join(ROW) + '\n1,"閉じていない', "2 行目: CSV として読めない"),
     ],
