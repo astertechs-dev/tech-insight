@@ -1,10 +1,11 @@
 import csv
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
 from conftest import BACKEND
-from sqlalchemy import func, select
+from sqlalchemy import Engine, func, select
 from sqlalchemy.orm import Session
 
 from techinsight import cli
@@ -169,6 +170,26 @@ def test_command_reports_how_many_were_added(
     assert "1 行のうち、1 件を取り込んだ" in capsys.readouterr().out
     assert cli.main(["import", str(file)]) == 0
     assert "1 行のうち、0 件を取り込んだ" in capsys.readouterr().out
+    assert count_articles(session) == 1
+
+
+def test_second_import_waits_for_the_first(session: Session, engine: Engine) -> None:
+    """2 つの環境が同時に起動しても、同じ行が 2 回入らない。"""
+    rows = [CsvArticle.model_validate(ROW)]
+    import_articles(session, rows)  # まだ確定していない
+
+    def import_again() -> int:
+        with Session(engine) as other:
+            added = import_articles(other, rows)
+            other.commit()
+            return added
+
+    with ThreadPoolExecutor() as pool:
+        second = pool.submit(import_again)
+        with pytest.raises(TimeoutError):
+            second.result(timeout=0.3)
+        session.commit()
+        assert second.result(timeout=5) == 0
     assert count_articles(session) == 1
 
 

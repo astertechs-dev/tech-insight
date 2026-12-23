@@ -8,7 +8,7 @@ from pathlib import Path
 from sqlalchemy.orm import Session
 
 from techinsight.config import Settings
-from techinsight.database import build_engine
+from techinsight.database import build_job_engine
 from techinsight.importing.csv_file import InvalidCsvError, read_articles
 from techinsight.importing.service import import_articles
 
@@ -35,10 +35,8 @@ def _import(args: argparse.Namespace) -> int:
         print(*(f"  {reason}" for reason in error.reasons), sep="\n", file=sys.stderr)
         return 1
 
-    engine = build_engine(str(Settings().database_url))
-    with Session(engine) as session:
+    with Session(build_job_engine(str(Settings().database_url))) as session:
         added = import_articles(session, rows)
         session.commit()
-    engine.dispose()
     print(f"{path.name} の {len(rows):,} 行のうち、{added:,} 件を取り込んだ")
     return 0

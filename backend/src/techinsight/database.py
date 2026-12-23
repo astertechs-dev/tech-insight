@@ -53,6 +53,14 @@ def build_probe(url: str) -> Engine:
     return create_engine(url, poolclass=NullPool, connect_args=_CONNECT_ARGS)
 
 
+def build_job_engine(url: str) -> Engine:
+    """マイグレーションや取り込みのように、1 回だけ動く処理が使う接続を用意する。
+
+    画面が待っているわけではないので、時間の上限を付けず、終わるまで続ける。
+    """
+    return create_engine(url, poolclass=NullPool)
+
+
 def get_session(request: Request) -> Iterator[Session]:
     """リクエスト 1 件につき 1 つのセッションを渡す。確定は、書き込んだ側が明示する。"""
     sessions: sessionmaker[Session] = request.app.state.sessions
