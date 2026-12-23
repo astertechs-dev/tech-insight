@@ -2,4 +2,27 @@
 
 技術記事を書いて、読んで、探せるナレッジベース。
 
-開発の進め方は [CONTRIBUTING.md](CONTRIBUTING.md) にまとめている。
+## 起動のしかた
+
+[Docker](https://docs.docker.com/get-started/get-docker/)（Compose 付き）があれば動く。
+
+```sh
+docker compose up
+```
+
+データベースの用意、マイグレーション、API、画面の順に起動する。終わったら http://localhost:3000 を開く。API の説明は http://localhost:8000/docs にある。
+
+止めるには `Ctrl+C` を押す。データも消して最初からやり直すときは、`docker compose down --volumes` を使う。
+
+ポートやデータベースのパスワードを変えるときは、[.env.example](.env.example) を `.env` に写して書き換える。
+
+## 開発
+
+Docker のほかに、[uv](https://docs.astral.sh/uv/) と Node.js 26 を使う。
+
+```sh
+make setup   # 依存パッケージを入れる
+make check   # 静的検査とテストをすべて実行する
+```
+
+ほかのコマンドは `make` だけで一覧できる。Issue からマージまでの進め方は [CONTRIBUTING.md](CONTRIBUTING.md) にまとめている。
