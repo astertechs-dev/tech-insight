@@ -15,7 +15,7 @@ from techinsight.articles.schemas import (
     ArticleUpdate,
     Version,
 )
-from techinsight.database import SessionDep
+from techinsight.database import SessionDep, SnapshotDep
 from techinsight.embedding.embedder import EmbedderDep
 from techinsight.problems import describe
 
@@ -32,7 +32,7 @@ CONFLICT = describe({409: "読んだ後に、記事が更新されている"})
 
 
 @router.get("", summary="記事を一覧する")
-def list_articles(session: SessionDep, query: Annotated[ArticleListQuery, Query()]) -> ArticlePage:
+def list_articles(session: SnapshotDep, query: Annotated[ArticleListQuery, Query()]) -> ArticlePage:
     return queries.list_articles(session, query)
 
 
@@ -51,12 +51,14 @@ def create_article(
 
 # /{article_id} より前に置く。後に置くと、facets が記事の番号として読まれる
 @router.get("/facets", summary="絞り込みの選択肢と、それぞれの件数を答える")
-def count_facets(session: SessionDep, selected: Annotated[ArticleFilter, Query()]) -> ArticleFacets:
+def count_facets(
+    session: SnapshotDep, selected: Annotated[ArticleFilter, Query()]
+) -> ArticleFacets:
     return queries.count_facets(session, selected)
 
 
 @router.get("/{article_id}", summary="記事を 1 件取得する", responses=NOT_FOUND)
-def get_article(session: SessionDep, article_id: ArticleId) -> ArticleDetail:
+def get_article(session: SnapshotDep, article_id: ArticleId) -> ArticleDetail:
     return service.get_article(session, article_id)
 
 

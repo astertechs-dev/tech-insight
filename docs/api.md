@@ -12,6 +12,7 @@ JSON でやり取りする REST API である。起動すると、http://localho
 | `PUT /api/v1/articles/{id}`             | 書き換え                   | 200                             |
 | `DELETE /api/v1/articles/{id}?version=` | 削除                       | 204                             |
 | `GET /api/v1/articles/facets`           | 絞り込みの選択肢と件数     | 200                             |
+| `GET /api/v1/articles/{id}/related`     | 1 件と内容の近い記事       | 200                             |
 | `GET /api/v1/search/keyword`            | 語を含む記事を探す         | 200                             |
 | `GET /api/v1/search/semantic`           | 質問に内容の近い記事を探す | 200                             |
 | `GET /healthz`                          | API が動いているか         | 200                             |
@@ -20,6 +21,7 @@ JSON でやり取りする REST API である。起動すると、http://localho
 - **日時**は ISO 8601 で書く。タイムゾーンのない入力は、日本時間とみなす。応答は必ず UTC で返す。
 - **カテゴリ**は、番号ではなく名前で指定する。URL を見るだけで、何で絞り込んだかが分かる。
 - **知らない名前の項目**は無視せず、間違いとして返す。書き間違いに気づけるようにするためである。
+- **読むだけの操作**は、1 つの応答を同じ時点の記事から作る（トランザクション分離レベルは REPEATABLE READ）。途中でほかの人が書き込んでも、一覧と件数のような値どうしは食い違わない。
 
 ## 一覧
 
@@ -94,6 +96,20 @@ curl --get http://localhost:8000/api/v1/search/semantic --data-urlencode 'q=サ�
   "pending": 0
 }
 ```
+
+## 内容の近い記事
+
+```sh
+curl http://localhost:8000/api/v1/articles/1/related
+```
+
+ある記事を読んだ人が、次に読む記事を選べるように、2 種類に分けて返す。
+
+- `similar` は、内容の近い記事である。近い順に 5 件まで返す。形は、意味検索の `items` と同じである。近さが 0.67 に届かない記事は入れない（決め方は [ADR 2](adr/0002-near-articles.md)）。
+- `same_content` は、題名も本文も同じ記事である。新しい順に 20 件まで返す。全部の件数は `same_content_total` にある。
+- `pending` は、意味検索と同じで、ベクトルの計算が終わっていない記事の件数である。0 でない間は、`similar` に足りない記事があるかもしれない。元の記事の計算が終わっていなければ、`similar` は空になる。
+
+`similarity` は、記事どうしを比べたときのほうが、質問と比べたときより大きい値になる。2 つの操作の値を、同じ基準で比べることはできない。
 
 ## 投稿
 

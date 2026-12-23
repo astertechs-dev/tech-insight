@@ -48,6 +48,7 @@ def create_app(
 
     app = Api(title="TechInsight API", version=version("techinsight"), lifespan=lifespan)
     app.state.sessions = sessions
+    app.state.snapshots = sessionmaker(engine.execution_options(isolation_level="REPEATABLE READ"))
     app.state.probe = build_probe(url)
     problems.install(app)
     app.include_router(health.router)

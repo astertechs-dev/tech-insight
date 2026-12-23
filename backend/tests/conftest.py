@@ -3,6 +3,7 @@
 from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
 from pathlib import Path
+from threading import Event
 from typing import Any
 from zlib import crc32
 
@@ -12,12 +13,13 @@ from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, Select, create_engine, text
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, sessionmaker
 from testcontainers.community.postgres import PostgresContainer
 
 from techinsight.articles.models import Article, Category
 from techinsight.config import Settings
 from techinsight.database import Base
+from techinsight.embedding import backfill
 from techinsight.embedding.embedder import Vector
 from techinsight.embedding.models import DIMENSIONS
 from techinsight.main import create_app
@@ -44,6 +46,27 @@ class FakeEmbedder:
     def embed_document(self, title: str, text: str) -> Vector:
         self.computed.append(title)
         return self.embed_query(f"{title} {text}")
+
+
+class TitleEmbedder(FakeEmbedder):
+    """どの質問とも、題名の先頭に書いた値だけ近いベクトルにする。題名が「1」の記事とも同じである。"""
+
+    def __init__(self, name: str = "title") -> None:
+        super().__init__(name)
+        self.asked: list[str] = []
+
+    def embed_query(self, query: str) -> Vector:
+        self.asked.append(query)
+        return self._vector(1)
+
+    def embed_document(self, title: str, text: str) -> Vector:
+        self.computed.append(title)
+        return self._vector(float(title.split()[0]))
+
+    def _vector(self, similarity: float) -> Vector:
+        vector = np.zeros(DIMENSIONS, dtype=np.float32)
+        vector[:2] = similarity, np.sqrt(1 - similarity**2)
+        return vector
 
 
 def alembic_config() -> Config:
@@ -119,6 +142,18 @@ def add_article(session: Session) -> AddArticle:
         article = Article(**values | given, category=categories[category])
         session.add(article)
         session.commit()
+        return article
+
+    return add
+
+
+@pytest.fixture
+def add_searchable(engine: Engine, embedder: FakeEmbedder, add_article: AddArticle) -> AddArticle:
+    """記事を加え、意味で探せるようにベクトルも用意する。"""
+
+    def add(title: str, **given: Any) -> Article:
+        article = add_article(title=title, **given)
+        backfill.fill(sessionmaker(engine), embedder, Event())
         return article
 
     return add

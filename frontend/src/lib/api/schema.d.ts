@@ -129,6 +129,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/articles/{article_id}/related": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** ある記事と内容の近い記事を取得する */
+        get: operations["find_related_api_v1_articles__article_id__related_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -438,6 +455,29 @@ export interface components {
              */
             errors: components["schemas"]["FieldError"][];
         };
+        /** RelatedArticles */
+        RelatedArticles: {
+            /**
+             * Similar
+             * @description 内容の近い順に 5 件まで。題名も本文も同じ記事は、いちばん新しい 1 件にまとめる。計算の済んでいない記事は含まない
+             */
+            similar: components["schemas"]["SemanticHit"][];
+            /**
+             * Same Content
+             * @description 題名も本文も同じ、ほかの記事。新しい順に 20 件まで
+             */
+            same_content: components["schemas"]["ArticleSummary"][];
+            /**
+             * Same Content Total
+             * @description 題名も本文も同じ、ほかの記事の全部の件数
+             */
+            same_content_total: number;
+            /**
+             * Pending
+             * @description 計算が済んでおらず、まだ見つけられない記事の件数（まとめた後の数）
+             */
+            pending: number;
+        };
         /** SemanticHit */
         SemanticHit: {
             article: components["schemas"]["ArticleSummary"];
@@ -448,7 +488,7 @@ export interface components {
             same_content: number;
             /**
              * Similarity
-             * @description 質問との近さ。1 に近いほど、内容が近い
+             * @description 質問や、元にした記事との近さ。1 に近いほど、内容が近い
              */
             similarity: number;
         };
@@ -474,7 +514,7 @@ export interface components {
             facets: components["schemas"]["ArticleFacets"];
             /**
              * Pending
-             * @description 計算が済んでおらず、まだ検索に出てこない記事の件数（まとめた後の数）
+             * @description 計算が済んでおらず、まだ見つけられない記事の件数（まとめた後の数）
              */
             pending: number;
         };
@@ -511,6 +551,7 @@ export type KeywordHit = components['schemas']['KeywordHit'];
 export type KeywordResults = components['schemas']['KeywordResults'];
 export type Near = components['schemas']['Near'];
 export type Problem = components['schemas']['Problem'];
+export type RelatedArticles = components['schemas']['RelatedArticles'];
 export type SemanticHit = components['schemas']['SemanticHit'];
 export type SemanticResults = components['schemas']['SemanticResults'];
 export type TextPart = components['schemas']['TextPart'];
@@ -956,6 +997,56 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SemanticResults"];
+                };
+            };
+            /** @description 入力に間違いがある */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description データベースが応答しない */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    find_related_api_v1_articles__article_id__related_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 記事の番号 */
+                article_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RelatedArticles"];
+                };
+            };
+            /** @description 記事がない */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             /** @description 入力に間違いがある */

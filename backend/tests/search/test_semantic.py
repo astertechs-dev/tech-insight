@@ -4,54 +4,18 @@ from datetime import UTC, datetime
 from threading import Event
 from typing import Any
 
-import numpy as np
 import pytest
-from conftest import AddArticle, FakeEmbedder
+from conftest import AddArticle, TitleEmbedder
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from techinsight.embedding import backfill
-from techinsight.embedding.embedder import Vector
-from techinsight.embedding.models import DIMENSIONS
-
-
-class TitleEmbedder(FakeEmbedder):
-    """どの質問とも、題名の先頭に書いた値だけ近いベクトルにする。"""
-
-    def __init__(self, name: str = "title") -> None:
-        super().__init__(name)
-        self.asked: list[str] = []
-
-    def embed_query(self, query: str) -> Vector:
-        self.asked.append(query)
-        return self._vector(1)
-
-    def embed_document(self, title: str, text: str) -> Vector:
-        self.computed.append(title)
-        return self._vector(float(title.split()[0]))
-
-    def _vector(self, similarity: float) -> Vector:
-        vector = np.zeros(DIMENSIONS, dtype=np.float32)
-        vector[:2] = similarity, np.sqrt(1 - similarity**2)
-        return vector
 
 
 @pytest.fixture
 def embedder() -> TitleEmbedder:
     return TitleEmbedder()
-
-
-@pytest.fixture
-def add(engine: Engine, embedder: FakeEmbedder, add_article: AddArticle) -> AddArticle:
-    """記事を加え、ベクトルも用意する。"""
-
-    def add(title: str, **given: Any) -> Any:
-        article = add_article(title=title, **given)
-        backfill.fill(sessionmaker(engine), embedder, Event())
-        return article
-
-    return add
 
 
 def search(client: TestClient, q: str = "質問", **params: str | int) -> dict[str, Any]:
@@ -65,10 +29,10 @@ def titles(found: dict[str, Any]) -> list[str]:
     return [item["article"]["title"] for item in found["items"]]
 
 
-def test_nearer_articles_come_first(client: TestClient, add: AddArticle) -> None:
-    add("0.702")
-    add("0.902")
-    add("0.802")
+def test_nearer_articles_come_first(client: TestClient, add_searchable: AddArticle) -> None:
+    add_searchable("0.702")
+    add_searchable("0.902")
+    add_searchable("0.802")
 
     found = search(client)
 
@@ -79,9 +43,11 @@ def test_nearer_articles_come_first(client: TestClient, add: AddArticle) -> None
     assert titles(search(client, page=2, per_page=2)) == ["0.702"]
 
 
-def test_articles_close_to_the_best_one_are_near(client: TestClient, add: AddArticle) -> None:
+def test_articles_close_to_the_best_one_are_near(
+    client: TestClient, add_searchable: AddArticle
+) -> None:
     for title in ("0.802", "0.797", "0.752", "0.747", "0.302"):
-        add(title)
+        add_searchable(title)
 
     found = search(client)
 
@@ -90,36 +56,42 @@ def test_articles_close_to_the_best_one_are_near(client: TestClient, add: AddArt
 
 
 def test_fewer_articles_are_near_when_all_are_about_equally_close(
-    client: TestClient, add: AddArticle
+    client: TestClient, add_searchable: AddArticle
 ) -> None:
     """いちばん近い記事と、いちばん遠い記事の差の 5 分の 1 までにする。"""
     for title in ("0.802", "0.782", "0.777", "0.702"):
-        add(title)
+        add_searchable(title)
 
     assert search(client)["near"] == {"count": 2, "threshold": 0.78}
 
 
-def test_short_article_does_not_decide_what_is_near(client: TestClient, add: AddArticle) -> None:
+def test_short_article_does_not_decide_what_is_near(
+    client: TestClient, add_searchable: AddArticle
+) -> None:
     """短い記事が飛び抜けて近くても、次に近い記事を基準にする。"""
-    add("0.902", content="あ" * 66 + "a")  # 199 バイト
-    add("0.802", content="あ" * 66 + "aa")
-    add("0.772")
-    add("0.302")
+    add_searchable("0.902", content="あ" * 66 + "a")  # 199 バイト
+    add_searchable("0.802", content="あ" * 66 + "aa")
+    add_searchable("0.772")
+    add_searchable("0.302")
 
     assert search(client)["near"] == {"count": 3, "threshold": 0.75}
 
 
-def test_short_article_is_near_when_it_is_the_only_one(client: TestClient, add: AddArticle) -> None:
-    add("0.802", content="短い本文")
-    add("0.377", content="長い本文" * 20)
+def test_short_article_is_near_when_it_is_the_only_one(
+    client: TestClient, add_searchable: AddArticle
+) -> None:
+    add_searchable("0.802", content="短い本文")
+    add_searchable("0.377", content="長い本文" * 20)
 
     assert search(client)["near"] == {"count": 1, "threshold": 0.75}
 
 
-def test_nothing_is_near_when_the_best_article_is_far(client: TestClient, add: AddArticle) -> None:
+def test_nothing_is_near_when_the_best_article_is_far(
+    client: TestClient, add_searchable: AddArticle
+) -> None:
     """近い記事がなくても、近い順の一覧は返す。"""
-    add("0.377")
-    add("0.302")
+    add_searchable("0.377")
+    add_searchable("0.302")
 
     found = search(client)
 
@@ -127,24 +99,24 @@ def test_nothing_is_near_when_the_best_article_is_far(client: TestClient, add: A
     assert titles(found) == ["0.377", "0.302"]
     assert {facet["count"] for facet in found["facets"]["categories"]} == {0}
 
-    add("0.382")
+    add_searchable("0.382")
     assert search(client)["near"] == {"count": 2, "threshold": 0.365}
 
 
-def test_filters_do_not_change_what_is_near(client: TestClient, add: AddArticle) -> None:
-    add("0.802", category="Backend")
-    add("0.772", category="Frontend", author="Sato")
-    add("0.302", category="Frontend", author="Suzuki")
+def test_filters_do_not_change_what_is_near(client: TestClient, add_searchable: AddArticle) -> None:
+    add_searchable("0.802", category="Backend")
+    add_searchable("0.772", category="Frontend", author="Sato")
+    add_searchable("0.302", category="Frontend", author="Suzuki")
 
     assert search(client, category="Frontend")["near"] == {"count": 1, "threshold": 0.75}
     assert search(client, author="Suzuki")["near"] == {"count": 0, "threshold": 0.75}
 
 
-def test_facets_count_only_near_articles(client: TestClient, add: AddArticle) -> None:
-    add("0.802", category="Backend", author="Sato")
-    add("0.792", category="Frontend", author="Sato")
-    add("0.782", category="Frontend", author="Suzuki")
-    add("0.702", category="Backend", author="Suzuki")
+def test_facets_count_only_near_articles(client: TestClient, add_searchable: AddArticle) -> None:
+    add_searchable("0.802", category="Backend", author="Sato")
+    add_searchable("0.792", category="Frontend", author="Sato")
+    add_searchable("0.782", category="Frontend", author="Suzuki")
+    add_searchable("0.702", category="Backend", author="Suzuki")
 
     facets = search(client, category="Frontend")["facets"]
 
@@ -156,12 +128,12 @@ def test_facets_count_only_near_articles(client: TestClient, add: AddArticle) ->
 
 
 def test_distribution_covers_every_article_even_when_filtered(
-    client: TestClient, add: AddArticle
+    client: TestClient, add_searchable: AddArticle
 ) -> None:
-    add("0.802", category="Backend")
-    add("0.801", category="Backend", content="長い本文" * 20)
-    add("0.797", category="Frontend")
-    add("0.782", category="Backend")
+    add_searchable("0.802", category="Backend")
+    add_searchable("0.801", category="Backend", content="長い本文" * 20)
+    add_searchable("0.797", category="Frontend")
+    add_searchable("0.782", category="Backend")
 
     assert search(client)["distribution"] == {
         "start": 0.78,
@@ -178,10 +150,12 @@ def test_distribution_covers_every_article_even_when_filtered(
     }
 
 
-def test_articles_with_the_same_content_are_shown_once(client: TestClient, add: AddArticle) -> None:
-    add("0.802", author="Sato", published_at=datetime(2025, 1, 1, tzinfo=UTC))
-    add("0.802", author="Suzuki", published_at=datetime(2025, 2, 1, tzinfo=UTC))
-    add("0.302")
+def test_articles_with_the_same_content_are_shown_once(
+    client: TestClient, add_searchable: AddArticle
+) -> None:
+    add_searchable("0.802", author="Sato", published_at=datetime(2025, 1, 1, tzinfo=UTC))
+    add_searchable("0.802", author="Suzuki", published_at=datetime(2025, 2, 1, tzinfo=UTC))
+    add_searchable("0.302")
 
     found = search(client)
 
@@ -194,7 +168,9 @@ def test_articles_with_the_same_content_are_shown_once(client: TestClient, add: 
     assert search(client, author="Sato")["items"][0]["article"]["author"] == "Sato"
 
 
-def test_new_and_edited_articles_are_found_at_once(client: TestClient, add: AddArticle) -> None:
+def test_new_and_edited_articles_are_found_at_once(
+    client: TestClient, add_searchable: AddArticle
+) -> None:
     given = {
         "title": "0.802",
         "content": "本文",
@@ -202,7 +178,7 @@ def test_new_and_edited_articles_are_found_at_once(client: TestClient, add: AddA
         "category": "Backend",
         "published_at": "2025-01-31T09:00:00+09:00",
     }
-    add("0.702")
+    add_searchable("0.702")
 
     article = client.post("/api/v1/articles", json=given).json()
     assert titles(search(client)) == ["0.802", "0.702"]
@@ -212,12 +188,12 @@ def test_new_and_edited_articles_are_found_at_once(client: TestClient, add: AddA
 
 
 def test_deleted_articles_do_not_affect_what_is_near(
-    client: TestClient, session: Session, add: AddArticle
+    client: TestClient, session: Session, add_searchable: AddArticle
 ) -> None:
     """記事を消した後も、そのベクトルは次の見直しまで残っている。"""
-    deleted = add("0.902")
-    add("0.802")
-    add("0.302")
+    deleted = add_searchable("0.902")
+    add_searchable("0.802")
+    add_searchable("0.302")
     session.delete(deleted)
     session.commit()
 
@@ -225,9 +201,9 @@ def test_deleted_articles_do_not_affect_what_is_near(
 
 
 def test_reports_articles_not_yet_computed(
-    client: TestClient, engine: Engine, add: AddArticle, add_article: AddArticle
+    client: TestClient, engine: Engine, add_searchable: AddArticle, add_article: AddArticle
 ) -> None:
-    add("0.802")
+    add_searchable("0.802")
     add_article(title="0.902")
     add_article(title="0.902", author="Suzuki")
 

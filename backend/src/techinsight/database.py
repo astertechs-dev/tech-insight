@@ -74,4 +74,15 @@ def get_session(request: Request) -> Iterator[Session]:
         yield session
 
 
+def get_snapshot(request: Request) -> Iterator[Session]:
+    """読むだけのリクエストに渡すセッション。何回に分けて読んでも、最初に読んだ時点の記事が見える。
+
+    途中でほかの人が書き込んでも、一覧と件数のような、1 つの応答に入れる値どうしが食い違わない。
+    """
+    snapshots: sessionmaker[Session] = request.app.state.snapshots
+    with snapshots() as session:
+        yield session
+
+
 SessionDep = Annotated[Session, Depends(get_session)]
+SnapshotDep = Annotated[Session, Depends(get_snapshot)]
