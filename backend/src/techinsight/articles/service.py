@@ -52,6 +52,11 @@ def update_article(session: Session, article_id: int, given: ArticleUpdate) -> A
     return _save(session, article)
 
 
+def delete_article(session: Session, article_id: int, version: int) -> None:
+    session.delete(_lock(session, article_id, version))
+    session.commit()
+
+
 def _lock(session: Session, article_id: int, version: int) -> Article:
     """ほかの書き込みを待たせてから、読んだときと同じ版かを確かめる。
 

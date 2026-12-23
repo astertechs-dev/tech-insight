@@ -13,6 +13,7 @@ from techinsight.articles.schemas import (
     ArticleListQuery,
     ArticlePage,
     ArticleUpdate,
+    Version,
 )
 from techinsight.database import SessionDep
 from techinsight.problems import describe
@@ -59,3 +60,12 @@ def update_article(
     session: SessionDep, article_id: ArticleId, given: ArticleUpdate
 ) -> ArticleDetail:
     return service.update_article(session, article_id, given)
+
+
+@router.delete(
+    "/{article_id}", summary="記事を削除する", status_code=204, responses=NOT_FOUND | CONFLICT
+)
+def delete_article(
+    session: SessionDep, article_id: ArticleId, version: Annotated[Version, Query()]
+) -> None:
+    service.delete_article(session, article_id, version)
