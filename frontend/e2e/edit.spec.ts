@@ -132,13 +132,15 @@ test("ほかの人が、同じところを先に直していたら、両方の�
   await expect(mine.nth(1).locator("mark")).toHaveText(["60 秒だけ"]);
   expect((await (await request.get(`/api/v1${path}`)).json()).version).toBe(2);
 
-  // キーボードだけで選べる。選んだものは、欄に入る
+  // キーボードだけで選べる。選んだものは欄に入り、次のところへ移る
   await tabTo(page, panel(page).getByRole("button", { name: "今の記事に合わせる" }).nth(1));
   await page.keyboard.press("Enter");
   await expect(title(page)).toHaveValue("ほかの人の題名");
+  await expect(panel(page).getByRole("heading", { name: "本文の 3 行目" })).toBeFocused();
   await tabTo(page, button(page, "両方を残す"));
   await page.keyboard.press("Enter");
   await expect(panel(page)).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "記事を編集" })).toBeFocused();
   await expect(body(page)).toHaveValue(
     CONTENT.replace("30 秒だけ待つ。", "ログが出てから待つ。\n60 秒だけ待つ。"),
   );
@@ -146,6 +148,39 @@ test("ほかの人が、同じところを先に直していたら、両方の�
   await button(page, "保存する").click();
   await expect(heading(page)).toHaveText("ほかの人の題名");
   await expect(reader(page)).toContainText("ログが出てから待つ。 60 秒だけ待つ。");
+});
+
+test("両方の内容を見せた後に、書き戻しても、ダブルクリックしても、欄の内容は思わぬものに変わらない", async ({
+  page,
+  request,
+  post,
+}) => {
+  const path = await post("切り替え", CONTENT);
+  await page.goto(`${path}/edit`);
+  await title(page).fill("切り替えの手順");
+  await body(page).fill(CONTENT.replace("30 秒", "60 秒"));
+  await saveByOther(request, path, {
+    title: "安全な切り替え",
+    content: CONTENT.replace("30 秒", "90 秒"),
+  });
+  await button(page, "保存する").click();
+  await expect(panel(page)).toBeFocused();
+
+  // 書き始めたときと同じ内容になるところを、通り過ぎる。カーソルの場所も変わらない
+  await title(page).press("End");
+  for (let i = 0; i < 5; i++) await page.keyboard.press("Backspace");
+  await expect(title(page)).toHaveValue("切り");
+  await body(page).press("Control+Home");
+  for (const key of ["ArrowDown", "ArrowDown", "Delete", "Delete", "3", "0", "0"]) {
+    await page.keyboard.press(key);
+  }
+  await expect(body(page)).toHaveValue(CONTENT.replace("30 秒", "300 秒"));
+
+  // 1 回目で選んだものが消え、2 回目は、同じ場所に来た次のボタンに当たる
+  await panel(page).getByRole("button", { name: "今の記事に合わせる" }).nth(1).dblclick();
+  await expect(title(page)).toHaveValue("安全な切り替え");
+  await expect(panel(page).getByRole("heading", { level: 3 })).toHaveText(["本文の 3 行目"]);
+  await expect(body(page)).toHaveValue(CONTENT.replace("30 秒", "300 秒"));
 });
 
 test("編集している間に記事が消されても、書いたものは残り、新しい記事として公開できる", async ({
