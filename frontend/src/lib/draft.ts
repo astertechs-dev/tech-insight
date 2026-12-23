@@ -69,8 +69,7 @@ export class DraftStore {
 
   private load(): Kept {
     try {
-      const draft = JSON.parse(window.localStorage.getItem(this.key) ?? "{}");
-      return { draft: { ...EMPTY_DRAFT, ...draft }, saved: true };
+      return { draft: parse(window.localStorage.getItem(this.key)), saved: true };
     } catch {
       return { draft: EMPTY_DRAFT, saved: false };
     }
@@ -84,6 +83,23 @@ export class DraftStore {
       return false;
     }
   }
+}
+
+/** ブラウザーに残っていたものを読み取る。読めなければ、何も残っていなかったものとする。 */
+function parse(text: string | null): Draft {
+  try {
+    return toDraft(JSON.parse(text ?? "{}"));
+  } catch {
+    return EMPTY_DRAFT;
+  }
+}
+
+/** 知らない項目や、文字ではない値は、書かれていないものとする。 */
+function toDraft(value: unknown): Draft {
+  const written = Object.entries(value ?? {}).filter(
+    ([field, text]) => field in EMPTY_DRAFT && typeof text === "string",
+  );
+  return { ...EMPTY_DRAFT, ...Object.fromEntries(written) };
 }
 
 /** API に送る形にする。 */

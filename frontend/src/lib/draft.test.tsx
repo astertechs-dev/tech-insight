@@ -84,6 +84,22 @@ describe("DraftStore", () => {
   });
 });
 
+describe("残っていたものが壊れているとき", () => {
+  it.each(["{", "null", "[]", '"文字"'])("%s なら、何も書いていないところから始める", (kept) => {
+    localStorage.setItem("draft:new", kept);
+
+    expect(new DraftStore("new").read()).toEqual({ draft: EMPTY_DRAFT, saved: true });
+  });
+
+  it("文字ではない項目と、知らない項目は捨てる", () => {
+    const kept = { ...WRITTEN, content: null, category: 3, slug: "x" };
+    localStorage.setItem("draft:new", JSON.stringify(kept));
+
+    const { draft } = new DraftStore("new").read();
+    expect(draft).toEqual({ ...WRITTEN, content: "", category: "" });
+  });
+});
+
 describe("toInput", () => {
   it("選んだ日時は、そのまま送る", () => {
     expect(toInput(WRITTEN)).toEqual(WRITTEN);
