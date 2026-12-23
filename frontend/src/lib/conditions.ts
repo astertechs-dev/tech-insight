@@ -13,8 +13,10 @@ export function parseConditions(params: Record<string, string | string[] | undef
   // 同じ名前が並んでいたら、最後の値を使う
   const read = (name: string) => [params[name]].flat().at(-1);
   const readText = (name: string, maxLength: number) => {
-    const text = read(name);
-    return text && text.length <= maxLength ? text : undefined;
+    const text = read(name)?.trim();
+    // API と同じように数える。length だと、𠮷 のような文字を 2 字と数えてしまう
+    const length = [...(text ?? "")].length;
+    return length > 0 && length <= maxLength && !text?.includes("\0") ? text : undefined;
   };
   const readInteger = (name: string, min: number, max: number) => {
     const value = Number(read(name));

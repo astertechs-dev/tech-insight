@@ -22,11 +22,18 @@ describe("parseConditions", () => {
   it.each([
     ...["0", "-1", "1.5", "abc", "", "100001"].map((page) => ({ page })),
     ...["1969", "2100", "2025.5", "今年", ""].map((year) => ({ year })),
-    ...["", "長".repeat(51)].map((category) => ({ category })),
-    ...["", "長".repeat(101)].map((author) => ({ author })),
+    ...["", " ", "a\0", "長".repeat(51)].map((category) => ({ category })),
+    ...["", "\u3000", "a\0", "長".repeat(101)].map((author) => ({ author })),
     { sort: "popular" },
   ])("API が受け付けない %j は、指定がないものとして扱う", (params) => {
     expect(parseConditions(params)).toEqual(initial);
+  });
+
+  it("API と同じように、名前の前後の空白を除く", () => {
+    expect(open("/?category=%20Backend&author=Sato%20")).toEqual({
+      ...initial,
+      ...{ category: "Backend", author: "Sato" },
+    });
   });
 
   it("同じ名前が並んでいたら、サーバーでもブラウザーでも、最後の値を使う", () => {
@@ -47,7 +54,7 @@ describe("hrefWith", () => {
     { sort: "oldest" },
     { page: 100_000 },
     { category: "AI/ML" },
-    { category: "長".repeat(50) },
+    { category: "𠮷".repeat(50) },
     { author: "佐藤 & 鈴木" },
     { author: "長".repeat(100) },
     { year: 1970 },
