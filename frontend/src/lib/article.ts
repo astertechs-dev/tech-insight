@@ -21,6 +21,12 @@ export function publishedOn(publishedAt: string): { month: string; day: string; 
   };
 }
 
+/** 日付と時刻の欄に入れる形の、日本時間の日時を答える。例: `2026-01-31T09:00` */
+export function forDateField(date: Date): string {
+  const jst = new Date(date.getTime() + 9 * 60 * 60_000);
+  return jst.toISOString().slice(0, 16);
+}
+
 /** そのままの文章か、目立たせるところを区切った文章 */
 export type MarkedText = string | TextPart[];
 

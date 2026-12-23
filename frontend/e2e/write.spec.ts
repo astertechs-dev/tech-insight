@@ -1,0 +1,226 @@
+import { expect, type Page } from "@playwright/test";
+import { expectAccessible } from "./accessibility";
+import { heading, link, reader, results, rows, tabTo, test, width } from "./support";
+
+const title = (page: Page) => page.getByRole("textbox", { name: "タイトル" });
+const body = (page: Page) => page.getByRole("textbox", { name: "本文" });
+const author = (page: Page) => page.getByRole("combobox", { name: "著者" });
+const category = (page: Page, name: string) => page.getByRole("radio", { name });
+const preview = (page: Page) => page.getByRole("region", { name: "読む人からの見え方" });
+const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+/** 欄のそばに出た、直してほしいこと */
+const mistakes = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll('[aria-invalid="true"]')].map(
+      (field) => document.getElementById(field.getAttribute("aria-describedby")!)?.textContent,
+    ),
+  );
+
+test("仕上がりを見ながら書いて公開すると、その記事が開き、一覧にも並ぶ", async ({
+  page,
+  discard,
+}) => {
+  await page.goto("/");
+  await link(page, "記事を書く").click();
+  await expect(page).toHaveURL("/articles/new");
+  await expect(page).toHaveTitle("記事を書く | TechInsight");
+  await expect(link(page, "記事を書く")).toHaveCount(0);
+
+  await expect(title(page)).toBeFocused(); // すぐに書き始められる
+  await page.keyboard.type("止めずにリリースする: 切り替えの手順");
+  await body(page).fill("## 流れ\n\n新しい版を**先に**起動する。\n\n```yaml\nreplicas: 3\n```");
+  await expect(preview(page).getByRole("heading", { name: "流れ" })).toBeVisible();
+  await expect(preview(page).locator("strong")).toHaveText("先に");
+  await expect(preview(page).getByRole("group", { name: "コード（yaml）" })).toBeVisible();
+  await author(page).fill("Mori");
+  await category(page, "DevOps").check();
+  await button(page, "公開する").click();
+
+  await expect(page).toHaveURL(/\/articles\/\d+$/);
+  discard(new URL(page.url()).pathname);
+  await expect(heading(page)).toHaveText("止めずにリリースする: 切り替えの手順");
+  await expect(reader(page).locator("strong")).toHaveText("先に");
+
+  // 「戻る」と、公開した内容の残った書く画面ではなく、その前の一覧に戻る
+  await page.goBack();
+  await expect(page).toHaveURL("/");
+  await expect(rows(page).first()).toHaveText("止めずにリリースする: 切り替えの手順");
+  await expect(results(page)).toContainText("1,001 件");
+
+  // 次の記事は、著者の名前だけが入ったところから書き始められる
+  await link(page, "記事を書く").click();
+  await expect(author(page)).toHaveValue("Mori");
+  await expect(title(page)).toHaveValue("");
+  await expect(body(page)).toHaveValue("");
+  await expect(category(page, "DevOps")).not.toBeChecked();
+});
+
+test("書きかけは、再読み込みしても、閉じて開き直しても残る", async ({ page, context }) => {
+  await page.goto("/articles/new");
+  await title(page).fill("書きかけの題名");
+  await body(page).fill("書きかけの本文");
+  await author(page).fill("Mori");
+  await category(page, "Frontend").check();
+  await page.getByRole("radio", { name: "選ぶ" }).check();
+  await page.getByLabel("選んだ日時").fill("2025-04-01T10:30");
+
+  await page.reload();
+  await expect(preview(page)).toHaveText("書きかけの本文");
+  await page.close();
+
+  const [first, second] = [await context.newPage(), await context.newPage()];
+  for (const tab of [first, second]) {
+    await tab.goto("/articles/new");
+    await expect(title(tab)).toHaveValue("書きかけの題名");
+    await expect(body(tab)).toHaveValue("書きかけの本文");
+    await expect(author(tab)).toHaveValue("Mori");
+    await expect(category(tab, "Frontend")).toBeChecked();
+    await expect(tab.getByLabel("選んだ日時")).toHaveValue("2025-04-01T10:30");
+  }
+
+  // 2 つのタブで開いても、後から書いたほうが、先に書いたものを消すことはない
+  await title(first).fill("書き直した題名");
+  await expect(title(second)).toHaveValue("書き直した題名");
+  await body(second).fill("書き足した本文");
+  await expect(body(first)).toHaveValue("書き足した本文");
+  await expect(title(first)).toHaveValue("書き直した題名");
+});
+
+test("すべて消しても、次に何かを書くまでは、元に戻せる", async ({ page }) => {
+  await page.goto("/articles/new");
+  await expect(button(page, "すべて消す")).toHaveCount(0); // 消すものがない
+  await title(page).fill("題名");
+  await category(page, "Backend").check();
+
+  await button(page, "すべて消す").press("Enter");
+  await expect(title(page)).toHaveValue("");
+  await expect(category(page, "Backend")).not.toBeChecked();
+  await expect(button(page, "消したものを元に戻す")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(title(page)).toHaveValue("題名");
+  await expect(category(page, "Backend")).toBeChecked();
+
+  await button(page, "すべて消す").click();
+  await title(page).fill("別の題名");
+  await expect(button(page, "消したものを元に戻す")).toHaveCount(0);
+  await page.reload();
+  await expect(title(page)).toHaveValue("別の題名");
+});
+
+test("足りない項目があれば、それぞれの欄のそばで伝え、最初の欄へ移る", async ({ page }) => {
+  await page.goto("/articles/new");
+  await body(page).fill("本文");
+  await page.getByRole("radio", { name: "選ぶ" }).check();
+  await page.getByLabel("選んだ日時").fill("");
+  await button(page, "公開する").click();
+
+  await expect(title(page)).toBeFocused();
+  await expect(title(page)).toHaveAccessibleDescription("入力してください");
+  const texts = ["入力してください", "入力してください", "選んでください", "日時を選んでください"];
+  expect(await mistakes(page)).toEqual(texts);
+  await expectAccessible(page);
+
+  // 直したところから、消えていく
+  await page.keyboard.type("題名");
+  await expect.poll(() => mistakes(page)).toEqual(texts.slice(1));
+  await category(page, "Backend").check();
+  await expect.poll(() => mistakes(page)).toEqual(["入力してください", "日時を選んでください"]);
+  await button(page, "公開する").click();
+  await expect(author(page)).toBeFocused();
+});
+
+test("API から返事がなければ理由を伝え、書いたものを残す", async ({ page, discard }) => {
+  await page.goto("/articles/new");
+  await title(page).fill("題名");
+  await body(page).fill("本文");
+  await author(page).fill("Mori");
+  await category(page, "Backend").check();
+  await page.route("**/api/v1/articles", (route) => route.abort());
+  await button(page, "公開する").click();
+
+  const form = page.getByRole("main");
+  await expect(form.getByRole("alert")).toContainText("API から返事がありません");
+  await expect(button(page, "公開する")).toBeFocused();
+  await expect(body(page)).toHaveValue("本文");
+  await expect(body(page)).toBeEditable();
+
+  await page.unroute("**/api/v1/articles");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/articles\/\d+$/);
+  discard(new URL(page.url()).pathname);
+});
+
+test("左右に並ばない画面では、書くことと、見え方を見ることを切り替える", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/articles/new");
+  const [source, result] = [
+    page.getByRole("radio", { name: "書く" }),
+    page.getByRole("radio", { name: "見え方" }),
+  ];
+  await body(page).fill("## 見出し\n\n本文");
+  await expect(preview(page)).toBeHidden();
+  await result.check();
+  await expect(preview(page).getByRole("heading", { name: "見出し" })).toBeVisible();
+  await expect(body(page)).toBeHidden();
+  expect(await width(page)).toBe(320);
+  await source.check();
+  await body(page).fill("");
+
+  // 見え方を見ているときに、本文の間違いが分かったら、書くほうに戻す
+  await title(page).fill("題名");
+  await result.check();
+  await button(page, "公開する").click();
+  await expect(body(page)).toBeFocused();
+  await expect(source).toBeChecked();
+  expect(await width(page)).toBe(320);
+
+  // 文字を 2 倍に拡大しても、横にはみ出さない
+  await page.addStyleTag({ content: "html { font-size: 200% }" });
+  expect(await width(page)).toBe(320);
+});
+
+test("キーボードだけで、題名から公開まで進める", async ({ page, discard }) => {
+  let posts = 0;
+  page.on("request", (request) => request.method() === "POST" && posts++);
+  await page.goto("/articles/new");
+  await expect(title(page)).toBeFocused();
+  await page.keyboard.type("題名");
+  await page.keyboard.press("Enter"); // 改行も、公開もしない
+  await tabTo(page, body(page));
+  await page.keyboard.type("本文");
+  await tabTo(page, author(page));
+  await page.keyboard.type("Sato");
+  await page.keyboard.press("Enter"); // ここでも、まだ公開しない
+  await tabTo(page, category(page, "AI/ML"));
+  await page.keyboard.press("ArrowRight");
+  await expect(category(page, "Backend")).toBeChecked();
+  await tabTo(page, button(page, "公開する"));
+  expect(posts).toBe(0);
+  await page.keyboard.press("Enter");
+
+  await expect(heading(page)).toHaveText("題名");
+  discard(new URL(page.url()).pathname);
+});
+
+test("書きかけを残せないブラウザーでは、閉じると消えることを伝える", async ({ page }) => {
+  await page.addInitScript(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException("いっぱい", "QuotaExceededError");
+    };
+  });
+  await page.goto("/articles/new");
+  await title(page).fill("題名");
+
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("書きかけを残せません");
+  await expect(title(page)).toHaveValue("題名");
+});
+
+test("JavaScript が動くまでは、書いたものが消えないように、書けないままにしておく", async ({
+  page,
+}) => {
+  await page.route("**/_next/static/**/*.js", (route) => route.abort());
+  await page.goto("/articles/new");
+
+  await expect(title(page)).toBeDisabled();
+  await expect(category(page, "Backend")).toBeDisabled();
+});

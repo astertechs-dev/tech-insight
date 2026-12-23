@@ -22,6 +22,14 @@ const PAGES: [name: string, path: string, prepare?: (page: Page) => Promise<void
     "/articles/940",
     (page) => page.setViewportSize({ width: 1440, height: 500 }),
   ],
+  [
+    "記事を書いている画面",
+    "/articles/new",
+    async (page) => {
+      await page.getByRole("textbox", { name: "本文" }).fill("## 流れ\n\n新しい版を先に起動する");
+      await expect(page.getByRole("heading", { name: "流れ" })).toBeVisible();
+    },
+  ],
   ["ない URL を開いた画面", "/nothing"],
 ];
 

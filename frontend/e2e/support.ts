@@ -1,26 +1,31 @@
 import { expect, test as base, type Locator, type Page } from "@playwright/test";
 
 type Fixtures = {
-  /** 記事を投稿し、その URL を答える。ほかのテストは 1,000 件を前提にしているので、終わったら消す */
+  /** 記事の URL を渡すと、終わったら消す。ほかのテストは、1,000 件を前提にしている */
+  discard: (path: string) => void;
+  /** 記事を投稿し、その URL を答える。終わったら消す */
   post: (title: string, content: string) => Promise<string>;
 };
 
 export const test = base.extend<Fixtures>({
-  post: async ({ request }, provide) => {
-    const others = { author: "Tanaka", category: "DevOps", published_at: "2020-01-01T09:00" };
+  discard: async ({ request }, provide) => {
     const paths: string[] = [];
+    await provide((path) => void paths.push(path));
+    for (const path of paths) {
+      const { version } = await (await request.get(`/api/v1${path}`)).json();
+      await request.delete(`/api/v1${path}?version=${version}`);
+    }
+  },
+  post: async ({ request, discard }, provide) => {
+    const others = { author: "Tanaka", category: "DevOps", published_at: "2020-01-01T09:00" };
     await provide(async (title, content) => {
       const response = await request.post("/api/v1/articles", {
         data: { title, content, ...others },
       });
       const path = `/articles/${(await response.json()).id}`;
-      paths.push(path);
+      discard(path);
       return path;
     });
-    for (const path of paths) {
-      const { version } = await (await request.get(`/api/v1${path}`)).json();
-      await request.delete(`/api/v1${path}?version=${version}`);
-    }
   },
 });
 
