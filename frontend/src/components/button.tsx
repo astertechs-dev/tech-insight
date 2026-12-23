@@ -2,7 +2,10 @@ import type { ComponentProps } from "react";
 
 type Look = "primary" | "plain";
 
-const LOOK_CLASSES: Record<Look, string> = {
+export const BUTTON_CLASSES =
+  "inline-flex min-h-control items-center justify-center gap-2 rounded-control text-ui font-bold whitespace-nowrap";
+
+export const LOOK_CLASSES: Record<Look, string> = {
   primary: "bg-action text-on-action hover:bg-action/86",
   plain: "bg-control inset-ring inset-ring-line hover:inset-ring-line-strong",
 };
@@ -18,7 +21,7 @@ export function Button({ look = "plain", square, className = "", ...props }: But
   return (
     <button
       type="button"
-      className={`inline-flex min-h-control items-center justify-center gap-2 rounded-control text-ui font-bold whitespace-nowrap ${square ? "w-control flex-none" : "px-3.5"} ${LOOK_CLASSES[look]} ${className}`}
+      className={`${BUTTON_CLASSES} ${LOOK_CLASSES[look]} ${square ? "w-control flex-none" : "px-3.5"} ${className}`}
       {...props}
     />
   );
