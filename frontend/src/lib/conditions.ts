@@ -24,5 +24,7 @@ export function toHref({ sort, page }: Conditions): string {
   const params = new URLSearchParams();
   if (sort !== "newest") params.set("sort", sort);
   if (page !== 1) params.set("page", String(page));
-  return params.size > 0 ? `/?${params}` : "/";
+
+  const query = params.toString();
+  return query ? `/?${query}` : "/";
 }
