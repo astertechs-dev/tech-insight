@@ -3,7 +3,8 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ArticleFacets } from "@/lib/api/schema";
 import { type Conditions, parseConditions } from "@/lib/conditions";
-import { Filters } from "./filters";
+import { CategoryStrip } from "./category-strip";
+import { FilterBar } from "./filter-bar";
 
 const facets: ArticleFacets = {
   categories: [
@@ -22,15 +23,23 @@ const facets: ArticleFacets = {
 
 afterEach(() => window.history.replaceState(null, "", "/"));
 
-function renderFilters(chosen: Partial<Conditions> = {}, shown = facets) {
-  const { rerender } = render(
-    <Filters facets={shown} conditions={{ sort: "newest", page: 1, ...chosen }} />,
+/** 絞り込みに使う部品を、まとめて描く。 */
+function filters(facets: ArticleFacets, conditions: Conditions) {
+  return (
+    <>
+      <CategoryStrip categories={facets.categories} conditions={conditions} />
+      <FilterBar facets={facets} conditions={conditions} />
+    </>
   );
+}
+
+function renderFilters(chosen: Partial<Conditions> = {}, shown = facets) {
+  const { rerender } = render(filters(shown, { sort: "newest", page: 1, ...chosen }));
 
   /** 変わった URL の条件と、新しく受け取った件数で描き直す。 */
   function redraw(shown = facets) {
     const params = Object.fromEntries(new URLSearchParams(window.location.search));
-    rerender(<Filters facets={shown} conditions={parseConditions(params)} />);
+    rerender(filters(shown, parseConditions(params)));
   }
 
   /** リンクを押し、実際の画面と同じように描き直す。 */
@@ -41,12 +50,12 @@ function renderFilters(chosen: Partial<Conditions> = {}, shown = facets) {
   return { choose, redraw };
 }
 
-const categories = () => within(screen.getByRole("list", { name: "カテゴリ" }));
+const categories = () => within(screen.getByRole("group", { name: "カテゴリ" }));
 const chosenGroup = () => screen.getByRole("group", { name: "選んでいる絞り込み" });
 const chosen = () => within(chosenGroup());
 const link = (name: string | RegExp) => screen.getByRole("link", { name, hidden: true });
 
-describe("Filters", () => {
+describe("絞り込み", () => {
   it("選択肢ごとの件数を見せ、選ぶとその条件を加える", () => {
     renderFilters({ sort: "oldest", page: 3 });
 
@@ -118,7 +127,7 @@ describe("Filters", () => {
       await choose(categories().getByRole("link", { name: /^AI\/ML/ }));
 
       expect(categories().queryByRole("link", { name: /^AI\/ML/ })).not.toBeInTheDocument();
-      expect(screen.getByRole("group", { name: "絞り込み" })).toHaveFocus();
+      expect(screen.getByRole("group", { name: "カテゴリ" })).toHaveFocus();
     });
 
     it("外した著者が 0 件で、著者の一覧ごとなくなったとき", async () => {
@@ -147,14 +156,12 @@ describe("Filters", () => {
   });
 
   it("選択肢がないものは出さない", () => {
-    render(
-      <Filters
-        facets={{ categories: [], authors: [], years: [{ name: "2025", count: 0 }] }}
-        conditions={{ year: 2025, sort: "newest", page: 1 }}
-      />,
+    renderFilters(
+      { year: 2025 },
+      { categories: [], authors: [], years: [{ name: "2025", count: 0 }] },
     );
 
-    expect(screen.queryByRole("list", { name: "カテゴリ" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "カテゴリ" })).not.toBeInTheDocument();
     expect(screen.queryByText("著者")).not.toBeInTheDocument();
     expect(screen.getByText("公開した年")).toBeVisible();
   });
