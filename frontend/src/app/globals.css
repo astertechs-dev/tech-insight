@@ -33,6 +33,12 @@
   --color-danger: light-dark(#b4232b, #ff8f92);
   --color-brand: light-dark(#e8590c, #e68100);
 
+  /* 記事のカテゴリを見分ける色。ほかの意味には使わない */
+  --color-ai: light-dark(#a3195b, #c32e85);
+  --color-backend: light-dark(#1f5fe0, #538bf5);
+  --color-devops: light-dark(#00a37a, #2eb184);
+  --color-frontend: light-dark(#e8590c, #e68100);
+
   /* 書体。太さは 3 つだけを読み込んでいる */
   --font-*: initial;
   --font-sans: "LINE Seed JP", "Hiragino Sans", "Noto Sans JP", sans-serif;
@@ -46,16 +52,32 @@
   --leading-*: initial;
   --tracking-*: initial;
 
+  --text-head: clamp(1.5rem, 1.3rem + 0.7vw, 1.875rem);
+  --text-head--line-height: 1.3;
+  --text-head--letter-spacing: -0.03em;
+  --text-head--font-weight: 800;
+
   --text-verdict: clamp(1.25rem, 1.1rem + 0.6vw, 1.5rem);
   --text-verdict--line-height: 1.35;
   --text-verdict--letter-spacing: -0.02em;
   --text-verdict--font-weight: 800;
+
+  --text-row: 1.0625rem;
+  --text-row--line-height: 1.4;
+  --text-row--letter-spacing: -0.012em;
+  --text-row--font-weight: 700;
 
   --text-body: 0.9375rem;
   --text-body--line-height: 1.6;
 
   --text-ui: 0.875rem;
   --text-ui--line-height: 1.5;
+
+  --text-data: 0.8125rem;
+  --text-data--line-height: 1.5;
+
+  --text-tiny: 0.6875rem;
+  --text-tiny--line-height: 1;
 
   /* 画面の左右の余白と、押せるものの高さ */
   --spacing-gutter: clamp(1rem, 2.4vw, 2rem);

@@ -21,7 +21,12 @@ export function Answer<T>({ query, children }: AnswerProps<T>) {
   return (
     <div tabIndex={-1} className="outline-none">
       {failed && lastError ? (
-        <Failure reason={lastError.reason} onRetry={() => refetch()} retrying={isFetching} />
+        <Failure
+          reason={lastError.reason}
+          onRetry={() => refetch()}
+          retrying={isFetching}
+          className="mt-4"
+        />
       ) : (
         children(data)
       )}
