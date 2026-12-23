@@ -1,3 +1,8 @@
+/** 最後のページ。1 件もなければ 0 */
+export function lastPageOf({ total, per_page }: { total: number; per_page: number }): number {
+  return Math.ceil(total / per_page);
+}
+
 /**
  * 移動先として見せるページを答える。最初、今の前後、最後だけを残し、飛ばしたところは `"skip"` にする。
  *
