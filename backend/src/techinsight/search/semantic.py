@@ -4,24 +4,20 @@
 """
 
 from collections.abc import Iterable, Sequence
-from typing import Any
 from unicodedata import normalize
 
-from sqlalchemy import ARRAY, ColumnElement, Integer, Subquery, Uuid, any_, func, literal, select
-from sqlalchemy.dialects.postgresql import distinct_on
+from sqlalchemy import ARRAY, Integer, Subquery, Uuid, any_, func, literal, select
 from sqlalchemy.orm import Session
 
 from techinsight.articles.models import Article, Category
-from techinsight.articles.queries import SAME_CONTENT, SUMMARY, conditions, count_facets
-from techinsight.articles.schemas import ArticleSummary
+from techinsight.articles.queries import conditions, count_facets
 from techinsight.embedding.embedder import Embedder, Vector
-from techinsight.embedding.models import ArticleVector
 from techinsight.embedding.store import find_missing
+from techinsight.search.ranking import list_nearest, score, select_newest
 from techinsight.search.schemas import (
     CategoryCounts,
     Distribution,
     Near,
-    SemanticHit,
     SemanticQuery,
     SemanticResults,
 )
@@ -42,7 +38,7 @@ def search_by_meaning(
 ) -> SemanticResults:
     # 全角の英数字や半角カナで尋ねても、同じ結果になるようにする
     question = embedder.embed_query(normalize("NFKC", query.q))
-    scored, newest = _score(embedder.name, question), _newest(query)
+    scored, newest = _score(embedder.name, question), select_newest(*conditions(query))
     counts = _count(session, scored, newest)
 
     # 境目は、絞り込む前のすべての記事で決める。絞り込みで、同じ記事の扱いが変わらないようにする
@@ -53,7 +49,9 @@ def search_by_meaning(
         select(scored.c.content_key).where(scored.c.step >= near_from)
     ).all()
     return SemanticResults(
-        items=_page(session, query, scored, newest),
+        items=list_nearest(
+            session, scored, newest, query.per_page, offset=(query.page - 1) * query.per_page
+        ),
         total=sum(count for *_, count in counts),
         page=query.page,
         per_page=query.per_page,
@@ -73,30 +71,14 @@ def search_by_meaning(
 
 
 def _score(model: str, question: Vector) -> Subquery:
-    """記事の内容ごとに、質問との近さを計算する。"""
-    similarity: ColumnElement[float] = 1 - ArticleVector.embedding.cosine_distance(question)
-    article = select(Article).where(Article.content_key == ArticleVector.content_key)
-    return (
-        select(
-            ArticleVector.content_key,
-            similarity.label("similarity"),
-            func.floor(similarity / STEP).cast(Integer).label("step"),
-            article.where(func.octet_length(Article.content) < SHORT_BYTES).exists().label("short"),
-        )
-        .where(ArticleVector.model == model, article.exists())
-        .subquery()
-    )
-
-
-def _newest(query: SemanticQuery) -> Subquery:
-    """絞り込みに合う記事を選び、題名も本文も同じものは、いちばん新しい 1 件にまとめる。"""
-    return (
-        select(Article.id, Article.content_key, Article.published_at, Article.category_id)
-        .where(*conditions(query))
-        .ext(distinct_on(Article.content_key))
-        .order_by(Article.content_key, Article.published_at.desc(), Article.id.desc())
-        .subquery()
-    )
+    """近さのほかに、近さの段と、本文が短いかどうかも調べる。"""
+    scored = score(model, question)
+    article = select(Article).where(Article.content_key == scored.c.content_key)
+    return select(
+        scored,
+        func.floor(scored.c.similarity / STEP).cast(Integer).label("step"),
+        article.where(func.octet_length(Article.content) < SHORT_BYTES).exists().label("short"),
+    ).subquery()
 
 
 def _count(session: Session, scored: Subquery, newest: Subquery) -> Sequence[Count]:
@@ -135,34 +117,3 @@ def _distribution(counts: Sequence[Count], lowest: int, highest: int) -> Distrib
 
 def _similarity(step: int) -> float:
     return round(step * STEP, 3)
-
-
-def _page(
-    session: Session, query: SemanticQuery, scored: Subquery, newest: Subquery
-) -> list[SemanticHit]:
-    page = (
-        select(newest.c.id, newest.c.published_at, scored.c.similarity)
-        .join(scored, scored.c.content_key == newest.c.content_key)
-        .order_by(*_order(scored.c.similarity, newest.c))
-        .limit(query.per_page)
-        .offset((query.page - 1) * query.per_page)
-        .subquery()
-    )
-    rows = session.execute(
-        select(*SUMMARY, page.c.similarity, SAME_CONTENT)
-        .join(page, page.c.id == Article.id)
-        .join(Article.category)
-        .order_by(*_order(page.c.similarity, page.c))
-    )
-    return [
-        SemanticHit(
-            article=ArticleSummary.model_validate(row),
-            same_content=row.same_content,
-            similarity=row.similarity,
-        )
-        for row in rows
-    ]
-
-
-def _order(similarity: ColumnElement[float], article: Any) -> tuple[ColumnElement[Any], ...]:
-    return similarity.desc(), article.published_at.desc(), article.id.desc()
