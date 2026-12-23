@@ -10,11 +10,6 @@
   line-break: strict;
   overflow-wrap: anywhere;
 
-  /* 記事の上に留まる帯に、移った先が隠れないようにする */
-  * {
-    scroll-margin-top: 4.5rem;
-  }
-
   > * + * {
     margin-top: 1.05em;
   }

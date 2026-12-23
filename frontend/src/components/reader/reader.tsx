@@ -46,7 +46,8 @@ export function Reader({ id, conditions }: ReaderProps) {
     >
       <PageTitle name={title} />
       <Band id={id} spot={spot} conditions={conditions} />
-      <div className="@container px-gutter pt-6.5 pb-14">
+      {/* 上に留まる帯に、移った先が隠れないようにする */}
+      <div className="@container px-gutter pt-6.5 pb-14 **:scroll-mt-18">
         <div className="@3xl:grid @3xl:grid-cols-[minmax(0,1fr)_14.5rem] @3xl:items-start @3xl:gap-x-8">
           <Answer query={articleQuery(id)}>
             {(article) => {

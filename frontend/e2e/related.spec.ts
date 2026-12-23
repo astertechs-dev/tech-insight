@@ -113,6 +113,21 @@ test("狭い画面では本文の下に並び、「戻る」と、選んだと�
   expect(Math.abs((await top(row)) - height)).toBeLessThan(2);
 });
 
+test("下から Shift+Tab で戻っても、選んでいる記事が、上に留まる帯に隠れない", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 400 });
+  await page.goto("/articles/940");
+  const articles = await related(page).getByRole("listitem").all();
+  await articles.at(-1)!.getByRole("link").focus();
+  const band = await link(page, "記事を閉じる").boundingBox();
+  expect(band!.y).toBeLessThan(10); // 上に留まっている
+
+  for (const article of articles.reverse()) {
+    await expect(article.getByRole("link")).toBeFocused();
+    expect(await top(article)).toBeGreaterThan(band!.y + band!.height);
+    await page.keyboard.press("Shift+Tab");
+  }
+});
+
 test("近い記事から戻ったあと、帯のボタンで前後へ移って戻っても、現在地はボタンに残る", async ({
   page,
 }) => {
