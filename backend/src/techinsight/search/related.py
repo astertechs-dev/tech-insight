@@ -2,7 +2,7 @@
 
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from techinsight.articles.models import Article
@@ -11,6 +11,7 @@ from techinsight.articles.schemas import ArticleSummary
 from techinsight.articles.service import ArticleNotFoundError
 from techinsight.embedding.embedder import Embedder
 from techinsight.embedding.models import ArticleVector
+from techinsight.embedding.store import find_missing
 from techinsight.search.ranking import list_nearest, score, select_newest
 from techinsight.search.schemas import RelatedArticles, SemanticHit
 
@@ -24,9 +25,21 @@ def find_related(session: Session, embedder: Embedder, article_id: int) -> Relat
     content_key = session.scalar(select(Article.content_key).where(Article.id == article_id))
     if content_key is None:
         raise ArticleNotFoundError
+    same_content = (Article.content_key == content_key, Article.id != article_id)
+    rows = session.execute(
+        select(*SUMMARY)
+        .join(Article.category)
+        .where(*same_content)
+        .order_by(Article.published_at.desc(), Article.id.desc())
+        .limit(SAME_CONTENT_LIMIT)
+    )
     return RelatedArticles(
         similar=_find_similar(session, embedder.name, content_key),
-        same_content=_find_same_content(session, article_id, content_key),
+        same_content=[ArticleSummary.model_validate(row) for row in rows],
+        same_content_total=session.scalars(
+            select(func.count()).select_from(Article).where(*same_content)
+        ).one(),
+        pending=len(find_missing(session, embedder.name)),
     )
 
 
@@ -41,16 +54,3 @@ def _find_similar(session: Session, model: str, content_key: UUID) -> list[Seman
     others = select_newest(Article.content_key != content_key)
     nearest = list_nearest(session, score(model, vector), others, SIMILAR_LIMIT)
     return [hit for hit in nearest if hit.similarity >= SIMILAR_FLOOR]
-
-
-def _find_same_content(
-    session: Session, article_id: int, content_key: UUID
-) -> list[ArticleSummary]:
-    rows = session.execute(
-        select(*SUMMARY)
-        .join(Article.category)
-        .where(Article.content_key == content_key, Article.id != article_id)
-        .order_by(Article.published_at.desc(), Article.id.desc())
-        .limit(SAME_CONTENT_LIMIT)
-    )
-    return [ArticleSummary.model_validate(row) for row in rows]

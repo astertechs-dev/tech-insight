@@ -51,6 +51,7 @@ def test_same_content_is_listed_separately(client: TestClient, add_searchable: A
     found = find_related(client, article.id)
 
     assert [item["author"] for item in found["same_content"]] == ["Tanaka", "Suzuki"]
+    assert found["same_content_total"] == 2
     assert titles(found) == ["0.902"]
 
 
@@ -76,17 +77,31 @@ def test_at_most_five_similar_articles_are_listed(
     assert titles(find_related(client, article.id)) == ["0.96", "0.95", "0.94", "0.93", "0.92"]
 
 
-def test_similar_is_empty_until_the_vector_is_computed(
-    client: TestClient, add_article: AddArticle, add_searchable: AddArticle
+def test_at_most_twenty_articles_with_the_same_content_are_listed(
+    client: TestClient, add_article: AddArticle
 ) -> None:
-    add_searchable("0.902")
-    article = add_article(title="1")
-    add_article(title="1", author="Suzuki")
+    article = add_article()
+    for _ in range(21):
+        add_article()
 
     found = find_related(client, article.id)
 
-    assert found["similar"] == []
+    assert (len(found["same_content"]), found["same_content_total"]) == (20, 21)
+
+
+def test_tells_that_some_vectors_are_not_computed_yet(
+    client: TestClient, add_article: AddArticle, add_searchable: AddArticle
+) -> None:
+    computed = add_searchable("0.902")
+    waiting = add_article(title="1")
+    add_article(title="1", author="Suzuki")
+
+    found = find_related(client, waiting.id)
+    assert (found["similar"], found["pending"]) == ([], 1)
     assert [item["author"] for item in found["same_content"]] == ["Suzuki"]
+
+    found = find_related(client, computed.id)
+    assert (found["similar"], found["pending"]) == ([], 1)
 
 
 def test_article_that_does_not_exist(client: TestClient) -> None:
