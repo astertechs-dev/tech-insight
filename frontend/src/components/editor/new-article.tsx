@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useSyncExternalStore } from "react";
 import { postArticle } from "@/lib/api/mutations";
-import { toInput } from "@/lib/draft";
+import { toInput, UNREAD } from "@/lib/draft";
 import { Button, BUTTON_CLASSES, LOOK_CLASSES } from "../button";
 import { useDraftStore } from "../draft-provider";
 import { Main } from "../main";
@@ -16,8 +16,8 @@ import { ArticleForm } from "./article-form";
 /** 新しい記事を書いて、公開する画面。 */
 export function NewArticle() {
   const store = useDraftStore("new");
-  const writing = useSyncExternalStore(store.watch, store.read, () => undefined);
-  const { draft, cleared, saved, sending = false, refusal, published } = writing ?? {};
+  const writing = useSyncExternalStore(store.watch, store.read, () => UNREAD);
+  const { draft, cleared, saved, sending, refusal, published, watched } = writing;
   const router = useRouter();
   const client = useQueryClient();
 
@@ -36,7 +36,7 @@ export function NewArticle() {
     });
   }
 
-  const started = draft && (draft.title || draft.content || draft.category || draft.published_at);
+  const started = draft.title || draft.content || draft.category || draft.published_at;
 
   return (
     <Main shape="writing">
@@ -44,14 +44,14 @@ export function NewArticle() {
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div>
           <h1 className="text-head">記事を書く</h1>
-          {saved === false ? (
+          {saved ? (
+            <p className="mt-1 text-ui text-ink-faint">
+              書きかけは、このブラウザーに自動で残ります。
+            </p>
+          ) : (
             <p role="alert" className="mt-1 flex items-center gap-1.5 text-ui text-danger">
               <CircleAlert size={15} aria-hidden className="flex-none" />
               このブラウザーには、書きかけを残せません。閉じると消えます。
-            </p>
-          ) : (
-            <p className="mt-1 text-ui text-ink-faint">
-              書きかけは、このブラウザーに自動で残ります。
             </p>
           )}
         </div>
@@ -72,6 +72,7 @@ export function NewArticle() {
       </div>
       <ArticleForm
         draft={draft}
+        ready={watched}
         onChange={(changes) => store.write(changes)}
         refusal={refusal}
         sending={sending}

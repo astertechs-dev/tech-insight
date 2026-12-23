@@ -9,8 +9,9 @@ import { DateField } from "./date-field";
 import { TitleField } from "./title-field";
 
 type ArticleFormProps = {
-  /** 残しておいた書きかけを読み終えるまでは `undefined`。それまでは書けない */
-  draft: Draft | undefined;
+  draft: Draft;
+  /** 書いたものを、画面に映せるようになったか。それまでに書くと消えるので、書けないようにする */
+  ready: boolean;
   onChange: (changes: Partial<Draft>) => void;
   refusal: Refusal | undefined;
   /** 送っている間は、書き換えられない */
@@ -19,15 +20,22 @@ type ArticleFormProps = {
 };
 
 /** 記事の項目を書く欄。間違いは、API が返した理由を、その項目のすぐ下に出す。 */
-export function ArticleForm({ draft, onChange, refusal, sending, onSubmit }: ArticleFormProps) {
+export function ArticleForm({
+  draft,
+  ready,
+  onChange,
+  refusal,
+  sending,
+  onSubmit,
+}: ArticleFormProps) {
   const form = useRef<HTMLFormElement>(null);
   const [side, setSide] = useState<Side>("source");
-  const locked = !draft || sending;
-  const { title, content, author, category, published_at } = draft ?? EMPTY_DRAFT;
+  const locked = !ready || sending;
+  const { title, content, author, category, published_at } = draft;
 
   /** 直してほしいこと。その項目を書き換えたら、出すのをやめる */
   function mistakeIn(field: keyof Draft): string | undefined {
-    if (!refusal || draft?.[field] !== refusal.sent[field]) return undefined;
+    if (!refusal || draft[field] !== refusal.sent[field]) return undefined;
     return refusal.reason.errors.find((error) => error.field === field)?.message;
   }
   const general = refusal?.reason.errors.every(({ field }) => !(field in EMPTY_DRAFT));
@@ -40,7 +48,6 @@ export function ArticleForm({ draft, onChange, refusal, sending, onSubmit }: Art
   }
 
   // 開いたら、すぐに題名から書けるようにする。もうほかのものを操作していたら、そのままにする
-  const ready = draft !== undefined;
   useEffect(() => {
     if (ready && document.activeElement === document.body) {
       form.current?.querySelector("textarea")?.focus({ preventScroll: true });
@@ -49,13 +56,13 @@ export function ArticleForm({ draft, onChange, refusal, sending, onSubmit }: Art
 
   // 断られたら、また書けるようになったところで、最初の間違いへ移る
   useEffect(() => {
-    if (sending || !refusal) return;
+    if (locked || !refusal) return;
     form.current
       ?.querySelector<HTMLElement>(
         ':is(input, textarea)[aria-invalid="true"], fieldset[aria-invalid="true"] input',
       )
       ?.focus();
-  }, [sending, refusal]);
+  }, [locked, refusal]);
 
   return (
     <form

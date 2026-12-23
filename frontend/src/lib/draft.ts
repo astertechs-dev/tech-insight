@@ -34,6 +34,17 @@ export type Writing = Kept & {
   refusal?: Refusal;
   /** 公開した記事の番号 */
   published?: number;
+  /** 書いたものを映す画面があるか。画面が開いても、映せるようになるまでには、わずかな間がある */
+  watched: boolean;
+};
+
+/** ブラウザーに残しておいたものを読むまでの様子 */
+export const UNREAD: Writing = {
+  draft: EMPTY_DRAFT,
+  cleared: undefined,
+  saved: true,
+  sending: false,
+  watched: false,
 };
 
 /**
@@ -53,7 +64,7 @@ export class DraftStore {
 
   read = (): Writing => {
     if (!this.writing) {
-      this.writing = { ...this.load(), sending: false };
+      this.writing = { ...UNREAD, ...this.load() };
       window.addEventListener("storage", ({ key }) => {
         // ほかのタブで変わったときに届く。すべてを消したときは null になる
         if (key === this.key || key === null) this.update(this.load());
@@ -65,9 +76,10 @@ export class DraftStore {
   /** 様子が変わるたびに `notify` を呼ぶ。答えた関数を呼ぶと、やめる。 */
   watch = (notify: () => void) => {
     this.watchers.add(notify);
+    this.update({ watched: true });
     return () => {
       this.watchers.delete(notify);
-      this.startOver();
+      this.update({ watched: this.watchers.size > 0 });
     };
   };
 
@@ -116,8 +128,8 @@ export class DraftStore {
 
   /** 公開した記事へ移り終えたら、次の記事を書けるようにする。それまでは、空になった欄を見せない。 */
   private startOver() {
-    if (this.writing?.published && !this.watchers.size) {
-      this.writing = { ...this.load(), sending: false };
+    if (this.writing?.published && !this.writing.watched) {
+      this.writing = { ...UNREAD, ...this.load() };
     }
   }
 
