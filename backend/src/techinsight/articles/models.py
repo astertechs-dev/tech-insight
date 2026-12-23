@@ -40,7 +40,13 @@ class Article(Base):
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
 
+    version: Mapped[int] = mapped_column(
+        server_default="1", comment="書き換えるたびに 1 増える。同時の更新に気づくために使う"
+    )
+
     category: Mapped[Category] = relationship()
+
+    __mapper_args__ = {"version_id_col": version}  # noqa: RUF012
 
     @validates("content")
     def _derive_body_text(self, _: str, content: str) -> str:
