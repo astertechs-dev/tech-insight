@@ -59,7 +59,7 @@ type SummaryProps = { articles: Listing | Ranking; conditions: Conditions };
 
 /** 並べた記事の全体を伝える。質問への答えは、図より先に見せる。 */
 function Summary({ articles, conditions }: SummaryProps) {
-  // 順を変えても、key が同じなら作り直されない
+  // 順を変えても、key が同じなら作り直されない。質問すると、図の粒が動いて並び直す
   const header = <ListHeader key="header" articles={articles} conditions={conditions} />;
   const overview = <Overview key="overview" articles={articles} conditions={conditions} />;
   return articles.kind === "ranking" ? [header, overview] : [overview, header];

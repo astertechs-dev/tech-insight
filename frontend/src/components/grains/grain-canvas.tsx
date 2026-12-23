@@ -3,9 +3,12 @@
 import { useEffect, useRef } from "react";
 import { categoryColor } from "../category";
 import type { Box, Grain } from "./layout";
+import { flightsBetween, inFlight } from "./motion";
+
+const DURATION_MS = 950;
 
 type GrainCanvasProps = {
-  /** 図の大きさに合わせて、粒の位置を決める */
+  /** 図の大きさに合わせて、粒の位置を決める。別の関数に変えると、粒が新しい位置へ動く */
   layout: (box: Box) => Grain[];
   categories: string[];
   /** 図が伝えていること */
@@ -15,14 +18,47 @@ type GrainCanvasProps = {
 /** 粒の図。粒が多いので、1 つずつ要素にせずに、canvas に描く。 */
 export function GrainCanvas({ layout, categories, label }: GrainCanvasProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
+  /** 今見えている粒。次に動くときは、ここから動き出す */
+  const visible = useRef<Grain[]>([]);
 
   useEffect(() => {
     const context = canvas.current?.getContext("2d");
     if (!context) return;
+    let frame = 0;
 
-    const draw = () => paint(context, layout(fit(context)));
-    draw();
-    return watchLook(context.canvas, draw);
+    const show = (grains: Grain[]) => {
+      visible.current = grains;
+      paint(context, grains);
+    };
+
+    /** 動かさずに、置き終わった形を描く。 */
+    const settle = () => {
+      cancelAnimationFrame(frame);
+      show(layout(fit(context)));
+    };
+
+    const move = () => {
+      const box = fit(context);
+      const flights = flightsBetween(visible.current, layout(box));
+      const start = performance.now();
+      const step = (now: number) => {
+        const progress = (now - start) / DURATION_MS;
+        if (progress >= 1) return settle();
+        show(flights.map((flight) => inFlight(flight, progress, box.width)));
+        frame = requestAnimationFrame(step);
+      };
+      step(start);
+    };
+
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduced || visible.current.length === 0) settle();
+    else move();
+
+    const stopWatching = watchLook(context.canvas, settle);
+    return () => {
+      cancelAnimationFrame(frame);
+      stopWatching();
+    };
   }, [layout]);
 
   return (
@@ -68,7 +104,7 @@ function paint(context: CanvasRenderingContext2D, grains: Grain[]) {
 function watchLook(canvas: HTMLCanvasElement, onChange: () => void): () => void {
   let width = canvas.clientWidth;
   const resized = new ResizeObserver(() => {
-    // 見張り始めたときにも 1 度呼ばれる
+    // 見張り始めたときにも 1 度呼ばれる。そこで描き直すと、動きが止まってしまう
     if (canvas.clientWidth === width) return;
     width = canvas.clientWidth;
     onChange();

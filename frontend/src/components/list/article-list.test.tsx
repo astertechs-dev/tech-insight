@@ -161,6 +161,7 @@ describe("ArticleList", () => {
       search.mockReturnValueOnce(results.promise);
       const { move } = renderList();
       const status = await screen.findByText("1,000 件のうち、新しい順に 1〜1 件目");
+      const figure = screen.getByRole("img");
 
       move(asked);
       expect(headings()).toEqual(["新しい記事", "2025 年 9 月", "記事 1"]);
@@ -174,9 +175,9 @@ describe("ArticleList", () => {
         ...["近い記事", "ここからは、質問から離れた記事です", "遠い記事"],
       ]);
       expect(status).toHaveTextContent("近い記事が 1 件あります。449 件のうち、近い順に 1〜2 件目");
-      expect(verdict.compareDocumentPosition(screen.getByRole("img"))).toBe(
-        Node.DOCUMENT_POSITION_FOLLOWING,
-      );
+      // 同じ図を使い続けるので、粒が今の場所から動いて並び直す
+      expect(screen.getByRole("img")).toBe(figure);
+      expect(verdict.compareDocumentPosition(figure)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     });
 
     it("絞り込みと答えを、一緒に読み上げで伝える", async () => {
