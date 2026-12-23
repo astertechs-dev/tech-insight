@@ -3,7 +3,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useRef } from "react";
 import { articlesQuery } from "@/lib/api/queries";
-import type { ArticlePage } from "@/lib/api/schema";
+import type { ArticlePage, ArticleSummary } from "@/lib/api/schema";
 import { publishedOn } from "@/lib/article";
 import { type Conditions, toHref } from "@/lib/conditions";
 import { Answer } from "../answer";
@@ -72,12 +72,10 @@ export function ArticleList({ conditions }: { conditions: Conditions }) {
   );
 }
 
-function Months({ articles }: { articles: ArticlePage["items"] }) {
-  const months = Map.groupBy(articles, ({ published_at }) => publishedOn(published_at).month);
-
+function Months({ articles }: { articles: ArticleSummary[] }) {
   return (
     <div className="relative mt-3 before:absolute before:top-6.5 before:bottom-0 before:left-2.25 before:w-0.5 before:bg-line">
-      {[...months].map(([month, articles]) => (
+      {groupByMonth(articles).map(({ month, articles }) => (
         <section key={month}>
           <h2 className="relative pt-4 pb-1.5 pl-9.5 text-ui text-ink-faint before:absolute before:top-5.25 before:left-1.25 before:size-2.75 before:rounded-full before:border-2 before:border-line-strong before:bg-ground">
             {month}
@@ -91,6 +89,15 @@ function Months({ articles }: { articles: ArticlePage["items"] }) {
       ))}
     </div>
   );
+}
+
+function groupByMonth(articles: ArticleSummary[]) {
+  const months = new Map<string, ArticleSummary[]>();
+  for (const article of articles) {
+    const { month } = publishedOn(article.published_at);
+    months.set(month, [...(months.get(month) ?? []), article]);
+  }
+  return [...months].map(([month, articles]) => ({ month, articles }));
 }
 
 /** 一覧が何を見せているかを伝える。並び順も入れて、並べ替えたことが読み上げでも伝わるようにする。 */

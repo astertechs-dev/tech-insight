@@ -1,6 +1,6 @@
 # 画面の設計
 
-Next.js（App Router）と TypeScript で作る。
+Next.js（App Router）と TypeScript で作る。対応するブラウザーは、[Next.js の既定](https://nextjs.org/docs/architecture/supported-browsers)に合わせる。
 
 ## 見た目の決まり
 

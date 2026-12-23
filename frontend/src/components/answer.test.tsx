@@ -9,6 +9,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { articlesQuery } from "@/lib/api/queries";
 import { createQueryClient } from "@/lib/query-client";
+import { deferred } from "@/test/deferred";
 import { Answer } from "./answer";
 
 const fetch = vi.fn<typeof globalThis.fetch>();
@@ -56,7 +57,7 @@ describe("Answer", () => {
   });
 
   it("試している間も理由を見せ続け、キーボードで操作している人の現在地を保つ", async () => {
-    const second = Promise.withResolvers<Response>();
+    const second = deferred<Response>();
     fetch.mockRejectedValueOnce(unreachable).mockReturnValueOnce(second.promise);
     renderTotal();
     const button = await screen.findByRole("button", { name: "もう一度試す" });
@@ -99,7 +100,7 @@ describe("Answer", () => {
   });
 
   it("前のページを受け取ってあっても、試している間は、次のページの理由を見せ続ける", async () => {
-    const third = Promise.withResolvers<Response>();
+    const third = deferred<Response>();
     fetch
       .mockResolvedValueOnce(answer())
       .mockRejectedValueOnce(unreachable)

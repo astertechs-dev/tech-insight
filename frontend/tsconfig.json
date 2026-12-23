@@ -1,7 +1,8 @@
 {
   "compilerOptions": {
     "target": "ES2023",
-    "lib": ["dom", "dom.iterable", "esnext"],
+    // Next.js が対応するいちばん古いブラウザー（Chrome 111、Safari 16.4 など）にない機能を、型の検査で見つける
+    "lib": ["dom", "dom.iterable", "es2022"],
     "module": "esnext",
     "moduleResolution": "bundler",
     "jsx": "react-jsx",

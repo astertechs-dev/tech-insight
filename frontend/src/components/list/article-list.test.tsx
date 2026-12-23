@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ArticlePage, ArticleSummary } from "@/lib/api/schema";
 import type { Conditions } from "@/lib/conditions";
 import { createQueryClient } from "@/lib/query-client";
+import { deferred } from "@/test/deferred";
 import { ArticleList } from "./article-list";
 
 const fetch = vi.fn<typeof globalThis.fetch>();
@@ -58,7 +59,7 @@ describe("ArticleList", () => {
 
   it("次のページを待つ間は今の一覧を残し、受け取れなければ理由を伝える", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    const next = Promise.withResolvers<Response>();
+    const next = deferred<Response>();
     fetch
       .mockResolvedValueOnce(answer({ items: [article(1)], total: 1000 }))
       .mockReturnValueOnce(next.promise);
