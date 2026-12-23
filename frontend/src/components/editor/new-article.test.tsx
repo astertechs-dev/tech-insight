@@ -77,7 +77,12 @@ describe("NewArticle", () => {
     expect(new DraftStore("new").read().draft).toMatchObject({ title: "", author: "Mori" });
   });
 
-  it("公開した後は、一覧や候補を受け取り直す", async () => {
+  it.each([
+    ["公開でき", () => Response.json({ id: 7 })],
+    // 返事だけが失われて、公開はできていることがある
+    ["返事が届かなかっ", () => Promise.reject(new TypeError("Failed to fetch"))],
+  ])("%sたら、一覧や候補を受け取り直す", async (_, answer) => {
+    post.mockImplementation(answer);
     const { user } = open(WRITTEN);
     await screen.findByRole("radio", { name: "Backend" });
     getChoices.mockImplementation(() =>

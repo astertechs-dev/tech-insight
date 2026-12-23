@@ -27,9 +27,12 @@ export function NewArticle() {
 
   function publish() {
     void store.publish(async (written) => {
-      const { id } = await postArticle(toInput(written));
-      void client.invalidateQueries();
-      return id;
+      try {
+        return (await postArticle(toInput(written))).id;
+      } finally {
+        // 返事が届かなくても、公開できていることがある
+        void client.invalidateQueries();
+      }
     });
   }
 
