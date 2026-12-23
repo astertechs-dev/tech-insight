@@ -12,16 +12,29 @@ export const list = prefixWith("- ", /^[-*+] /);
 export const quote = prefixWith("> ", /^> ?/);
 export const bold = wrapWith("**");
 
-/** 1 行の中なら「`」で挟み、行をまたぐか、何もない行なら「```」の行で挟む。 */
+/** 1 行の中なら「`」で挟み、改行まで選んでいるか、何もない行なら「```」の行で挟む。 */
 export const code: Tool = (selected) => {
   const { text, start, end } = selected;
-  const { from, to } = wholeLines(selected);
-  const fenced = text.slice(start, end).includes("\n") || text.slice(from, to).trim() === "";
-  return fenced ? wrap({ text, start: from, end: to }, "```\n", "\n```") : wrap(selected, "`");
+  const lines = wholeLines(selected);
+  const fence = ["```\n", "\n```"] as const;
+  const fenced =
+    text.slice(start, end).includes("\n") ||
+    text.slice(lines.start, lines.end).trim() === "" ||
+    isWrapped(lines, ...fence);
+  return fenced ? wrap(lines, ...fence) : wrap(selected, "`");
 };
 
 /** 続けて行き先を貼り付けられるように、「url」を選んでおく。文字を選んでいなければ、先に文字を書く。 */
-export const link: Tool = ({ text, start, end }) => {
+export const link: Tool = (selected) => {
+  const { text, start, end } = trim(selected);
+  const around = [...text.matchAll(/\[([^[\]\n]*)\]\([^()\n]*\)/g)].find(
+    ({ index, 0: linked }) => index < start && end < index + linked.length,
+  );
+  if (around) {
+    const { index, 0: linked, 1: label = "" } = around;
+    const [from, to] = [index, index + linked.length];
+    return { from, to, insert: label, start: from, end: from + label.length };
+  }
   const label = text.slice(start, end);
   const url = start + `[${label}](`.length;
   return {
@@ -33,20 +46,22 @@ export const link: Tool = ({ text, start, end }) => {
 };
 
 function wrapWith(mark: string): Tool {
-  return ({ text, start, end }) => {
-    // 印の内側に空白があると、印として読まれない
-    const [, before = "", after = ""] = /^(\s*).*?(\s*)$/s.exec(text.slice(start, end)) ?? [];
-    return wrap({ text, start: start + before.length, end: end - after.length }, mark);
-  };
+  return (selected) => wrap(trim(selected), mark);
+}
+
+/** 両端の空白と改行を除く。印の内側にあると、印として読まれない。 */
+function trim({ text, start, end }: Selected): Selected {
+  const rest = text.slice(start, end).trimStart();
+  const from = end - rest.length;
+  return { text, start: from, end: from + rest.trimEnd().length };
 }
 
 /** 選んでいるところを、`open` と `close` で挟む。もう挟まれていれば、外す。 */
-function wrap({ text, start, end }: Selected, open: string, close = open): Edit {
+function wrap(selected: Selected, open: string, close = open): Edit {
+  const { text, start, end } = selected;
   const inner = text.slice(start, end);
-  const from = start - open.length;
-  const to = end + close.length;
-  const wrapped = from >= 0 && text.slice(from, to) === open + inner + close;
-  return wrapped
+  const [from, to] = [start - open.length, end + close.length];
+  return isWrapped(selected, open, close)
     ? { from, to, insert: inner, start: from, end: from + inner.length }
     : {
         from: start,
@@ -57,11 +72,15 @@ function wrap({ text, start, end }: Selected, open: string, close = open): Edit 
       };
 }
 
+function isWrapped({ text, start, end }: Selected, open: string, close: string): boolean {
+  return text.endsWith(open, start) && text.startsWith(close, end);
+}
+
 /** 選んでいる行の先頭に `mark` を付ける。どの行にも `marks` が付いていれば、外す。 */
 function prefixWith(mark: string, marks: RegExp): Tool {
   return (selected) => {
     const { text, start, end } = selected;
-    const { from, to } = wholeLines(selected);
+    const { start: from, end: to } = wholeLines(selected);
     const lines = text.slice(from, to).split("\n");
     const marked = lines.every((line) => marks.test(line));
     const changed = lines.map((line) => (marked ? "" : mark) + line.replace(marks, ""));
@@ -78,9 +97,14 @@ function prefixWith(mark: string, marks: RegExp): Tool {
   };
 }
 
-/** 選んでいるところを含む、行の始めから終わりまで */
-function wholeLines({ text, start, end }: Selected) {
-  const from = text.slice(0, start).lastIndexOf("\n") + 1;
-  const next = text.indexOf("\n", end);
-  return { from, to: next < 0 ? text.length : next };
+/** 選んでいるところを、行の始めから終わりまで広げる。 */
+function wholeLines({ text, start, end }: Selected): Selected {
+  // 行をまるごと選ぶと、終わりは次の行の先頭になる。その行は含めない
+  const last = end > start && text[end - 1] === "\n" ? end - 1 : end;
+  const next = text.indexOf("\n", last);
+  return {
+    text,
+    start: text.slice(0, start).lastIndexOf("\n") + 1,
+    end: next < 0 ? text.length : next,
+  };
 }

@@ -28,6 +28,10 @@ describe("押すと印が付き、選んでいた文字は、選んだままに�
     ["コード（1 行の中）", code, "[npm ci] を使う", "`[npm ci]` を使う"],
     ["コード（何行か）", code, "前\na[b\nc]d\n後", "前\n```\n[ab\ncd]\n```\n後"],
     ["コード（何もない行）", code, "前\n[]\n後", "前\n```\n[]\n```\n後"],
+    // 行をまるごと選ぶと、次の行の先頭までが選ばれる。次の行には付けない
+    ["見出し（まるごと 1 行）", heading, "[手順\n]次の行", "## [手順\n]次の行"],
+    ["箇条書き（まるごと 2 行）", list, "[a\nb\n]c", "- [a\n- b\n]c"],
+    ["コード（まるごと 1 行）", code, "[npm ci\n]次の行", "```\n[npm ci]\n```\n次の行"],
   ] satisfies [string, Tool, string, string][])("%s", (_, tool, before, after) => {
     expect(press(tool, before)).toBe(after);
   });
@@ -42,8 +46,14 @@ it.each([
   ["引用", quote, "[a\n\nb]"],
   ["コード（1 行の中）", code, "[npm ci] を使う"],
   ["コード（何行か）", code, "前\n[a\nb]\n後"],
+  ["リンク", link, "この[手順]を見る"],
+  ["リンク（何も選んでいない）", link, "この[]を見る"],
 ] satisfies [string, Tool, string][])("%sは、2 回押すと元に戻る", (_, tool, before) => {
   expect(press(tool, before, 2)).toBe(before);
+});
+
+it("まるごと 1 行をコードにしたあと、もう一度押すと、行はそのままで、印だけが外れる", () => {
+  expect(press(code, "前\n[npm ci\n]後", 2)).toBe("前\n[npm ci]\n後");
 });
 
 describe("もう付いている印は、重ねない", () => {
@@ -60,4 +70,5 @@ describe("もう付いている印は、重ねない", () => {
 it("リンクは、続けて行き先を貼り付けられるように、行き先を選ぶ。文字がなければ、先に文字を書く", () => {
   expect(press(link, "この[手順]を見る")).toBe("この[手順]([url])を見る");
   expect(press(link, "この[]を見る")).toBe("この[[]](url)を見る");
+  expect(press(link, "[ 手順\n]次の行")).toBe(" [手順]([url])\n次の行"); // 端の空白や改行は含めない
 });
