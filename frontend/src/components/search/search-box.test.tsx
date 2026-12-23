@@ -53,7 +53,7 @@ describe("SearchBox", () => {
   });
 
   it("長すぎる文を貼り付けたら、入りきらないことを伝える", async () => {
-    const { open } = renderBox("/");
+    renderBox("/");
     await userEvent.click(input());
 
     await userEvent.paste("あ".repeat(300));
@@ -65,7 +65,16 @@ describe("SearchBox", () => {
 
     await userEvent.keyboard("あ");
     expect(screen.getByText(/文字まで書けます/)).toBeVisible();
-    open("/?q=別の質問");
+  });
+
+  it("質問が変わったら、入りきらないことを伝えるのをやめ、元の画面に戻っても伝えない", async () => {
+    const { open } = renderBox("/");
+    await userEvent.click(input());
+    await userEvent.paste("あ".repeat(300));
+
+    open(`/?q=${"あ".repeat(200)}`);
+    expect(screen.queryByText(/文字まで書けます/)).not.toBeInTheDocument();
+    open("/");
     expect(screen.queryByText(/文字まで書けます/)).not.toBeInTheDocument();
   });
 

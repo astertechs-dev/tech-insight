@@ -19,8 +19,9 @@ export function SearchBox({ conditions, compact, onAsk }: SearchBoxProps) {
   const switchTo = useSwitchTo();
   const input = useRef<HTMLInputElement>(null);
   const { q = "", category, author, year } = conditions;
-  /** 書ける長さに達したときの `q`。質問が変わったら、伝えるのをやめる */
-  const [fullAt, setFullAt] = useState<string>();
+  /** 書ける長さに達したか。質問が変わったら、伝えるのをやめる */
+  const [limit, setLimit] = useState({ q, reached: false });
+  if (q !== limit.q) setLimit({ q, reached: false });
 
   // 「戻る」などで質問が変わったら、書いてあるものも合わせる。JavaScript が動く前に書いたものは消さない
   const asked = useRef(q);
@@ -59,7 +60,7 @@ export function SearchBox({ conditions, compact, onAsk }: SearchBoxProps) {
         defaultValue={q}
         maxLength={QUESTION_MAX_LENGTH}
         onInput={({ currentTarget: { value } }) =>
-          setFullAt(value.length >= QUESTION_MAX_LENGTH ? q : undefined)
+          setLimit({ q, reached: value.length >= QUESTION_MAX_LENGTH })
         }
         aria-label="解決したいこと"
         placeholder="例: デプロイ中にサービスを止めたくない"
@@ -95,7 +96,7 @@ export function SearchBox({ conditions, compact, onAsk }: SearchBoxProps) {
       </div>
       {/* 長い文を貼り付けると、ブラウザーは何も伝えずに、入りきらない分を捨てる */}
       <p aria-live="polite" className="basis-full text-data text-ink-faint">
-        {fullAt === q && `${QUESTION_MAX_LENGTH} 文字まで書けます。続きは入りません。`}
+        {limit.reached && `${QUESTION_MAX_LENGTH} 文字まで書けます。続きは入りません。`}
       </p>
     </form>
   );
