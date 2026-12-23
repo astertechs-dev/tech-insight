@@ -20,7 +20,8 @@ def measure_speed(get: Get) -> list[Measure]:
     newest = get("/articles", per_page=TIMES)
     ids = [article["id"] for article in newest["items"]]
     last_page = ceil(newest["total"] / 20)
-    words = ["redis", "kubernetes deployment", "react state", "データベース"]
+    # 「ci」は短いので索引を使えず、「article」はすべての記事にあるので、時間がかかる
+    words = ["redis", "kubernetes deployment", "react state", "ci", "article"]
     questions = [question.q for question in read_questions().answered]
     narrowed = {"category": "Backend", "author": "Sato"}
 
