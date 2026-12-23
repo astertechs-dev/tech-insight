@@ -9,6 +9,7 @@ JSON でやり取りする REST API である。起動すると、http://localho
 | `GET /api/v1/articles`        | 一覧。絞り込み、並べ替え   | 200                             |
 | `POST /api/v1/articles`       | 投稿                       | 201 と、`Location` に記事の URL |
 | `GET /api/v1/articles/{id}`   | 1 件の全文                 | 200                             |
+| `PUT /api/v1/articles/{id}`   | 書き換え                   | 200                             |
 | `GET /api/v1/articles/facets` | 絞り込みの選択肢と件数     | 200                             |
 | `GET /healthz`                | API が動いているか         | 200                             |
 | `GET /readyz`                 | データベースを使える状態か | 200。使えなければ 503           |
@@ -55,6 +56,23 @@ curl http://localhost:8000/api/v1/articles \
 
 CSV の取り込みでも、同じ決まりで確かめている。違うのは、登録されていないカテゴリを、断らずに加えることだけである。
 
+## 書き換え
+
+ほかの人の更新を、気づかずに上書きしないようにする。
+
+1. 記事を取得すると、`version` が付いている。
+2. 変えない項目も含めたすべてと、その `version` を送る。
+3. その間にほかの人が書き換えていれば、保存せずに 409 を返す。
+
+```sh
+curl -X PUT http://localhost:8000/api/v1/articles/1 \
+  -H 'Content-Type: application/json' \
+  -d '{"title": "題名", "content": "# 見出し", "author": "Sato", "category": "Backend",
+       "published_at": "2026-01-31T09:00", "version": 1}'
+```
+
+比べる前に行をロックするので、2 人が同時に送っても、成功するのは 1 人だけである。応答は保存を確定する前に作るので、直後にほかの人が保存した内容が混ざることもない。
+
 ## エラー
 
 どのエラーも、[RFC 9457](https://www.rfc-editor.org/rfc/rfc9457.html) の形（`application/problem+json`）で返す。`title` と `detail` は、画面にそのまま出せる文章にしてある。
@@ -73,6 +91,7 @@ CSV の取り込みでも、同じ決まりで確かめている。違うのは�
 | -------------------------------- | ---- | ------------------------------------------------------- |
 | `/problems/invalid-input`        | 422  | 入力に間違いがある。`errors` に、項目ごとの理由を並べる |
 | `/problems/article-not-found`    | 404  | 記事がない                                              |
+| `/problems/article-conflict`     | 409  | ほかの人が先に書き換えている                            |
 | `/problems/database-unavailable` | 503  | データベースが止まっているか、混み合っている            |
 | `/problems/unexpected`           | 500  | 予期しないエラー。`detail` に、ログを探す番号を入れる   |
 | `about:blank`                    | 4xx  | URL、操作、文字コードのどれかが間違っている             |
