@@ -11,6 +11,7 @@ export WEB_ORIGIN=http://localhost:$WEB_PORT API_ORIGIN=http://localhost:$API_PO
 finish() {
   local status=$?
   set +e # 記録を取れなくても、片付けは最後までする
+  wait # 裏で進めている準備を途中で止めると、入れかけのパッケージが残る
   if ((status != 0)); then
     docker compose ps --all
     docker compose logs --no-color >artifacts/compose.log
