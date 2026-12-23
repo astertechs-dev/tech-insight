@@ -49,6 +49,24 @@ test("一覧の下のほうから質問しても、答えを上から見られ�
   await expect(results(page)).toBeFocused();
 });
 
+test("一覧の下のほうから質問を消しても、書く欄が見えている", async ({ page }) => {
+  for (const clear of [
+    () => link(page, "質問を消して、一覧に戻る").click(),
+    async () => {
+      await box(page).fill("");
+      await box(page).press("Enter");
+    },
+  ]) {
+    await page.goto(pathTo({ q: DEPLOY }));
+    await titles(page).last().scrollIntoViewIfNeeded();
+    await clear();
+
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("何を解決したいですか？");
+    await expect(box(page)).toBeFocused();
+    await expect(box(page)).toBeInViewport();
+  }
+});
+
 test("答えを受け取れなくても、質問した画面のまま、やり直せる", async ({ page }) => {
   const answer = deferred<void>();
   let asked = 0;

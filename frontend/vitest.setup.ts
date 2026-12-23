@@ -2,7 +2,8 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
 import { afterEach } from "vitest";
 
-// jsdom は canvas に描けない。描いた図は、e2e テストで確かめる
+// jsdom は、図を描くことも、画面を送ることもできない。どう見えるかは、e2e テストで確かめる
 HTMLCanvasElement.prototype.getContext = () => null;
+window.scrollTo = () => {};
 
 afterEach(cleanup);

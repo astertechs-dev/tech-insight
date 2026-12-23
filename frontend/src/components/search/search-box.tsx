@@ -33,7 +33,13 @@ export function SearchBox({ conditions, compact, onAsk }: SearchBoxProps) {
     const q = input.current?.value.trim();
     switchTo(hrefWith(conditions, { q }));
     if (q) onAsk();
-    else input.current?.focus();
+    else startOver();
+  }
+
+  /** 続けて次の質問を書けるようにする。一覧に戻ると、この欄は上に留まらず、画面の外に出てしまう。 */
+  function startOver() {
+    input.current?.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
   }
 
   return (
@@ -71,7 +77,7 @@ export function SearchBox({ conditions, compact, onAsk }: SearchBoxProps) {
         {conditions.q && (
           <SwitchLink
             href={hrefWith(conditions, { q: undefined })}
-            onClick={() => input.current?.focus()}
+            onClick={startOver}
             aria-label="質問を消して、一覧に戻る"
             className="grid size-control place-items-center rounded-control text-ink-faint hover:bg-hover hover:text-ink"
           >
