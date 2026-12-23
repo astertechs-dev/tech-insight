@@ -2,6 +2,8 @@
 @import "@fontsource/line-seed-jp/400.css";
 @import "@fontsource/line-seed-jp/700.css";
 @import "@fontsource/line-seed-jp/800.css";
+@import "@fontsource/monaspace-neon/latin-400.css";
+@import "./prose.css";
 
 /*
  * 見た目の決まり。色、書体、文字の大きさは、すべてここで決める。
@@ -32,6 +34,7 @@
   --color-action: light-dark(#171c23, #eff4fa);
   --color-on-action: light-dark(#ffffff, #0d1117);
   --color-focus: light-dark(#1f5fe0, #6ea6ff);
+  --color-link: light-dark(#1f5fe0, #6ea6ff);
   --color-danger: light-dark(#b4232b, #ff8f92);
   --color-brand: light-dark(#e8590c, #e68100);
 
@@ -45,9 +48,22 @@
   --color-devops: light-dark(#00a37a, #2eb184);
   --color-frontend: light-dark(#e8590c, #e68100);
 
-  /* 書体。太さは 3 つだけを読み込んでいる */
+  /* コード。明るい配色でも、暗い面に置く */
+  --color-code-ground: light-dark(#0d1117, #080b10);
+  --color-code-bar: #141a22;
+  --color-code-hover: #202731;
+  --color-code-line: #2b323c;
+  --color-code-ink: #e3e9f1;
+  --color-code-muted: #a3adba;
+  --color-code-keyword: #8fbbff;
+  --color-code-string: #7fd6b1;
+  --color-code-number: #ffb27a;
+  --color-code-comment: #8f99a6;
+
+  /* 書体。太さは、文章に 3 つ、コードに 1 つだけを読み込んでいる */
   --font-*: initial;
   --font-sans: "LINE Seed JP", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  --font-mono: "Monaspace Neon", "BIZ UDGothic", ui-monospace, monospace;
   --font-weight-*: initial;
   --font-weight-normal: 400;
   --font-weight-bold: 700;
@@ -112,6 +128,13 @@
 
   --text-tiny: 0.6875rem;
   --text-tiny--line-height: 1;
+
+  /* 記事の本文と、その中のコード */
+  --text-prose: 1.0625rem;
+  --text-prose--line-height: 1.9;
+
+  --text-code: 0.875rem;
+  --text-code--line-height: 1.65;
 
   /* 画面の左右の余白と、押せるものの高さ */
   --spacing-gutter: clamp(1rem, 2.4vw, 2rem);

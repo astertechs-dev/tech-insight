@@ -1,0 +1,114 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { expect, test } from "vitest";
+import { Markdown } from "./markdown";
+
+const show = (...lines: string[]) => render(<Markdown text={lines.join("\n")} />);
+const headings = () =>
+  screen.getAllByRole("heading").map(({ tagName, textContent }) => [tagName, textContent]);
+
+test("見出しは、いちばん大きいものが h2 になるようにずれる", () => {
+  show("# 手順", "## 準備", "### 確認", "# 戻し方");
+
+  expect(headings()).toEqual([
+    ["H2", "手順"],
+    ["H3", "準備"],
+    ["H4", "確認"],
+    ["H2", "戻し方"],
+  ]);
+});
+
+test("小さい見出しから始まる文章でも、h2 から始まる", () => {
+  show("### 準備", "###### 補足");
+
+  expect(headings()).toEqual([
+    ["H2", "準備"],
+    ["H5", "補足"],
+  ]);
+});
+
+test("1 つの改行も、改行として見せる", () => {
+  const { container } = show("1 行目", "2 行目");
+
+  expect(container.querySelectorAll("p")).toHaveLength(1);
+  expect(container.querySelectorAll("p > br")).toHaveLength(1);
+});
+
+test("書かれた HTML は、動かさずに文字として見せる", () => {
+  const { container } = show('<img src="x" onerror="alert(1)">', "", "<b>太字</b>");
+
+  expect(container.querySelector("img, b")).toBeNull();
+  expect(container).toHaveTextContent('<img src="x" onerror="alert(1)">');
+});
+
+test("プログラムを動かすリンクは、行き先を外す", () => {
+  show("[押す](javascript:alert(1)) [資料](https://example.com/)");
+
+  expect(screen.getByText("押す")).toHaveAttribute("href", "");
+  expect(screen.getByRole("link", { name: "資料" })).toHaveAttribute(
+    "href",
+    "https://example.com/",
+  );
+});
+
+test("コードは、色分けしても、書かれたとおりに見せる", async () => {
+  const code = "replicas: 3 # 台数\n\n  indented: <tag>";
+  show("```yaml", code, "```");
+
+  const block = screen.getByRole("group", { name: "コード（yaml）" });
+  expect(await within(block).findByText("replicas:")).toHaveClass("hljs-attr");
+  expect(block.textContent).toBe(code);
+});
+
+test("色分けできない言語のコードも、そのまま見せる", async () => {
+  show("```mermaid", "graph LR", "```");
+
+  const block = await screen.findByRole("group", { name: "コード（mermaid）" });
+  expect(block.textContent).toBe("graph LR");
+});
+
+test("言語の後ろに書いたファイル名を、コードの名前にする", async () => {
+  show("```ts:src/app.ts", "const port = 3000;", "```");
+
+  const block = screen.getByRole("group", { name: "コード（src/app.ts）" });
+  expect(await within(block).findByText("const")).toHaveClass("hljs-keyword");
+});
+
+test("言語を書いていないコードも、そのまま見せる", () => {
+  show("```", "NAME   READY", "web    1/1", "```");
+
+  expect(screen.getByRole("group", { name: "コード" }).textContent).toBe(
+    "NAME   READY\nweb    1/1",
+  );
+});
+
+test("表は、キーボードでも横に送れる枠に入れる", () => {
+  show("| 方式 | 時間 |", "| --- | ---: |", "| ローリング | 5 分 |");
+
+  const frame = screen.getByRole("group", { name: "表" });
+  expect(frame).toHaveAttribute("tabindex", "0");
+  expect(within(frame).getByRole("columnheader", { name: "方式" })).toBeVisible();
+  expect(within(frame).getByRole("cell", { name: "5 分" })).toHaveStyle({ textAlign: "right" });
+});
+
+test("やることの一覧は、済んだかどうかを読み上げで伝える", () => {
+  show("- [x] 準備", "- [ ] 公開");
+
+  const [done, todo] = screen.getAllByRole("listitem");
+  expect(within(done!).getByRole("img", { name: "済み" })).toBeVisible();
+  expect(within(todo!).getByRole("img", { name: "未完了" })).toBeVisible();
+});
+
+test("脚注との行き来では、URL を変えない", async () => {
+  const user = userEvent.setup();
+  show("止めずに出す[^出典]。", "", "[^出典]: 出典の本");
+  const before = window.location.href;
+
+  await user.click(screen.getByRole("link", { name: "1" }));
+  expect(screen.getByRole("listitem")).toHaveFocus();
+
+  const back = screen.getByRole("link", { name: "脚注 1 の付いたところに戻る" });
+  await user.click(back);
+  expect(screen.getByRole("link", { name: "1" })).toHaveFocus();
+  expect(window.location.href).toBe(before);
+});
