@@ -12,8 +12,11 @@ LEAD_LENGTH = 40  # 一致した箇所より前に見せる長さ
 
 
 def fold(text: str) -> str:
-    """全角と半角、大文字と小文字の違いをなくす。`articles.search_text` と同じ決まりにする。"""
-    return unicodedata.normalize("NFKC", text).lower()
+    """全角と半角、大文字と小文字の違いをなくす。`articles.search_text` と同じ決まりにする。
+
+    文章ごと小文字にすると、語の終わりの Σ が ς になる。PostgreSQL に合わせて、1 文字ずつ直す。
+    """
+    return "".join(map(str.lower, unicodedata.normalize("NFKC", text)))
 
 
 def mark(text: str, words: Sequence[str]) -> list[TextPart]:
