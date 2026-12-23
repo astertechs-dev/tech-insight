@@ -3,6 +3,9 @@
 .env.*
 !.env.example
 
+# 意味検索に使うモデル（make が取り出す）
+backend/model/
+
 # Python
 .venv/
 __pycache__/

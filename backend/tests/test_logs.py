@@ -3,6 +3,7 @@ from collections.abc import Iterator
 from io import StringIO
 
 import pytest
+from conftest import FakeEmbedder
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 from sqlalchemy.exc import ProgrammingError
@@ -38,7 +39,7 @@ def test_log_can_be_found_by_the_number_in_the_response(
 def test_cause_of_an_unexpected_error_can_be_found_by_the_number(
     settings: Settings, written: StringIO
 ) -> None:
-    app = create_app(settings)
+    app = create_app(settings, FakeEmbedder())
 
     @app.get("/broken")
     def broken() -> None:

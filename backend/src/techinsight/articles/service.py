@@ -1,11 +1,17 @@
 """記事を 1 件ずつ読み書きする。"""
 
+import logging
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from techinsight.articles.models import Article, Category
 from techinsight.articles.schemas import ArticleDetail, ArticleInput, ArticleUpdate
+from techinsight.embedding.embedder import Embedder
+from techinsight.embedding.store import store_vector
 from techinsight.problems import FieldError, Problem, ProblemError, invalid_input
+
+logger = logging.getLogger(__name__)
 
 
 class ArticleNotFoundError(ProblemError):
@@ -39,17 +45,19 @@ def get_article(session: Session, article_id: int) -> ArticleDetail:
     return _detail(article)
 
 
-def create_article(session: Session, given: ArticleInput) -> ArticleDetail:
+def create_article(session: Session, embedder: Embedder, given: ArticleInput) -> ArticleDetail:
     article = Article()
     _fill(session, article, given)
     session.add(article)
-    return _save(session, article)
+    return _save(session, embedder, article)
 
 
-def update_article(session: Session, article_id: int, given: ArticleUpdate) -> ArticleDetail:
+def update_article(
+    session: Session, embedder: Embedder, article_id: int, given: ArticleUpdate
+) -> ArticleDetail:
     article = _lock(session, article_id, given.version)
     _fill(session, article, given)
-    return _save(session, article)
+    return _save(session, embedder, article)
 
 
 def delete_article(session: Session, article_id: int, version: int) -> None:
@@ -85,14 +93,18 @@ def _fill(session: Session, article: Article, given: ArticleInput) -> None:
     article.published_at = given.published_at
 
 
-def _save(session: Session, article: Article) -> ArticleDetail:
-    """保存を確定し、保存した内容を返す。
+def _save(session: Session, embedder: Embedder, article: Article) -> ArticleDetail:
+    """記事を確定し、意味で探すためのベクトルも用意してから、保存した内容を返す。
 
     確定した後に読み直すと、その直後にほかの人が保存した内容が混ざる。応答は、確定する前に作る。
     """
     session.flush()
-    saved = _detail(article)
+    saved, content_key = _detail(article), article.content_key
     session.commit()
+    try:
+        store_vector(session, embedder, content_key)
+    except Exception:  # 記事は保存できている。ベクトルは、裏側の計算に任せる
+        logger.exception("記事 %d のベクトルを、その場で計算できなかった", saved.id)
     return saved
 
 

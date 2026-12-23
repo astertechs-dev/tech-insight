@@ -6,6 +6,7 @@ from alembic import context
 
 # 表の定義を読み込むと、Base.metadata に登録される
 import techinsight.articles.models
+import techinsight.embedding.models
 import techinsight.importing.models  # noqa: F401
 from techinsight.config import Settings
 from techinsight.database import Base, build_job_engine

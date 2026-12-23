@@ -7,9 +7,13 @@ dependencies = [
   "alembic>=1.20,<2",
   "fastapi>=0.168,<0.169",
   "markdown-it-py>=4.4,<5",
+  "numpy>=2.5,<3",
+  "onnxruntime>=1.32,<2",
+  "pgvector>=0.5,<0.6",
   "psycopg[binary]>=3.3,<4",
   "pydantic-settings>=2.16,<3",
   "sqlalchemy>=2.1,<2.2",
+  "tokenizers>=1.0,<2",
   "uvicorn>=0.58,<0.59",
 ]
 
@@ -48,6 +52,10 @@ ignore = ["RUF001", "RUF002", "RUF003"]
 strict = true
 plugins = ["pydantic.mypy"]
 files = ["src", "migrations", "tests"]
+
+[[tool.mypy.overrides]]
+module = "onnxruntime" # 型の情報が付いていない
+ignore_missing_imports = true
 
 [tool.pytest]
 testpaths = ["tests"]
