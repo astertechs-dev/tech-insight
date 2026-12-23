@@ -171,6 +171,11 @@
     cursor: pointer;
   }
 
+  /* 記入例の行の高さはブラウザーが決めていて、変えられない。余白がないと、g や y の下のほうが切れて見える */
+  ::placeholder {
+    padding-block: 0.25em;
+  }
+
   :focus-visible {
     border-radius: var(--radius-control);
     outline: 2px solid var(--color-focus);

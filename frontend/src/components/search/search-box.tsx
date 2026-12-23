@@ -69,7 +69,8 @@ export function SearchBox({ conditions, compact, onAsk }: SearchBoxProps) {
         autoCorrect="off"
         autoCapitalize="none"
         spellCheck={false}
-        className={`peer min-w-0 flex-1 basis-20 appearance-none text-question text-ellipsis outline-none placeholder:text-ink-faint [&::-webkit-search-cancel-button]:hidden ${compact ? "h-10" : "h-12"}`}
+        // 欄の高さは、行の高さで決める。行が低いと、g や y の下のほうが切れて見える
+        className={`peer min-w-0 flex-1 basis-20 appearance-none text-question text-ellipsis outline-none placeholder:text-ink-faint [&::-webkit-search-cancel-button]:hidden ${compact ? "leading-10" : "leading-12"}`}
       />
       <span
         aria-hidden
