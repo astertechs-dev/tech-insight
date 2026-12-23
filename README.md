@@ -42,3 +42,4 @@ PR を出すと、同じ検査が [CI](.github/workflows/ci.yml) でも動く。
 - 設計の記録: 選んだものと、その理由
   - [1. 意味検索に使うモデル](docs/adr/0001-embedding-model.md)
   - [2. 「近い記事」の決め方](docs/adr/0002-near-articles.md)
+  - [3. ベクトルの索引を作らない理由](docs/adr/0003-no-vector-index.md)
