@@ -19,6 +19,7 @@
   --color-control: light-dark(#f0f3f6, #202731);
   --color-hover: light-dark(#f3f6f9, #1a212b);
   --color-popover: light-dark(#ffffff, #141a22);
+  --color-chosen: light-dark(#ffffff, #202731);
 
   /* 文字と線 */
   --color-ink: light-dark(#171c23, #eff4fa);
@@ -123,6 +124,9 @@
   --radius-control: 0.5rem;
   --radius-card: 0.75rem;
 }
+
+/* いくつかから 1 つを選ぶ部品の中の、選んでいるもの。リンクでも、ラジオボタンの隣の文字でも使える */
+@custom-variant chosen (&:is([aria-current="true"], input:checked + *));
 
 @layer base {
   :root {
