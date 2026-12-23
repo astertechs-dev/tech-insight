@@ -118,6 +118,16 @@ test("英語の記事では、本文を英語、部品の呼び名を日本語�
   }
 });
 
+test("セルの足りない行を、空のセルで埋めない。寄せる向きは、見出しの行に合わせる", () => {
+  show("| 名前 | 台数 | 備考 |", "| --- | ---: | --- |", "| web | 3 |");
+
+  const cells = within(screen.getAllByRole("row")[1]!).getAllByRole("cell");
+  expect(cells.map((cell) => [cell.textContent, cell.style.textAlign])).toEqual([
+    ["web", ""],
+    ["3", "right"],
+  ]);
+});
+
 test("目次から、本文の見出しへ移れる。URL は変えない", async () => {
   const user = userEvent.setup();
   show("[例](#設定の例) [2 つ目](#戻し方-1) [ない](#ない見出し) [誤り](#%zz)");

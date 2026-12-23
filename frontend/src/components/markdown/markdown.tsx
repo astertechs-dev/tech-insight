@@ -1,4 +1,6 @@
 import { Square, SquareCheckBig } from "lucide-react";
+import type { Table, TableRow } from "mdast";
+import { defaultHandlers } from "mdast-util-to-hast";
 import { memo } from "react";
 import ReactMarkdown, { defaultUrlTransform, type ExtraProps, type Options } from "react-markdown";
 import rehypeSlug from "rehype-slug";
@@ -28,6 +30,14 @@ const optionsFor = (language: string): Options => ({
     // 同じ脚注を 2 か所以上に付けると、戻るリンクも同じ数だけ並ぶ
     footnoteBackLabel: (index, nth) =>
       `脚注 ${index + 1} の付いたところ${nth > 1 ? `（${nth} か所目）` : ""}に戻る`,
+    handlers: {
+      // セルの足りない行を、空のセルで埋めない。列も行も多い表では、セルが何百万にもなるため
+      tableRow: (state, row: TableRow, parent) => {
+        const table = parent as Table;
+        const align = table.align?.slice(0, row.children.length);
+        return defaultHandlers.tableRow(state, row, { ...table, align });
+      },
+    },
   },
   components: {
     pre: ({ node }) => <CodeBlock {...readCode(node)} />,

@@ -3,23 +3,13 @@
 import dynamic from "next/dynamic";
 import { Component, type ReactNode, useEffect, useState } from "react";
 import { languageOf } from "@/lib/article";
+import { isHeavy } from "./heavy";
 
 /** 一覧だけを見る人には要らないので、記事を開いたときに読み込む。 */
 const Markdown = dynamic(
   () => import("../markdown/markdown").then(({ Markdown }) => Markdown).catch(() => PlainText),
   { loading: Loading },
 );
-
-/**
- * サーバーでは組み立てずに、読む人のブラウザーで組み立てる本文か。
- *
- * 組み立てにかかる時間は、書き方によっては、長さや、引用と箇条書きの深さの 2 乗に比例して延びる。
- * その間、サーバーはほかの人に答えられない。
- */
-const isHeavy = (text: string) => text.length > 10_000 || DEEP_NEST.test(text);
-
-/** 1 行の初めに、引用や箇条書きの印が 100 個より多く重なっているところ */
-const DEEP_NEST = /^(?:[ \t]*(?:>|(?:[-*+]|\d{1,9}[.)])[ \t])){101}/m;
 
 type ArticleBodyProps = {
   /** まだ届いていなければ `undefined` */
