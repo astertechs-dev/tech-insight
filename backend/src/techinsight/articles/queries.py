@@ -2,16 +2,18 @@
 
 from datetime import datetime
 
-from sqlalchemy import ColumnElement, Select, UnaryExpression, func, select
+from sqlalchemy import ColumnElement, Select, UnaryExpression, and_, func, select
 from sqlalchemy.orm import Session
 
 from techinsight.articles.fields import JST
 from techinsight.articles.models import Article, Category
 from techinsight.articles.schemas import (
+    ArticleFacets,
     ArticleFilter,
     ArticleListQuery,
     ArticlePage,
     ArticleSummary,
+    Facet,
 )
 
 EXCERPT_LENGTH = 200
@@ -52,6 +54,40 @@ def select_page_ids(query: ArticleListQuery) -> Select[int]:
         .order_by(*_order(query))
         .limit(query.per_page)
         .offset((query.page - 1) * query.per_page)
+    )
+
+
+def count_facets(session: Session, selected: ArticleFilter) -> ArticleFacets:
+    """選択肢ごとの件数を数える。
+
+    自分と同じ種類の絞り込みは数に入れない。「Backend」を選んでいても、
+    「Frontend に切り替えたら何件か」が分かるようにするためである。
+    """
+
+    def without(kind: str) -> list[ColumnElement[bool]]:
+        return _conditions(selected.model_copy(update={kind: None}))
+
+    count = func.count(Article.id).label("count")
+    categories = session.execute(
+        select(Category.name, count)
+        .outerjoin(Article, and_(Article.category_id == Category.id, *without("category")))
+        .group_by(Category.id)
+        .order_by(Category.name)
+    )
+    authors = session.execute(
+        select(Article.author.label("name"), count)
+        .where(*without("author"))
+        .group_by(Article.author)
+        .order_by(Article.author)
+    )
+    year = func.to_char(func.timezone(JST.utcoffset(None), Article.published_at), "YYYY")
+    years = session.execute(
+        select(year.label("name"), count).where(*without("year")).group_by(year).order_by(year)
+    )
+    return ArticleFacets(
+        categories=[Facet.model_validate(row) for row in categories],
+        authors=[Facet.model_validate(row) for row in authors],
+        years=[Facet.model_validate(row) for row in years],
     )
 
 

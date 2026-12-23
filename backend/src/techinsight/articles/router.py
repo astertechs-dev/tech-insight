@@ -5,7 +5,12 @@ from typing import Annotated
 from fastapi import APIRouter, Query
 
 from techinsight.articles import queries
-from techinsight.articles.schemas import ArticleListQuery, ArticlePage
+from techinsight.articles.schemas import (
+    ArticleFacets,
+    ArticleFilter,
+    ArticleListQuery,
+    ArticlePage,
+)
 from techinsight.database import SessionDep
 from techinsight.problems import describe
 
@@ -19,3 +24,8 @@ router = APIRouter(
 @router.get("", summary="記事を一覧する")
 def list_articles(session: SessionDep, query: Annotated[ArticleListQuery, Query()]) -> ArticlePage:
     return queries.list_articles(session, query)
+
+
+@router.get("/facets", summary="絞り込みの選択肢と、それぞれの件数を答える")
+def count_facets(session: SessionDep, selected: Annotated[ArticleFilter, Query()]) -> ArticleFacets:
+    return queries.count_facets(session, selected)

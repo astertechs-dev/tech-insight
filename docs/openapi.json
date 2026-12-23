@@ -200,10 +200,148 @@
           }
         }
       }
+    },
+    "/api/v1/articles/facets": {
+      "get": {
+        "tags": [
+          "記事"
+        ],
+        "summary": "絞り込みの選択肢と、それぞれの件数を答える",
+        "operationId": "count_facets_api_v1_articles_facets_get",
+        "parameters": [
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 50
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "カテゴリの名前",
+              "title": "Category"
+            },
+            "description": "カテゴリの名前"
+          },
+          {
+            "name": "author",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "著者の名前",
+              "title": "Author"
+            },
+            "description": "著者の名前"
+          },
+          {
+            "name": "year",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 2099,
+                  "minimum": 1970
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "公開した年。日本時間で数える",
+              "title": "Year"
+            },
+            "description": "公開した年。日本時間で数える"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArticleFacets"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "入力に間違いがある",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "データベースが応答しない",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "ArticleFacets": {
+        "properties": {
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/Facet"
+            },
+            "type": "array",
+            "title": "Categories",
+            "description": "名前の順。0 件のカテゴリも含む"
+          },
+          "authors": {
+            "items": {
+              "$ref": "#/components/schemas/Facet"
+            },
+            "type": "array",
+            "title": "Authors",
+            "description": "名前の順"
+          },
+          "years": {
+            "items": {
+              "$ref": "#/components/schemas/Facet"
+            },
+            "type": "array",
+            "title": "Years",
+            "description": "古い順"
+          }
+        },
+        "type": "object",
+        "required": [
+          "categories",
+          "authors",
+          "years"
+        ],
+        "title": "ArticleFacets"
+      },
       "ArticlePage": {
         "properties": {
           "items": {
@@ -276,6 +414,26 @@
         ],
         "title": "ArticleSummary",
         "description": "一覧に並べる 1 件。"
+      },
+      "Facet": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count",
+            "description": "選んだときに一覧に出る件数"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "count"
+        ],
+        "title": "Facet",
+        "description": "絞り込みの選択肢の 1 つ。"
       },
       "FieldError": {
         "properties": {
