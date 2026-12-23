@@ -43,14 +43,19 @@ class OnnxEmbedder:
         self._model = InferenceSession(
             directory / "model_q4.onnx", providers=["CPUExecutionProvider"]
         )
-        self._lock = Lock()
+        # 同時に計算しても少ししか速くならず、使うメモリが件数の分だけ増えるので、1 件ずつ計算する。
+        # 質問は記事とは別の列に並べる。長い記事の計算には 1 秒以上かかり、投稿が重なると長く待つ
+        self._articles = Lock()
+        self._questions = Lock()
 
     def embed_query(self, query: str) -> Vector:
-        return self._embed(f"task: search result | query: {query}")
+        with self._questions:
+            return self._embed(f"task: search result | query: {query}")
 
     def embed_document(self, title: str, text: str) -> Vector:
         # 題名は、専用の欄（title:）に入れるより本文の先頭に置くほうが、記事をよく見つけられた
-        return self._embed(f"title: none | text: {title}\n{text}")
+        with self._articles:
+            return self._embed(f"title: none | text: {title}\n{text}")
 
     def _embed(self, text: str) -> Vector:
         # 記事に <|image|> のような、モデルにとって特別な語が書かれていても、ただの文字として読む
@@ -64,8 +69,7 @@ class OnnxEmbedder:
             "video_features": no_media,
             "audio_features": no_media,
         }
-        with self._lock:  # 同時に計算しても少ししか速くならず、使うメモリが件数の分だけ増える
-            [vectors] = self._model.run(["sentence_embedding"], inputs)
+        [vectors] = self._model.run(["sentence_embedding"], inputs)
         # 重要な情報ほど前の次元に集まるように作られたモデルなので、前から必要な数だけを使う
         vector: Vector = vectors[0, :DIMENSIONS]
         return vector / np.linalg.norm(vector)

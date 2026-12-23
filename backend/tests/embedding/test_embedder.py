@@ -4,6 +4,8 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+from threading import Thread
+from time import sleep
 
 import numpy as np
 import pytest
@@ -60,6 +62,17 @@ def test_only_the_beginning_of_a_long_article_is_used(model: OnnxEmbedder) -> No
     vector = model.embed_document("題名", beginning + "この先は読まない。")
 
     assert vector == pytest.approx(model.embed_document("題名", beginning + "ここも読まない。"))
+
+
+def test_question_does_not_wait_for_a_long_article(model: OnnxEmbedder) -> None:
+    article = Thread(target=model.embed_document, args=("題名", "Redis の期限を決める。" * 200))
+    article.start()
+    sleep(0.1)  # 記事の計算が始まるのを待つ
+
+    model.embed_query("期限の決め方")
+
+    assert article.is_alive()
+    article.join()
 
 
 def test_nothing_is_prepared_for_sending_usage_to_the_outside(tmp_path: Path) -> None:
