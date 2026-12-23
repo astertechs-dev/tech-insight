@@ -132,6 +132,12 @@ describe("RankedArticles", () => {
       expect(screen.getByText("一番")).toBeVisible();
     });
 
+    it("畳んであっても、続きのページへ移ったら開く", () => {
+      const { rerender } = renderInApp(articles(none));
+      rerender(articles({ ...none, page: 2 }));
+      expect(screen.getByText("一番")).toBeVisible();
+    });
+
     it("別の質問をしたら、また畳む", async () => {
       const { rerender } = renderInApp(articles(none));
       await userEvent.click(button());

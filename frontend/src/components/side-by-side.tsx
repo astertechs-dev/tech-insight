@@ -26,10 +26,25 @@ type SideBySideProps = {
  */
 export class SideBySide extends Component<SideBySideProps> {
   private readonly pane = createRef<HTMLDivElement>();
+  /** 一覧の側の大きさが変わるのを見ている */
+  private resized?: ResizeObserver;
+  /** 記事を開く直前の、行の高さ。一覧が隠れている画面では、閉じたあとに、この高さへ戻す */
+  private opened: number | null = null;
 
   componentDidMount() {
-    const { article } = this.props;
-    if (article !== undefined) this.keepRow(article, visibleHeight(article));
+    let shown = false;
+    // 画面を開いたときと、幅が広がって一覧が現れたときに、開いている行を見せる
+    this.resized = new ResizeObserver(([pane]) => {
+      const { article } = this.props;
+      const visible = pane!.contentRect.height > 0;
+      if (visible && !shown && article !== undefined) this.keepRow(article, visibleHeight(article));
+      shown = visible;
+    });
+    if (this.pane.current) this.resized.observe(this.pane.current);
+  }
+
+  componentWillUnmount() {
+    this.resized?.disconnect();
   }
 
   getSnapshotBeforeUpdate({ article }: SideBySideProps): number | null {
@@ -45,17 +60,20 @@ export class SideBySide extends Component<SideBySideProps> {
       const top = reader?.getBoundingClientRect().top ?? 0;
       if (top < 0) window.scrollBy(0, top);
       this.keepRow(article, height);
+      this.opened = height;
       // 記事の中から前後の記事へ移ったときは、続けて移れるように、現在地をそのままにする
       if (!reader?.contains(document.activeElement)) reader?.focus({ preventScroll: true });
     } else if (before !== undefined) {
       const link = document.getElementById(articleLinkId(before));
-      if (link) {
-        this.keepRow(before, height);
+      link?.focus({ preventScroll: true });
+      if (link && link === document.activeElement) {
+        this.keepRow(before, height ?? this.opened);
         link.scrollIntoView({ block: "nearest" }); // 上に留まる入力欄の下に、隠れないようにする
       } else {
+        // 一覧にないか、畳んである中にある
+        document.getElementById(RESULTS_ID)?.focus({ preventScroll: true });
         window.scrollTo(0, 0);
       }
-      (link ?? document.getElementById(RESULTS_ID))?.focus({ preventScroll: true });
     }
   }
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { type CSSProperties, type ReactNode, useState } from "react";
+import { type CSSProperties, type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import type { Ranking } from "@/lib/api/queries";
 import type { Distribution, SemanticHit } from "@/lib/api/schema";
 import { articleIn, type Conditions } from "@/lib/conditions";
@@ -127,16 +127,17 @@ function Trail({ spots, at }: { spots: number[]; at: number }) {
 
 /** 近いと言える記事がないときの一覧。頼まれるまでは畳んでおき、答えと取り違えないようにする。 */
 function FarArticles({ ranking: { items, page, conditions }, children }: RankedArticlesProps) {
+  const details = useRef<HTMLDetailsElement>(null);
   const reading = articleIn(usePathname());
   // 続きのページや、この中の記事を開いたときに畳むと、見ているものがどこにあるのか分からない
-  const [open, setOpen] = useState(page > 1 || items.some(({ article }) => article.id === reading));
+  const needed = page > 1 || items.some(({ article }) => article.id === reading);
+  const [initially] = useState(needed); // あとの開け閉めは、ブラウザーに任せる
+  useLayoutEffect(() => {
+    if (needed) details.current!.open = true;
+  }, [needed, page, reading]);
 
   return (
-    <details
-      open={open}
-      onToggle={(event) => setOpen(event.currentTarget.open)}
-      className="group mt-6"
-    >
+    <details ref={details} open={initially} className="group mt-6">
       <SummaryButton>それでも、近い順に見る</SummaryButton>
       <ol className="mt-3">
         {items.map((hit) => (

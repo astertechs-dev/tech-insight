@@ -125,14 +125,30 @@ test("記事を閉じると、その行は、上に留まる入力欄に隠れ�
 });
 
 test("畳んである一覧の中の記事を開いているときは、広げて見せる", async ({ page }) => {
-  const q = "今日の夕飯のレシピを教えて";
-  await page.goto(pathTo({ q }));
-  await page.getByText("それでも、近い順に見る").click();
+  const fold = page.getByText("それでも、近い順に見る");
+  await page.goto(pathTo({ q: "今日の夕飯のレシピを教えて" }));
+  await fold.click();
   await rows(page).nth(1).click();
   await expect(reader(page).getByText("2 / 449")).toBeVisible();
 
+  await page.goBack();
+  await fold.click();
+  await expect(rows(page).nth(1)).toBeHidden();
+  await page.goForward();
+  await expect(current(page)).toBeInViewport({ ratio: 1 });
+
   await page.reload();
   await expect(current(page)).toBeInViewport({ ratio: 1 });
+});
+
+test("一覧を畳んでから記事を閉じても、現在地を見失わない", async ({ page }) => {
+  await page.goto(pathTo({ q: "今日の夕飯のレシピを教えて" }));
+  await page.getByText("それでも、近い順に見る").click();
+  await rows(page).nth(1).click();
+  await page.getByText("それでも、近い順に見る").click();
+
+  await link(page, "記事を閉じる").click();
+  await expect(results(page)).toBeFocused();
 });
 
 test("キーボードだけで、一覧を飛ばして記事へ移り、次の記事を開ける", async ({ page }) => {
@@ -153,17 +169,38 @@ test("横に並べられない画面では、記事を閉じるまで一覧を�
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   const row = rows(page).nth(11);
-  const name = await row.textContent();
+  await row.scrollIntoViewIfNeeded();
+  const [name, height] = [await row.textContent(), await top(row)];
   await row.click();
 
   await expect(heading(page)).toHaveText(name!);
   await expect(results(page)).toBeHidden();
+  await link(page, "記事を閉じる").click();
+  await expect(row).toBeFocused();
+  expect(Math.abs((await top(row)) - height)).toBeLessThan(2);
+
+  await row.click();
   await link(page, "次の記事").click();
   await expect(reader(page).getByText("13 / 1,000")).toBeVisible();
 
   await link(page, "記事を閉じる").click();
   await expect(rows(page).nth(12)).toBeFocused();
   await expect(rows(page).nth(12)).toBeInViewport();
+});
+
+test("狭い画面で開いてから幅を広げると、現れた一覧で、開いている行が見える", async ({ page }) => {
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await page.goto("/");
+  await rows(page).nth(15).click();
+  await expect(results(page)).toBeHidden();
+
+  await page.setViewportSize({ width: 1180, height: 820 });
+  await expect(current(page)).toBeInViewport({ ratio: 1 });
+
+  // 一覧のほかのところを見ている間は、幅が変わっても動かさない
+  await rows(page).first().scrollIntoViewIfNeeded();
+  await page.setViewportSize({ width: 1380, height: 820 });
+  await expect(rows(page).first()).toBeInViewport({ ratio: 1 });
 });
 
 test("本文を表示する部品を読み込めなくても、書かれたままの文章を読める", async ({ page }) => {
@@ -334,5 +371,13 @@ test.describe("JavaScript が動く前", () => {
     await expect(heading(page)).toHaveText(names[5]!);
     await link(page, "記事を閉じる").click();
     await expect(page).toHaveURL("/?sort=oldest");
+  });
+
+  test("畳んである一覧の、続きのページやその中の記事を開くと、はじめから広げてある", async ({
+    page,
+  }) => {
+    await page.goto(pathTo({ q: "今日の夕飯のレシピを教えて", page: "2" }));
+    await rows(page).first().click();
+    await expect(current(page)).toBeVisible();
   });
 });
