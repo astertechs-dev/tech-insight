@@ -24,6 +24,7 @@ Docker のほかに、[uv](https://docs.astral.sh/uv/) と Node.js 26 を使う�
 make setup       # 依存パッケージを入れる
 make check       # 静的検査とテストをすべて実行する
 make ci-compose  # 空の状態から全サービスを起動し、ブラウザーで画面を確かめる
+make types       # API を変えたあとに、画面で使う型を作り直す
 ```
 
 PR を出すと、同じ検査が [CI](.github/workflows/ci.yml) でも動く。
@@ -33,3 +34,4 @@ PR を出すと、同じ検査が [CI](.github/workflows/ci.yml) でも動く。
 ## 設計
 
 - [DB 設計](docs/database.md): 表、索引、CSV の取り込み
+- [API 設計](docs/api.md): 使い方、同時の更新の扱い、エラーの形
