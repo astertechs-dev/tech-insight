@@ -38,8 +38,6 @@ def search_by_meaning(
 ) -> SemanticResults:
     # 全角の英数字や半角カナで尋ねても、同じ結果になるようにする
     question = embedder.embed_query(normalize("NFKC", query.q))
-    # 先に数える。後で数えると、間に計算の済んだ記事が、結果にも件数にも出ないことがある
-    pending = len(find_missing(session, embedder.name))
     scored, newest = _score(embedder.name, question), select_newest(*conditions(query))
     counts = _count(session, scored, newest)
 
@@ -68,7 +66,7 @@ def search_by_meaning(
             Article.content_key == any_(literal(near_keys, ARRAY(Uuid))),
             unit=Article.content_key.distinct(),
         ),
-        pending=pending,
+        pending=len(find_missing(session, embedder.name)),
     )
 
 

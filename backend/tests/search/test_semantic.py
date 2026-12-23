@@ -1,9 +1,7 @@
 """質問に内容の近い記事が見つかることを確かめる。近さは、記事の題名で指定する。"""
 
-from collections.abc import Callable
 from datetime import UTC, datetime
 from threading import Event
-from types import ModuleType
 from typing import Any
 
 import pytest
@@ -13,7 +11,6 @@ from sqlalchemy import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from techinsight.embedding import backfill
-from techinsight.search import semantic
 
 
 @pytest.fixture
@@ -214,19 +211,6 @@ def test_reports_articles_not_yet_computed(
 
     assert titles(found) == ["0.802"]
     assert found["pending"] == 1
-
-
-def test_vectors_computed_while_searching_are_not_overlooked(
-    client: TestClient,
-    add_article: AddArticle,
-    finish_after_counting: Callable[[ModuleType], None],
-) -> None:
-    add_article(title="0.802")
-    finish_after_counting(semantic)
-
-    found = search(client)
-
-    assert (titles(found), found["pending"]) == (["0.802"], 1)
 
 
 def test_vectors_of_another_model_are_not_compared(

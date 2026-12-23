@@ -5,7 +5,7 @@ from typing import Annotated
 from fastapi import APIRouter, Query
 
 from techinsight.articles.router import NOT_FOUND, ArticleId
-from techinsight.database import SessionDep
+from techinsight.database import SnapshotDep
 from techinsight.embedding.embedder import EmbedderDep
 from techinsight.problems import describe
 from techinsight.search import keyword, related, semantic
@@ -26,14 +26,14 @@ router = APIRouter(
 
 @router.get("/search/keyword", summary="語を含む記事を探す")
 def search_by_keyword(
-    session: SessionDep, query: Annotated[KeywordQuery, Query()]
+    session: SnapshotDep, query: Annotated[KeywordQuery, Query()]
 ) -> KeywordResults:
     return keyword.search_by_keyword(session, query)
 
 
 @router.get("/search/semantic", summary="質問に内容の近い記事を探す")
 def search_by_meaning(
-    session: SessionDep, embedder: EmbedderDep, query: Annotated[SemanticQuery, Query()]
+    session: SnapshotDep, embedder: EmbedderDep, query: Annotated[SemanticQuery, Query()]
 ) -> SemanticResults:
     return semantic.search_by_meaning(session, embedder, query)
 
@@ -44,6 +44,6 @@ def search_by_meaning(
     responses=NOT_FOUND,
 )
 def find_related(
-    session: SessionDep, embedder: EmbedderDep, article_id: ArticleId
+    session: SnapshotDep, embedder: EmbedderDep, article_id: ArticleId
 ) -> RelatedArticles:
     return related.find_related(session, embedder, article_id)

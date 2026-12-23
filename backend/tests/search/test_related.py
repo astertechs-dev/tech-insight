@@ -1,15 +1,11 @@
 """ある記事と内容の近い記事が見つかることを確かめる。元の記事の題名は「1」にし、近さは題名で指定する。"""
 
-from collections.abc import Callable
 from datetime import UTC, datetime
-from types import ModuleType
 from typing import Any
 
 import pytest
 from conftest import AddArticle, TitleEmbedder
 from fastapi.testclient import TestClient
-
-from techinsight.search import related
 
 
 @pytest.fixture
@@ -106,20 +102,6 @@ def test_tells_that_some_vectors_are_not_computed_yet(
 
     found = find_related(client, computed.id)
     assert (found["similar"], found["pending"]) == ([], 1)
-
-
-def test_vectors_computed_while_searching_are_not_overlooked(
-    client: TestClient,
-    add_article: AddArticle,
-    finish_after_counting: Callable[[ModuleType], None],
-) -> None:
-    article = add_article(title="1")
-    add_article(title="0.902")
-    finish_after_counting(related)
-
-    found = find_related(client, article.id)
-
-    assert (titles(found), found["pending"]) == (["0.902"], 2)
 
 
 def test_article_that_does_not_exist(client: TestClient) -> None:

@@ -1,12 +1,10 @@
 """テストで共有する準備。データベースは、本番と同じイメージのコンテナを使う。"""
 
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 from threading import Event
-from types import ModuleType
 from typing import Any
-from uuid import UUID
 from zlib import crc32
 
 import numpy as np
@@ -24,7 +22,6 @@ from techinsight.database import Base
 from techinsight.embedding import backfill
 from techinsight.embedding.embedder import Vector
 from techinsight.embedding.models import DIMENSIONS
-from techinsight.embedding.store import find_missing
 from techinsight.main import create_app
 
 BACKEND = Path(__file__).parents[1]
@@ -160,23 +157,6 @@ def add_searchable(engine: Engine, embedder: FakeEmbedder, add_article: AddArtic
         return article
 
     return add
-
-
-@pytest.fixture
-def finish_after_counting(
-    engine: Engine, embedder: FakeEmbedder, monkeypatch: pytest.MonkeyPatch
-) -> Callable[[ModuleType], None]:
-    """計算の済んでいない記事を、指定した部品が数えた直後に、残りの計算が済むようにする。"""
-
-    def patch(module: ModuleType) -> None:
-        def count(session: Session, model: str) -> Sequence[UUID]:
-            missing = find_missing(session, model)
-            backfill.fill(sessionmaker(engine), embedder, Event())
-            return missing
-
-        monkeypatch.setattr(module, "find_missing", count)
-
-    return patch
 
 
 @pytest.fixture(scope="module")
