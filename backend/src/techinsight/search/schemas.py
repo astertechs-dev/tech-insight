@@ -71,7 +71,9 @@ class SemanticQuery(ArticleFilter):
 
 
 class SemanticHit(Hit):
-    similarity: Annotated[float, Field(description="質問との近さ。1 に近いほど、内容が近い")]
+    similarity: Annotated[
+        float, Field(description="質問や、元にした記事との近さ。1 に近いほど、内容が近い")
+    ]
 
 
 class Near(BaseModel):
@@ -117,4 +119,18 @@ class SemanticResults(BaseModel):
     pending: Annotated[
         int,
         Field(description="計算が済んでおらず、まだ検索に出てこない記事の件数（まとめた後の数）"),
+    ]
+
+
+class RelatedArticles(BaseModel):
+    similar: Annotated[
+        list[SemanticHit],
+        Field(
+            description="内容の近い順に 5 件まで。題名も本文も同じ記事は、いちばん新しい 1 件に"
+            "まとめる。近い記事がないときと、計算が済んでいないときは、空になる"
+        ),
+    ]
+    same_content: Annotated[
+        list[ArticleSummary],
+        Field(description="題名も本文も同じ、ほかの記事。新しい順に 20 件まで"),
     ]
