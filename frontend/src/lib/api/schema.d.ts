@@ -112,6 +112,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/search/semantic": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 質問に内容の近い記事を探す */
+        get: operations["search_by_meaning_api_v1_search_semantic_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -268,6 +285,34 @@ export interface components {
              */
             version: number;
         };
+        /** CategoryCounts */
+        CategoryCounts: {
+            /** Name */
+            name: string;
+            /**
+             * Counts
+             * @description 近さの区間ごとの件数。遠いほうから順
+             */
+            counts: number[];
+        };
+        /**
+         * Distribution
+         * @description すべての記事の近さの分布。近さを `step` の幅の区間に分けて、件数を数える。
+         */
+        Distribution: {
+            /**
+             * Start
+             * @description 最初の区間の始まり。絞り込んでも、始まりと区間の数は変わらない
+             */
+            start: number;
+            /** Step */
+            step: number;
+            /**
+             * Categories
+             * @description 名前の順
+             */
+            categories: components["schemas"]["CategoryCounts"][];
+        };
         /**
          * Facet
          * @description 絞り込みの選択肢の 1 つ。
@@ -277,7 +322,7 @@ export interface components {
             name: string;
             /**
              * Count
-             * @description 選んだときに一覧に出る件数
+             * @description 選んだときの件数
              */
             count: number;
         };
@@ -322,12 +367,12 @@ export interface components {
         /** KeywordHit */
         KeywordHit: {
             article: components["schemas"]["ArticleSummary"];
-            highlight: components["schemas"]["Highlight"];
             /**
              * Same Content
              * @description 題名も本文も同じ、ほかの記事の件数。絞り込みに関係なく数える
              */
             same_content: number;
+            highlight: components["schemas"]["Highlight"];
         };
         /**
          * KeywordResults
@@ -347,6 +392,19 @@ export interface components {
             per_page: number;
             /** @description 件数は、どれも `total` と同じ数え方 */
             facets: components["schemas"]["ArticleFacets"];
+        };
+        /**
+         * Near
+         * @description 質問に近いと言える記事。並び順の先頭から `count` 件が、これに当たる。
+         */
+        Near: {
+            /** Count */
+            count: number;
+            /**
+             * Threshold
+             * @description 近さがこの値以上なら、近いとみなした。質問ごとに変わる。絞り込まなくても近い記事がなければ `null`
+             */
+            threshold: number | null;
         };
         /**
          * Problem
@@ -380,6 +438,46 @@ export interface components {
              */
             errors: components["schemas"]["FieldError"][];
         };
+        /** SemanticHit */
+        SemanticHit: {
+            article: components["schemas"]["ArticleSummary"];
+            /**
+             * Same Content
+             * @description 題名も本文も同じ、ほかの記事の件数。絞り込みに関係なく数える
+             */
+            same_content: number;
+            /**
+             * Similarity
+             * @description 質問との近さ。1 に近いほど、内容が近い
+             */
+            similarity: number;
+        };
+        /**
+         * SemanticResults
+         * @description 質問に近い順に並べた記事。題名も本文も同じ記事は、いちばん新しい 1 件にまとめる。
+         */
+        SemanticResults: {
+            /** Items */
+            items: components["schemas"]["SemanticHit"][];
+            /**
+             * Total
+             * @description まとめた後の、全部の件数。近くない記事も含む
+             */
+            total: number;
+            /** Page */
+            page: number;
+            /** Per Page */
+            per_page: number;
+            near: components["schemas"]["Near"];
+            distribution: components["schemas"]["Distribution"];
+            /** @description 近い記事だけの件数。`near.count` と同じ数え方 */
+            facets: components["schemas"]["ArticleFacets"];
+            /**
+             * Pending
+             * @description 計算が済んでおらず、まだ検索に出てこない記事の件数（まとめた後の数）
+             */
+            pending: number;
+        };
         /** TextPart */
         TextPart: {
             /** Text */
@@ -403,13 +501,18 @@ export type ArticleInput = components['schemas']['ArticleInput'];
 export type ArticlePage = components['schemas']['ArticlePage'];
 export type ArticleSummary = components['schemas']['ArticleSummary'];
 export type ArticleUpdate = components['schemas']['ArticleUpdate'];
+export type CategoryCounts = components['schemas']['CategoryCounts'];
+export type Distribution = components['schemas']['Distribution'];
 export type Facet = components['schemas']['Facet'];
 export type FieldError = components['schemas']['FieldError'];
 export type Health = components['schemas']['Health'];
 export type Highlight = components['schemas']['Highlight'];
 export type KeywordHit = components['schemas']['KeywordHit'];
 export type KeywordResults = components['schemas']['KeywordResults'];
+export type Near = components['schemas']['Near'];
 export type Problem = components['schemas']['Problem'];
+export type SemanticHit = components['schemas']['SemanticHit'];
+export type SemanticResults = components['schemas']['SemanticResults'];
 export type TextPart = components['schemas']['TextPart'];
 export type $defs = Record<string, never>;
 export interface operations {
@@ -802,6 +905,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["KeywordResults"];
+                };
+            };
+            /** @description 入力に間違いがある */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description データベースが応答しない */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    search_by_meaning_api_v1_search_semantic_get: {
+        parameters: {
+            query: {
+                /** @description カテゴリの名前 */
+                category?: string | null;
+                /** @description 著者の名前 */
+                author?: string | null;
+                /** @description 公開した年。日本時間で数える */
+                year?: number | null;
+                /** @description 知りたいこと。日本語でも英語でもよい */
+                q: string;
+                /** @description 何ページ目か */
+                page?: number;
+                /** @description 1 ページの件数 */
+                per_page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SemanticResults"];
                 };
             };
             /** @description 入力に間違いがある */
