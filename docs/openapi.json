@@ -417,6 +417,90 @@
             }
           }
         }
+      },
+      "put": {
+        "tags": [
+          "記事"
+        ],
+        "summary": "記事を書き換える",
+        "operationId": "update_article_api_v1_articles__article_id__put",
+        "parameters": [
+          {
+            "name": "article_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "exclusiveMaximum": 9223372036854775808,
+              "description": "記事の番号",
+              "title": "Article Id"
+            },
+            "description": "記事の番号"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArticleUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArticleDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "入力に間違いがある",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "データベースが応答しない",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "記事がない",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "読んだ後に、記事が更新されている",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
       }
     }
   },
@@ -459,6 +543,11 @@
             "type": "string",
             "format": "date-time",
             "title": "Updated At"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version",
+            "description": "書き換えるたびに 1 増える"
           }
         },
         "type": "object",
@@ -470,7 +559,8 @@
           "category",
           "published_at",
           "created_at",
-          "updated_at"
+          "updated_at",
+          "version"
         ],
         "title": "ArticleDetail",
         "description": "記事の全体。"
@@ -629,6 +719,60 @@
         ],
         "title": "ArticleSummary",
         "description": "一覧に並べる 1 件。"
+      },
+      "ArticleUpdate": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "content": {
+            "type": "string",
+            "maxLength": 100000,
+            "minLength": 1,
+            "title": "Content",
+            "description": "Markdown で書いた本文"
+          },
+          "author": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Author"
+          },
+          "category": {
+            "type": "string",
+            "maxLength": 50,
+            "minLength": 1,
+            "title": "Category",
+            "description": "登録されているカテゴリの名前"
+          },
+          "published_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Published At",
+            "description": "タイムゾーンがなければ、日本時間とみなす"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Version",
+            "description": "読んだときの `version`。その後に更新されていれば 409 になる"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "title",
+          "content",
+          "author",
+          "category",
+          "published_at",
+          "version"
+        ],
+        "title": "ArticleUpdate",
+        "description": "書き換えた後の内容。変えない項目も、すべて送る。"
       },
       "Facet": {
         "properties": {

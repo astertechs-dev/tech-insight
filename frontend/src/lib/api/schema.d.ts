@@ -85,7 +85,8 @@ export interface paths {
         };
         /** 記事を 1 件取得する */
         get: operations["get_article_api_v1_articles__article_id__get"];
-        put?: never;
+        /** 記事を書き換える */
+        put: operations["update_article_api_v1_articles__article_id__put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -130,6 +131,11 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /**
+             * Version
+             * @description 書き換えるたびに 1 増える
+             */
+            version: number;
         };
         /** ArticleFacets */
         ArticleFacets: {
@@ -214,6 +220,37 @@ export interface components {
             published_at: string;
         };
         /**
+         * ArticleUpdate
+         * @description 書き換えた後の内容。変えない項目も、すべて送る。
+         */
+        ArticleUpdate: {
+            /** Title */
+            title: string;
+            /**
+             * Content
+             * @description Markdown で書いた本文
+             */
+            content: string;
+            /** Author */
+            author: string;
+            /**
+             * Category
+             * @description 登録されているカテゴリの名前
+             */
+            category: string;
+            /**
+             * Published At
+             * Format: date-time
+             * @description タイムゾーンがなければ、日本時間とみなす
+             */
+            published_at: string;
+            /**
+             * Version
+             * @description 読んだときの `version`。その後に更新されていれば 409 になる
+             */
+            version: number;
+        };
+        /**
          * Facet
          * @description 絞り込みの選択肢の 1 つ。
          */
@@ -292,6 +329,7 @@ export type ArticleFacets = components['schemas']['ArticleFacets'];
 export type ArticleInput = components['schemas']['ArticleInput'];
 export type ArticlePage = components['schemas']['ArticlePage'];
 export type ArticleSummary = components['schemas']['ArticleSummary'];
+export type ArticleUpdate = components['schemas']['ArticleUpdate'];
 export type Facet = components['schemas']['Facet'];
 export type FieldError = components['schemas']['FieldError'];
 export type Health = components['schemas']['Health'];
@@ -506,6 +544,69 @@ export interface operations {
             };
             /** @description 記事がない */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description 入力に間違いがある */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description データベースが応答しない */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    update_article_api_v1_articles__article_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 記事の番号 */
+                article_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArticleUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArticleDetail"];
+                };
+            };
+            /** @description 記事がない */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description 読んだ後に、記事が更新されている */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -4,7 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from techinsight.articles.models import Article, Category
-from techinsight.articles.schemas import ArticleDetail, ArticleInput
+from techinsight.articles.schemas import ArticleDetail, ArticleInput, ArticleUpdate
 from techinsight.problems import FieldError, Problem, ProblemError, invalid_input
 
 
@@ -16,6 +16,18 @@ class ArticleNotFoundError(ProblemError):
                 title="記事が見つかりません",
                 status=404,
                 detail="削除されたか、URL が間違っています。一覧から探し直してください。",
+            )
+        )
+
+
+class ArticleConflictError(ProblemError):
+    def __init__(self) -> None:
+        super().__init__(
+            Problem(
+                type="/problems/article-conflict",
+                title="読み込んだ後に、この記事が更新されています",
+                status=409,
+                detail="今回の操作は反映していません。最新の内容を読み込んで、確かめてください。",
             )
         )
 
@@ -32,6 +44,25 @@ def create_article(session: Session, given: ArticleInput) -> ArticleDetail:
     _fill(session, article, given)
     session.add(article)
     return _save(session, article)
+
+
+def update_article(session: Session, article_id: int, given: ArticleUpdate) -> ArticleDetail:
+    article = _lock(session, article_id, given.version)
+    _fill(session, article, given)
+    return _save(session, article)
+
+
+def _lock(session: Session, article_id: int, version: int) -> Article:
+    """ほかの書き込みを待たせてから、読んだときと同じ版かを確かめる。
+
+    先に確かめると、確かめてから書き込むまでの間に、ほかの更新が割り込める。
+    """
+    article = session.get(Article, article_id, with_for_update=True)
+    if article is None:
+        raise ArticleNotFoundError
+    if article.version != version:
+        raise ArticleConflictError
+    return article
 
 
 def _fill(session: Session, article: Article, given: ArticleInput) -> None:
@@ -70,4 +101,5 @@ def _detail(article: Article) -> ArticleDetail:
         published_at=article.published_at,
         created_at=article.created_at,
         updated_at=article.updated_at,
+        version=article.version,
     )

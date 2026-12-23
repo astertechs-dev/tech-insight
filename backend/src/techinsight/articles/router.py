@@ -12,6 +12,7 @@ from techinsight.articles.schemas import (
     ArticleInput,
     ArticleListQuery,
     ArticlePage,
+    ArticleUpdate,
 )
 from techinsight.database import SessionDep
 from techinsight.problems import describe
@@ -25,6 +26,7 @@ router = APIRouter(
 ArticleId = Annotated[int, Path(ge=1, lt=2**63, description="記事の番号")]
 
 NOT_FOUND = describe({404: "記事がない"})
+CONFLICT = describe({409: "読んだ後に、記事が更新されている"})
 
 
 @router.get("", summary="記事を一覧する")
@@ -50,3 +52,10 @@ def count_facets(session: SessionDep, selected: Annotated[ArticleFilter, Query()
 @router.get("/{article_id}", summary="記事を 1 件取得する", responses=NOT_FOUND)
 def get_article(session: SessionDep, article_id: ArticleId) -> ArticleDetail:
     return service.get_article(session, article_id)
+
+
+@router.put("/{article_id}", summary="記事を書き換える", responses=NOT_FOUND | CONFLICT)
+def update_article(
+    session: SessionDep, article_id: ArticleId, given: ArticleUpdate
+) -> ArticleDetail:
+    return service.update_article(session, article_id, given)
