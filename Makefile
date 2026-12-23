@@ -32,6 +32,7 @@ check-frontend: ## 画面の静的検査とテスト
 	cd frontend && npm run format:check
 	cd frontend && npm run lint
 	cd frontend && npm run typecheck
+	cd frontend && npm run types:check
 	cd frontend && npm test
 
 .PHONY: ci-backend
@@ -47,6 +48,11 @@ ci-frontend: ## CI の frontend と同じ検査をする
 .PHONY: ci-compose
 ci-compose: ## CI の compose と同じく、まっさらな状態から起動して画面を確かめる
 	./scripts/ci-compose.sh
+
+.PHONY: types
+types: ## API の定義と、画面で使う型を作り直す（API を変えたとき）
+	cd backend && uv run techinsight openapi > ../docs/openapi.json
+	cd frontend && npm run types
 
 .PHONY: format
 format: ## コードの書き方をそろえる

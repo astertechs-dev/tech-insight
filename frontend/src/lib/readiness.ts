@@ -1,3 +1,5 @@
+import type { Problem } from "@/lib/api/schema";
+
 export type Readiness = { ready: true } | { ready: false; title: string; detail: string };
 
 /** API は、データベースを数秒待ってから理由を返す。その返事を受け取れる長さにする */
@@ -13,7 +15,7 @@ export async function checkReadiness(): Promise<Readiness> {
     });
     if (response.ok) return { ready: true };
 
-    const { title, detail } = await response.json();
+    const { title, detail }: Problem = await response.json();
     return { ready: false, title, detail };
   } catch (error) {
     console.error("API の状態を確かめられない", error);
