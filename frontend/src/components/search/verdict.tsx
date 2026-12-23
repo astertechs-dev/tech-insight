@@ -40,10 +40,10 @@ export function Verdict({ ranking, conditions }: VerdictProps) {
   );
 }
 
-/** 答えのあとに、何をすればよいかを伝える。 */
+/** 答えのあとに、どこを見ればよいか、何をすればよいかを伝える。 */
 function Hint({ ranking: { near, total }, conditions }: VerdictProps) {
   if (near.count > 0) {
-    return `${total.toLocaleString("ja-JP")} 件を、近い順に並べました。`;
+    return `${total.toLocaleString("ja-JP")} 件のうち、図の右側の濃い粒です。`;
   }
   if (near.threshold === null) return "言い回しを変えると、見つかることがあります。";
   return (

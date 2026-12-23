@@ -155,7 +155,7 @@ describe("ArticleList", () => {
   describe("質問したとき", () => {
     const headings = () => screen.getAllByRole("heading").map((heading) => heading.textContent);
 
-    it("答えが届くまで今の一覧を残し、届いたら、答え、近い記事の順に見せる", async () => {
+    it("答えが届くまで今の一覧を残し、届いたら、答え、図、近い記事の順に見せる", async () => {
       const results = deferred<Response>();
       fetchList.mockResolvedValueOnce(answer({ items: [article(1)], total: 1000 }));
       search.mockReturnValueOnce(results.promise);
@@ -169,12 +169,14 @@ describe("ArticleList", () => {
       results.resolve(
         Response.json(semanticResults({ titles: ["近い記事", "遠い記事"], total: 449, near })),
       );
-      expect(await screen.findByText("近い記事")).toBeVisible();
-      expect(headings()).toEqual([
-        ...["近い記事が1件あります", "近い記事"],
-        ...["ここからは、質問から離れた記事です", "遠い記事"],
+      const verdict = await screen.findByRole("heading", { name: /近い記事が\s?1\s?件あります/ });
+      expect(headings().slice(1)).toEqual([
+        ...["近い記事", "ここからは、質問から離れた記事です", "遠い記事"],
       ]);
       expect(status).toHaveTextContent("近い記事が 1 件あります。449 件のうち、近い順に 1〜2 件目");
+      expect(verdict.compareDocumentPosition(screen.getByRole("img"))).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
     });
 
     it("絞り込みと答えを、一緒に読み上げで伝える", async () => {

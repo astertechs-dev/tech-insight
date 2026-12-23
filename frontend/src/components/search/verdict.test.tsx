@@ -16,7 +16,7 @@ describe("Verdict", () => {
     renderVerdict({ titles: ["近い記事"], near: { count: 1200, threshold: 0.4 }, total: 4490 });
 
     expect(screen.getByRole("heading")).toHaveTextContent("近い記事が1,200件あります");
-    expect(screen.getByText("4,490 件を、近い順に並べました。")).toBeVisible();
+    expect(screen.getByText(/^4,490 件のうち/)).toBeVisible();
   });
 
   it("近い記事がなければ、そう伝えて、言い回しを変えるように案内する", () => {

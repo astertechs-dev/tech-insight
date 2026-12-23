@@ -18,11 +18,7 @@ export function CategoryStrip({ categories, conditions }: CategoryStripProps) {
   if (categories.length === 0) return null;
 
   return (
-    <KeepPlace
-      role="group"
-      aria-label="カテゴリ"
-      className="overflow-hidden rounded-card border border-line bg-panel"
-    >
+    <KeepPlace role="group" aria-label="カテゴリ" className="overflow-hidden bg-panel">
       <ul className="-mt-px -ml-px grid @3xs:grid-cols-2 @xl:grid-cols-[repeat(auto-fit,minmax(8rem,1fr))]">
         {optionsOf("category", categories, conditions).map((option) => (
           <li key={option.name} className="min-w-0 border-t border-l border-line">

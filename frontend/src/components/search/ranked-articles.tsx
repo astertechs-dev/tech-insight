@@ -56,14 +56,14 @@ export function RankedArticles({ ranking, children }: RankedArticlesProps) {
 type NearArticlesProps = {
   hits: SemanticHit[];
   startsWithNearest: boolean;
-  /** 近いと言えるところの左端。`positionOf` の値 */
+  /** 図の横軸での、近いと言えるところの左端 */
   edge: number;
   distribution: Distribution;
 };
 
-/** 近い記事。質問に近いほど右に粒を置いて、線でつなぐ。 */
+/** 近い記事。図とほぼ同じ横の位置に粒を置き、図から線でつなぐ。 */
 function NearArticles({ hits, startsWithNearest, edge, distribution }: NearArticlesProps) {
-  // 近い記事が全体の中で占める幅。広すぎるときは、文字に場所を残すために縮める
+  // 近い記事が図で占める幅。広すぎるときは、文字に場所を残すために縮める
   const lane = `${Math.min(0.45, 1 - edge) * 100}%`;
   const spots = hits.map(
     ({ similarity }) => ((positionOf(similarity, distribution) - edge) / (1 - edge)) * 100,
@@ -88,13 +88,13 @@ function NearArticles({ hits, startsWithNearest, edge, distribution }: NearArtic
   );
 }
 
-/** すべての記事を、質問に近いほど右になるように並べたときの位置。左端が 0、右端が 1 */
+/** 図の横軸での位置。左端が 0、右端が 1 */
 function positionOf(similarity: number, { start, step, categories }: Distribution): number {
   const bins = categories[0]?.counts.length ?? 1;
   return (similarity - start) / (step * bins);
 }
 
-/** 記事の粒をたどる線。隣の記事との間で、なめらかに曲がる。 */
+/** 図の粒から、記事の粒をたどる線。隣の記事との間で、なめらかに曲がる。 */
 function Trail({ spots, at }: { spots: number[]; at: number }) {
   const spot = spots[at] ?? 0;
   const [above = spot, below] = [spots[at - 1], spots[at + 1]];

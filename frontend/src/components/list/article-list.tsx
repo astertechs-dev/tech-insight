@@ -4,7 +4,7 @@ import { type ReactNode, useRef } from "react";
 import { articlesQuery, type Listing, type Ranking } from "@/lib/api/queries";
 import { chosenFilters, type Conditions, listName } from "@/lib/conditions";
 import { Answer } from "../answer";
-import { CategoryStrip } from "../filters/category-strip";
+import { Overview } from "../grains/overview";
 import { PageTitle } from "../page-title";
 import { RankedArticles } from "../search/ranked-articles";
 import { ListHeader } from "./list-header";
@@ -14,7 +14,7 @@ import { lastPageOf } from "./pages";
 import { Pagination } from "./pagination";
 import { WayOut } from "./way-out";
 
-/** 条件に合う記事を並べる。質問があれば近い順に、なければ公開した日の順に並べる。 */
+/** 条件に合う記事を、図と一覧で見せる。質問があれば近い順に、なければ公開した日の順に並べる。 */
 export function ArticleList({ conditions }: { conditions: Conditions }) {
   const list = useRef<HTMLDivElement>(null);
   const name = listName(conditions);
@@ -57,13 +57,12 @@ export function ArticleList({ conditions }: { conditions: Conditions }) {
 
 type SummaryProps = { articles: Listing | Ranking; conditions: Conditions };
 
-/** 並べた記事の全体を伝える。質問への答えは、カテゴリごとの件数より先に見せる。 */
+/** 並べた記事の全体を伝える。質問への答えは、図より先に見せる。 */
 function Summary({ articles, conditions }: SummaryProps) {
-  const { categories } = articles.facets;
   // 順を変えても、key が同じなら作り直されない
   const header = <ListHeader key="header" articles={articles} conditions={conditions} />;
-  const strip = <CategoryStrip key="strip" categories={categories} conditions={conditions} />;
-  return articles.kind === "ranking" ? [header, strip] : [strip, header];
+  const overview = <Overview key="overview" articles={articles} conditions={conditions} />;
+  return articles.kind === "ranking" ? [header, overview] : [overview, header];
 }
 
 type RowsProps = {

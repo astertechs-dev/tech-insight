@@ -57,7 +57,7 @@ describe("RankedArticles", () => {
     expect(headings(2)).toEqual([]);
   });
 
-  describe("すべての記事の近さが 0.2 から 0.6 までのとき", () => {
+  describe("図の横軸が 0.2 から 0.6 までのとき", () => {
     function placed(threshold: number) {
       const { items } = semanticResults({ titles: three });
       const similarities = [0.6, 0.55, 0.5];
@@ -81,7 +81,7 @@ describe("RankedArticles", () => {
       };
     }
 
-    it("近い記事が占める範囲の中に、近さに応じて粒を置く", () => {
+    it("近い記事が図で占める範囲の中に、近さに応じて粒を置く", () => {
       expect(placed(0.5)).toEqual({ lane: 25, grains: [100, 50, 0] });
     });
 
