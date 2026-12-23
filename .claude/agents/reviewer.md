@@ -12,19 +12,18 @@ tools: Read, Grep, Glob, Bash
 
 下のコマンドは、リポジトリの最上位で動かす。前の呼び出しで移った場所や、決めた変数は、次の呼び出しに残らない。
 
-1. PR の本文と基準のブランチ、対応する Issue の背景と完了条件を読む。
+1. PR の基準のブランチ、最後のコミット、本文と、対応する Issue の背景と完了条件を読む。
 
    ```bash
-   gh api 'repos/{owner}/{repo}/pulls/<PR の番号>' --jq '.base.ref, .body'
+   gh api 'repos/{owner}/{repo}/pulls/<PR の番号>' --jq '.base.ref, .head.sha, .body'
    gh api 'repos/{owner}/{repo}/issues/<Issue の番号>' --jq .body
    ```
 
-2. PR の最後のコミットを、別の作業ツリーに取り出す。
+2. PR の最後のコミットを、別の作業ツリーに取り出す。前のレビューの残りがあれば、5 のコマンドで消してから作る。
 
    ```bash
-   git fetch -q origin <基準のブランチ>
-   git fetch -q origin pull/<PR の番号>/head
-   git worktree add -q --detach .claude/worktrees/review-<PR の番号> FETCH_HEAD
+   git fetch -q origin <基準のブランチ> pull/<PR の番号>/head
+   git worktree add -q --detach .claude/worktrees/review-<PR の番号> <最後のコミット>
    ```
 
    この後は、ファイルを読むのも、コマンドを動かすのも、この中だけにする。外側は、実装している人が使っていて、内容も PR とは違う。コマンドは、毎回この中への `cd` から始める。
