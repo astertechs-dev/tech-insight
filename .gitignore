@@ -23,6 +23,9 @@ next-env.d.ts
 # テストと CI の記録
 artifacts/
 
+# レビューするエージェントが使う、一時的な作業ツリー
+.claude/worktrees/
+
 # OS とエディター
 .DS_Store
 .idea/
