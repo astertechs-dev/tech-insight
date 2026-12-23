@@ -5,8 +5,9 @@ const TIMEOUT_MS = 10_000;
 
 /** 画面のサーバーから、API とデータベースを使える状態かを確かめる。 */
 export async function checkReadiness(): Promise<Readiness> {
+  const url = new URL("/readyz", process.env.API_ORIGIN ?? "http://localhost:8000");
   try {
-    const response = await fetch(new URL("/readyz", process.env.API_ORIGIN), {
+    const response = await fetch(url, {
       cache: "no-store",
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
@@ -18,8 +19,8 @@ export async function checkReadiness(): Promise<Readiness> {
     console.error("API の状態を確かめられない", error);
     return {
       ready: false,
-      title: "API につながりません",
-      detail: "起動の途中か、止まっています。少し待ってから、開き直してください。",
+      title: "API から返事がありません",
+      detail: "止まっているか、起動の途中です。少し待ってから、開き直してください。",
     };
   }
 }

@@ -28,9 +28,12 @@ describe("checkReadiness", () => {
   it.each([
     ["つながらない", () => Promise.reject(new TypeError("fetch failed"))],
     ["返事が JSON ではない", () => Promise.resolve(new Response("Bad Gateway", { status: 502 }))],
-  ])("%s ときは、API につながらないと伝える", async (_, respond) => {
+  ])("%s ときは、API から返事がないと伝える", async (_, respond) => {
     fetch.mockImplementation(respond);
 
-    expect(await checkReadiness()).toMatchObject({ ready: false, title: "API につながりません" });
+    expect(await checkReadiness()).toMatchObject({
+      ready: false,
+      title: "API から返事がありません",
+    });
   });
 });
