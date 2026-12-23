@@ -1,19 +1,33 @@
 import { describe, expect, it } from "vitest";
-import { type Conditions, parseConditions, toHref } from "./conditions";
+import {
+  chosenFilters,
+  type Conditions,
+  hrefWith,
+  NO_FILTERS,
+  parseConditions,
+} from "./conditions";
 
 const initial: Conditions = { sort: "newest", page: 1 };
 
+/** URL を開いたときと同じように、条件を読む。 */
+function open(href: string): Conditions {
+  return parseConditions(Object.fromEntries(new URL(href, "http://localhost").searchParams));
+}
+
 describe("parseConditions", () => {
-  it("指定がなければ、新しい順の 1 ページ目にする", () => {
+  it("指定がなければ、絞り込まずに、新しい順の 1 ページ目にする", () => {
     expect(parseConditions({})).toEqual(initial);
   });
 
-  it.each(["0", "-1", "1.5", "abc", "", "100001"])(
-    "ページの番号として読めない %j は、指定がないものとして扱う",
-    (page) => {
-      expect(parseConditions({ page, sort: "popular" })).toEqual(initial);
-    },
-  );
+  it.each([
+    ...["0", "-1", "1.5", "abc", "", "100001"].map((page) => ({ page })),
+    ...["1969", "2100", "2025.5", "今年", ""].map((year) => ({ year })),
+    ...["", "長".repeat(51)].map((category) => ({ category })),
+    ...["", "長".repeat(101)].map((author) => ({ author })),
+    { sort: "popular" },
+  ])("API が受け付けない %j は、指定がないものとして扱う", (params) => {
+    expect(parseConditions(params)).toEqual(initial);
+  });
 
   it("同じ名前が並んでいたら、サーバーでもブラウザーでも、最後の値を使う", () => {
     const inServer = { page: ["2", "3"] };
@@ -24,18 +38,50 @@ describe("parseConditions", () => {
   });
 });
 
-describe("toHref", () => {
+describe("hrefWith", () => {
   it("はじめから決まっている値は、URL に書かない", () => {
-    expect(toHref(initial)).toBe("/");
+    expect(hrefWith(initial, {})).toBe("/");
   });
 
-  it.each<Conditions>([
-    { sort: "oldest", page: 1 },
-    { sort: "newest", page: 2 },
-    { sort: "oldest", page: 50 },
+  it.each<Partial<Conditions>>([
+    { sort: "oldest" },
+    { page: 100_000 },
+    { category: "AI/ML" },
+    { category: "長".repeat(50) },
+    { author: "佐藤 & 鈴木" },
+    { author: "長".repeat(100) },
+    { year: 1970 },
+    { year: 2099 },
+    { category: "Backend", author: "Sato", year: 2025, sort: "oldest", page: 2 },
   ])("URL にした条件 %j を読むと、元に戻る", (conditions) => {
-    const { searchParams } = new URL(toHref(conditions), "http://localhost");
+    expect(open(hrefWith(initial, conditions))).toEqual({ ...initial, ...conditions });
+  });
 
-    expect(parseConditions(Object.fromEntries(searchParams))).toEqual(conditions);
+  it("条件を変えると、ほかの条件は残したまま、最初のページに戻る", () => {
+    const conditions: Conditions = { category: "Backend", sort: "oldest", page: 3 };
+
+    expect(open(hrefWith(conditions, { author: "Sato" }))).toEqual({
+      ...{ category: "Backend", author: "Sato" },
+      ...{ sort: "oldest", page: 1 },
+    });
+  });
+});
+
+describe("chosenFilters", () => {
+  it("選んでいる絞り込みだけを、画面に出す名前を付けて答える", () => {
+    expect(chosenFilters(initial)).toEqual([]);
+    expect(chosenFilters({ ...initial, category: "Backend", year: 2025 })).toEqual([
+      { filter: "category", name: "Backend" },
+      { filter: "year", name: "2025 年" },
+    ]);
+  });
+
+  it("まとめて外すと、1 つも残らず、並び順はそのままになる", () => {
+    const conditions: Conditions = {
+      ...{ category: "Backend", author: "Sato", year: 2025 },
+      ...{ sort: "oldest", page: 2 },
+    };
+
+    expect(hrefWith(conditions, NO_FILTERS)).toBe("/?sort=oldest");
   });
 });

@@ -1,4 +1,4 @@
-import { type Conditions, toHref } from "@/lib/conditions";
+import { type Conditions, hrefWith } from "@/lib/conditions";
 import { SwitchLink } from "../switch-link";
 
 const ORDERS = [
@@ -16,7 +16,7 @@ export function SortSwitch({ conditions }: { conditions: Conditions }) {
       {ORDERS.map(([sort, name]) => (
         <SwitchLink
           key={sort}
-          href={toHref({ ...conditions, sort, page: 1 })}
+          href={hrefWith(conditions, { sort })}
           aria-current={sort === conditions.sort ? "true" : undefined}
           className="flex min-h-control items-center rounded-control px-3.5 hover:text-ink aria-[current=true]:bg-control aria-[current=true]:font-bold aria-[current=true]:text-ink aria-[current=true]:inset-ring aria-[current=true]:inset-ring-line-strong"
         >

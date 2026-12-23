@@ -1,30 +1,70 @@
 /** 一覧に並べる記事の条件。URL に残すので、再読み込みや共有をしても、「戻る」でも同じ一覧になる。 */
 export type Conditions = {
+  category?: string;
+  author?: string;
+  /** 公開した年 */
+  year?: number;
   sort: "newest" | "oldest";
   page: number;
 };
 
-/** API が受け付ける、いちばん後ろのページ */
-const LAST_PAGE = 100_000;
-
-/** URL の条件を読む。読めない値は、指定がないものとして扱う。 */
+/** URL の条件を読む。API が受け付けない値は、指定がないものとして扱う。 */
 export function parseConditions(params: Record<string, string | string[] | undefined>): Conditions {
   // 同じ名前が並んでいたら、最後の値を使う
   const read = (name: string) => [params[name]].flat().at(-1);
-  const page = Number(read("page"));
+  const readText = (name: string, maxLength: number) => {
+    const text = read(name);
+    return text && text.length <= maxLength ? text : undefined;
+  };
+  const readInteger = (name: string, min: number, max: number) => {
+    const value = Number(read(name));
+    return Number.isInteger(value) && value >= min && value <= max ? value : undefined;
+  };
 
   return {
+    category: readText("category", 50),
+    author: readText("author", 100),
+    year: readInteger("year", 1970, 2099),
     sort: read("sort") === "oldest" ? "oldest" : "newest",
-    page: Number.isInteger(page) && page >= 1 && page <= LAST_PAGE ? page : 1,
+    page: readInteger("page", 1, 100_000) ?? 1,
   };
 }
 
-/** 条件を URL にする。はじめから決まっている値は省く。 */
-export function toHref({ sort, page }: Conditions): string {
+/**
+ * 条件の一部を変えた URL を作る。はじめから決まっている値は省く。
+ *
+ * 並ぶ記事が変わるので、ページを選んだとき以外は、最初のページに戻る。
+ */
+export function hrefWith(conditions: Conditions, changes: Partial<Conditions>): string {
+  const { category, author, year, sort, page } = { ...conditions, page: 1, ...changes };
   const params = new URLSearchParams();
+  if (category) params.set("category", category);
+  if (author) params.set("author", author);
+  if (year) params.set("year", String(year));
   if (sort !== "newest") params.set("sort", sort);
   if (page !== 1) params.set("page", String(page));
 
   const query = params.toString();
   return query ? `/?${query}` : "/";
+}
+
+const FILTERS = ["category", "author", "year"] as const;
+
+/** 条件のうち、並べる記事を絞り込むもの */
+export type Filter = (typeof FILTERS)[number];
+
+/** 絞り込みをすべて外す変更 */
+export const NO_FILTERS = { category: undefined, author: undefined, year: undefined };
+
+/** 絞り込みの値を、画面に出す形にする。 */
+export function filterName(filter: Filter, value: string | number): string {
+  return filter === "year" ? `${value} 年` : `${value}`;
+}
+
+/** 選んでいる絞り込みを答える。 */
+export function chosenFilters(conditions: Conditions): { filter: Filter; name: string }[] {
+  return FILTERS.flatMap((filter) => {
+    const value = conditions[filter];
+    return value ? [{ filter, name: filterName(filter, value) }] : [];
+  });
 }

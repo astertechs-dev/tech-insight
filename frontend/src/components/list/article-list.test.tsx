@@ -92,5 +92,26 @@ describe("ArticleList", () => {
 
     expect(await screen.findByText("記事はまだありません。")).toBeVisible();
     expect(screen.queryByRole("link", { name: "最後のページへ" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "絞り込みをすべて外す" })).not.toBeInTheDocument();
+  });
+
+  it("絞り込んで 1 件もなければ、絞り込みを外せるようにする", async () => {
+    fetch.mockResolvedValueOnce(answer({}));
+    renderList({ author: "だれか", sort: "oldest", page: 1 });
+
+    expect(await screen.findByText("条件に合う記事はありません。")).toBeVisible();
+    expect(screen.getByRole("link", { name: "絞り込みをすべて外す" })).toHaveAttribute(
+      "href",
+      "/?sort=oldest",
+    );
+  });
+
+  it("ブラウザーのタブで見分けられるように、条件とページを題名に入れる", async () => {
+    fetch.mockResolvedValue(answer({}));
+    const { move } = renderList();
+    expect(document.title).toBe("新しい記事 | TechInsight");
+
+    move({ category: "Backend", year: 2025, sort: "oldest", page: 2 });
+    expect(document.title).toBe("古い記事（Backend、2025 年、2 ページ目） | TechInsight");
   });
 });
