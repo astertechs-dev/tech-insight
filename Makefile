@@ -1,0 +1,40 @@
+.DEFAULT_GOAL := help
+
+.PHONY: help
+help: ## コマンドの一覧を表示する
+	@awk -F ':.*## ' '/^[a-z-]+:.*## / { printf "  make %-16s%s\n", $$1, $$2 }' $(MAKEFILE_LIST)
+
+.PHONY: up
+up: ## 全サービスを作り直して起動し、準備ができるまで待つ
+	docker compose up --build --wait
+
+.PHONY: down
+down: ## 全サービスを止める（記事は残る）
+	docker compose down
+
+.PHONY: setup
+setup: ## 手元で検査とテストをするための準備をする
+	cd backend && uv sync --locked
+	cd frontend && npm ci
+
+.PHONY: check
+check: check-backend check-frontend ## 静的検査とテストをすべて実行する
+
+.PHONY: check-backend
+check-backend: ## API の静的検査とテスト（Docker が要る）
+	cd backend && uv run ruff format --check .
+	cd backend && uv run ruff check .
+	cd backend && uv run mypy
+	cd backend && uv run pytest
+
+.PHONY: check-frontend
+check-frontend: ## 画面の静的検査とテスト
+	cd frontend && npm run format:check
+	cd frontend && npm run lint
+	cd frontend && npm run typecheck
+	cd frontend && npm test
+
+.PHONY: format
+format: ## コードの書き方をそろえる
+	cd backend && uv run ruff check --fix . && uv run ruff format .
+	cd frontend && npm run format
