@@ -1,0 +1,29 @@
+"""API の組み立て。"""
+
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from importlib.metadata import version
+
+from fastapi import FastAPI
+from sqlalchemy.orm import sessionmaker
+
+from techinsight import health, problems
+from techinsight.config import Settings
+from techinsight.database import build_engine
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    """設定から API を組み立てる。テストでは、設定を差し替えて使う。"""
+    settings = settings or Settings()
+    engine = build_engine(str(settings.database_url))
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        yield
+        engine.dispose()
+
+    app = FastAPI(title="TechInsight API", version=version("techinsight"), lifespan=lifespan)
+    app.state.sessions = sessionmaker(engine)
+    problems.install(app)
+    app.include_router(health.router)
+    return app

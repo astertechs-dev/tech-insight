@@ -1,0 +1,40 @@
+"""データベースへの接続。"""
+
+from collections.abc import Iterator
+from typing import Annotated
+
+from fastapi import Depends, Request
+from sqlalchemy import Engine, create_engine
+from sqlalchemy.orm import Session, sessionmaker
+
+# データベースが応答しないときに、待ち続けて画面まで固まらないようにするための上限
+_CONNECT_ARGS = {
+    "connect_timeout": 3,  # つながるまで（秒）
+    "tcp_user_timeout": 5_000,  # 送ったデータが届いたと分かるまで（ミリ秒）
+    "options": (
+        "-c statement_timeout=10s"  # 1 つの問い合わせ
+        " -c lock_timeout=3s"  # ほかの書き込みが終わるのを待つ時間
+        " -c idle_in_transaction_session_timeout=30s"  # 書きかけのままの放置
+    ),
+}
+
+
+def build_engine(url: str) -> Engine:
+    """API が使う接続を用意する。実際につなぐのは、最初の問い合わせのとき。"""
+    return create_engine(
+        url,
+        # 前に使った接続が切れていたら、問い合わせの前につなぎ直す
+        pool_pre_ping=True,
+        pool_timeout=5,
+        connect_args=_CONNECT_ARGS,
+    )
+
+
+def get_session(request: Request) -> Iterator[Session]:
+    """リクエスト 1 件につき 1 つのセッションを渡す。確定は、書き込んだ側が明示する。"""
+    sessions: sessionmaker[Session] = request.app.state.sessions
+    with sessions() as session:
+        yield session
+
+
+SessionDep = Annotated[Session, Depends(get_session)]
