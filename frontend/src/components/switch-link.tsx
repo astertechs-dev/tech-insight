@@ -1,7 +1,8 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { type ComponentProps, type MouseEvent, useEffect } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { type ComponentProps, type MouseEvent, useEffect, useState } from "react";
 
 /**
  * 画面を開き直さずに、URL の条件だけを変える。
@@ -33,11 +34,17 @@ export const chosenLink = () => document.getElementById(window.history.state?.ch
  * その間に押されると、URL だけが変わり、画面は変わらない。
  */
 export function useCatchUp() {
+  const [opened] = useState(`${usePathname()}?${useSearchParams()}`); // 画面を開いたときの URL
+
   useEffect(() => {
     // Next.js が見始めるのは、すべての部品の準備ができた後なので、そこまで待つ
-    const timer = setTimeout(() => window.history.replaceState(null, "", window.location.href));
+    const timer = setTimeout(() => {
+      const { href, pathname, searchParams } = new URL(window.location.href);
+      // 変わっていないのに知らせると、ほかの画面へ移る途中だったときに、取り消してしまう
+      if (`${pathname}?${searchParams}` !== opened) window.history.replaceState(null, "", href);
+    });
     return () => clearTimeout(timer);
-  }, []);
+  }, [opened]);
 }
 
 type SwitchLinkProps = ComponentProps<"a"> & {
