@@ -1,4 +1,4 @@
-import type { ComponentProps } from "react";
+import type { ComponentProps, MouseEvent } from "react";
 
 type Look = "primary" | "plain";
 
@@ -15,12 +15,28 @@ type ButtonProps = ComponentProps<"button"> & {
   look?: Look;
   /** 絵だけのボタン。縦と横を同じ長さにする */
   square?: boolean;
+  /** 続けて押すことのあるボタンか。ほかのボタンは、ダブルクリックしても、1 回だけ押したことにする */
+  repeatable?: boolean;
 };
 
-export function Button({ look = "plain", square, className = "", ...props }: ButtonProps) {
+/** 押すと何かをするボタン。`aria-disabled` の間は、現在地を失わないように選べるままにし、押しても何もしない。 */
+export function Button({
+  look = "plain",
+  square,
+  repeatable,
+  className = "",
+  onClick,
+  ...props
+}: ButtonProps) {
+  function press(event: MouseEvent<HTMLButtonElement>) {
+    // 1 回目で画面が変わると、2 回目は、同じ場所に来たほかのボタンを押すことになる
+    if (props["aria-disabled"] || (event.detail > 1 && !repeatable)) return;
+    onClick?.(event);
+  }
   return (
     <button
       type="button"
+      onClick={press}
       className={`${BUTTON_CLASSES} ${LOOK_CLASSES[look]} ${square ? "w-control flex-none" : "px-3.5"} ${className}`}
       {...props}
     />

@@ -81,6 +81,12 @@ const panel = () => screen.queryByRole("region", { name: /同じところ/ });
 const comparison = (name: string) =>
   within(within(panel()!).getByRole("heading", { name }).closest("li")!);
 
+/** 見比べるところの見出し */
+const headings = () =>
+  within(panel()!)
+    .getAllByRole("heading", { level: 3 })
+    .map(({ textContent }) => textContent);
+
 const current = (name: string) => comparison(name).getByRole("group", { name: "今の記事" });
 const mine = (name: string) => comparison(name).getByRole("group", { name: "あなたの変更" });
 
@@ -404,6 +410,21 @@ describe("ほかの人が先に保存していたとき", () => {
     await user.click(button("上書きして保存する"));
     await returned();
     expect(article).toMatchObject({ title: "自分の題名", content: both });
+  });
+
+  it("ダブルクリックしても、同じ場所に来た次のところまでは選ばない", async () => {
+    const { user } = await openEdited();
+    write(title(), "自分の題名");
+    saveByOther({ title: "ほかの人の題名", content: CONTENT.replace("準備", "用意") });
+    await user.click(button("保存する"));
+    await waitFor(() => expect(panel()).toHaveFocus());
+
+    const choose = (name: string, detail: number) =>
+      fireEvent.click(comparison(name).getByRole("button", { name: /合わせる/ }), { detail });
+    choose("タイトル", 1);
+    choose("本文の 3 行目", 2);
+    expect(headings()).toEqual(["本文の 3 行目"]);
+    expect(body()).toHaveValue(CONTENT.replace("準備", "支度"));
   });
 
   it("すべて今の記事に合わせると、変更がなくなる。元に戻すと、また選べる", async () => {

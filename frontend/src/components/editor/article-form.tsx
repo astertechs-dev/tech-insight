@@ -126,7 +126,6 @@ export function ArticleForm({
             />
           </fieldset>
           {general && <Failure reason={refusal!.reason} />}
-          {/* disabled にすると、キーボードで操作している人の現在地が消える */}
           <Button
             type="submit"
             look="primary"
