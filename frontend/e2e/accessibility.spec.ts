@@ -8,6 +8,12 @@ const PAGES: [name: string, path: string, prepare?: (page: Page) => Promise<void
     "/?category=Backend&author=Sato",
     (page) => page.locator("summary", { hasText: "著者" }).click(),
   ],
+  ["近い順に並べた画面", "/?q=デプロイ中にサービスを止めたくない"],
+  [
+    "近い記事がないときに、近い順の一覧を開いた画面",
+    "/?q=今日の夕飯のレシピを教えて",
+    (page) => page.getByText("それでも、近い順に見る").click(),
+  ],
   ["ない URL を開いた画面", "/nothing"],
 ];
 
