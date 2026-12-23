@@ -1,7 +1,18 @@
 import { expect, type Page } from "@playwright/test";
 import { deferred } from "@/test/deferred";
 import { expectAccessible } from "./accessibility";
-import { heading, link, reader, results, rows, tabTo, test, top, width } from "./support";
+import {
+  heading,
+  link,
+  reader,
+  results,
+  rows,
+  tabTo,
+  test,
+  top,
+  untilAlive,
+  width,
+} from "./support";
 
 const title = (page: Page) => page.getByRole("textbox", { name: "タイトル" });
 const body = (page: Page) => page.getByRole("textbox", { name: "本文" });
@@ -54,6 +65,25 @@ test("仕上がりを見ながら書いて公開すると、その記事が開�
   await expect(title(page)).toHaveValue("");
   await expect(body(page)).toHaveValue("");
   await expect(category(page, "DevOps")).not.toBeChecked();
+});
+
+test("ほかの画面から移ってきて、書けるようになった瞬間に打っても、文字が消えない", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await untilAlive(link(page, "記事を書く"));
+  await page.evaluate(() => {
+    new MutationObserver((_, observer) => {
+      const title = document.querySelector<HTMLElement>("form textarea:enabled");
+      if (!title) return;
+      observer.disconnect();
+      title.focus();
+      for (const letter of "題名") document.execCommand("insertText", false, letter);
+    }).observe(document.body, { subtree: true, childList: true, attributes: true });
+  });
+  await link(page, "記事を書く").click();
+
+  await expect(title(page)).toHaveValue("題名");
 });
 
 test("書きかけは、再読み込みしても、閉じて開き直しても残る", async ({ page, context }) => {

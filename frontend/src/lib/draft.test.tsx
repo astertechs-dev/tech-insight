@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { deferred } from "@/test/deferred";
 import { ApiError } from "./api/error";
-import { DraftStore, EMPTY_DRAFT, toInput } from "./draft";
+import { DraftStore, EMPTY_DRAFT, toInput, UNREAD } from "./draft";
 
 const WRITTEN = {
   title: "題名",
@@ -32,11 +32,11 @@ function open(draft: Partial<typeof WRITTEN> = WRITTEN) {
 describe("書きかけを残す", () => {
   it("次に開いたときに、続きから書ける", () => {
     const store = new DraftStore("new");
-    expect(store.read()).toEqual({ draft: EMPTY_DRAFT, saved: true, sending: false });
+    expect(store.read()).toEqual(UNREAD);
 
     for (const [field, value] of Object.entries(WRITTEN)) store.write({ [field]: value });
 
-    expect(reopened()).toEqual({ draft: WRITTEN, saved: true, sending: false });
+    expect(reopened()).toEqual({ ...UNREAD, draft: WRITTEN });
     expect(new DraftStore("7").read().draft).toEqual(EMPTY_DRAFT); // ほかの記事とは、混ざらない
   });
 
@@ -59,6 +59,19 @@ describe("書きかけを残す", () => {
     leave();
     store.write({ title: "題名" });
     expect(notify).toHaveBeenCalledTimes(2);
+  });
+
+  it("画面が、変わったことを受け取れるようになるまでは、映す画面がないと答える", () => {
+    const store = new DraftStore("new");
+    const before = store.read();
+    expect(before.watched).toBe(false);
+
+    const [leave, leaveOther] = [store.watch(vi.fn()), store.watch(vi.fn())];
+    expect(store.read()).toEqual({ ...before, watched: true });
+    leave();
+    expect(store.read().watched).toBe(true);
+    leaveOther();
+    expect(store.read().watched).toBe(false);
   });
 
   it("すべて消しても、次に何かを書くまでは、開き直しても元に戻せる", () => {
@@ -93,7 +106,7 @@ describe("書きかけを残す", () => {
     (kept) => {
       localStorage.setItem("draft:new", kept);
 
-      expect(reopened()).toEqual({ draft: EMPTY_DRAFT, saved: true, sending: false });
+      expect(reopened()).toEqual(UNREAD);
     },
   );
 
