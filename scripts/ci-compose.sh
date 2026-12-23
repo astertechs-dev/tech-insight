@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-# まっさらな状態から全サービスを起動し、意味検索の正確さを測り、ブラウザーで画面を開いて確かめる。
+# まっさらな状態から全サービスを起動し、意味検索の正確さ、画面、記事が 1 万件のときの応答時間を確かめる。
+# `ci-compose.sh benchmark` とすると、画面を飛ばして、早く応答時間を測る。
 # 開発に使っているデータとポートには触れないように、別の名前とポートで動かす。
 set -euo pipefail
 cd "$(dirname "$0")/.."
+only=${1:-}
 
 export COMPOSE_PROJECT_NAME=tech-insight-ci
 export WEB_PORT=13000 API_PORT=18000
@@ -21,6 +23,14 @@ finish() {
   exit "$status"
 }
 
+prepare_browser() {
+  cd frontend
+  npm ci
+  if [[ -z ${CHROMIUM_PATH:-} ]]; then
+    npx playwright install --only-shell chromium
+  fi
+}
+
 # 前回の記録と、途中で止めたときの残りを片付ける
 rm -rf artifacts
 mkdir artifacts
@@ -29,15 +39,15 @@ trap finish EXIT
 
 docker compose up --build --wait
 
-# 画面のテストの準備は、正確さを測っている間に済ませる
-(
-  cd frontend
-  npm ci
-  if [[ -z ${CHROMIUM_PATH:-} ]]; then
-    npx playwright install --only-shell chromium
-  fi
-) &
+if [[ $only != benchmark ]]; then
+  prepare_browser & # 正確さを測っている間に済ませる
+fi
 docker compose exec -T api techinsight evaluate
-wait $!
+if [[ $only != benchmark ]]; then
+  wait $!
+  (cd frontend && npx playwright test)
+fi
 
-(cd frontend && npx playwright test)
+# 記事を増やすと元に戻せないので、最後に測る
+docker compose exec -T db psql -q -U techinsight <scripts/ten-thousand-articles.sql
+docker compose exec -T api techinsight benchmark

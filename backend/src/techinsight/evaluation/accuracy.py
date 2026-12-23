@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from techinsight.articles.models import Article
 from techinsight.embedding.embedder import Embedder
+from techinsight.evaluation.measure import Measure
 from techinsight.search.ranking import select_newest
 from techinsight.search.schemas import SemanticQuery
 from techinsight.search.semantic import search_by_meaning
@@ -29,15 +30,6 @@ class Questions(BaseModel):
     covered: list[str]  # 記事のある話題
     unrelated: list[str]  # 技術と関係のない話題
     uncovered: list[str]  # 技術の話題だが、記事はない
-
-
-@dataclass(frozen=True)
-class Measure:
-    name: str
-    value: str
-    limit: str
-    passed: bool
-    mistaken: Sequence[str] = ()  # 間違えた質問
 
 
 @dataclass(frozen=True)

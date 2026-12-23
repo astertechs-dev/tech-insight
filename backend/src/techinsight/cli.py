@@ -5,7 +5,11 @@ import json
 import logging
 import sys
 from collections.abc import Sequence
+from http import HTTPStatus
+from http.client import HTTPConnection
 from pathlib import Path
+from typing import Any
+from urllib.parse import urlencode
 
 from pydantic import PostgresDsn
 from sqlalchemy.orm import Session, sessionmaker
@@ -15,6 +19,8 @@ from techinsight.database import build_job_engine
 from techinsight.embedding import backfill
 from techinsight.embedding.embedder import OnnxEmbedder
 from techinsight.evaluation.accuracy import NoAnswerError, measure_accuracy, read_questions
+from techinsight.evaluation.measure import Measure
+from techinsight.evaluation.speed import TIMES, measure_speed
 from techinsight.importing.csv_file import InvalidCsvError, read_articles
 from techinsight.importing.service import import_articles
 from techinsight.main import create_app
@@ -32,6 +38,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         "evaluate", help="意味検索の正確さを測る。基準に届かないものがあれば、失敗として終わる"
     )
     command.set_defaults(run=_evaluate)
+
+    command = commands.add_parser(
+        "benchmark", help="API の応答時間を測る。基準より遅い操作があれば、失敗として終わる"
+    )
+    command.set_defaults(run=_benchmark)
 
     command = commands.add_parser("openapi", help="API の定義を JSON で出力する")
     command.set_defaults(run=_openapi)
@@ -71,6 +82,27 @@ def _evaluate(_: argparse.Namespace) -> int:
         print("data/articles.csv を取り込んだデータベースで測ってください。", file=sys.stderr)
         return 1
 
+    return _report(measures)
+
+
+def _benchmark(_: argparse.Namespace) -> int:
+    """同じコンテナで動いている API に、画面と同じように HTTP で頼む。"""
+    api = HTTPConnection("127.0.0.1", 8000, timeout=60)
+
+    def get(path: str, **params: str | int) -> Any:
+        api.request("GET", f"/api/v1{path}?{urlencode(params)}")
+        response = api.getresponse()
+        body = json.load(response)
+        if response.status != HTTPStatus.OK:
+            raise RuntimeError(f"{path} を読めない: {body}")
+        return body
+
+    print(f"記事 {get('/articles')['total']:,} 件。どの操作も {TIMES} 回ずつ頼む")
+    print("左の値は、100 回のうち 95 回が収まる時間")
+    return _report(measure_speed(get))
+
+
+def _report(measures: Sequence[Measure]) -> int:
     for measure in measures:
         result = "OK" if measure.passed else "NG"
         print(f"{result}  {measure.value}（{measure.limit}）  {measure.name}")
