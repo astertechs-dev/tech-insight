@@ -40,7 +40,7 @@ const PAGES: [name: string, path: string, prepare?: (page: Page) => Promise<void
       const [draft, base] = ["自分の変更", "前の内容"].map((text) =>
         Object.fromEntries(fields.map((field) => [field, text])),
       );
-      const kept = JSON.stringify({ written: { draft, base } });
+      const kept = JSON.stringify({ written: { draft, base: { version: 0, draft: base } } });
       await page.evaluate((kept) => localStorage.setItem("draft:940", kept), kept);
       await page.reload();
       await expect(page.getByRole("group", { name: "あなたの変更" })).toHaveCount(fields.length);

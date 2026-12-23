@@ -147,7 +147,10 @@ describe("EditArticle", () => {
       refuse(503, "database-unavailable", "データベースが応答しません"),
     );
     const draft = { ...WRITTEN, published_at: "2026-01-31T09:00" };
-    new DraftStore("7").write({ draft: { ...draft, title: "書きかけの題名" }, base: draft });
+    new DraftStore("7").write({
+      draft: { ...draft, title: "書きかけの題名" },
+      base: { version: 1, draft },
+    });
     renderInApp(<EditArticle id={7} />);
 
     expect(await screen.findByRole("alert")).toHaveTextContent("データベースが応答しません");
@@ -268,6 +271,56 @@ describe("ほかの人が先に保存していたとき", () => {
     await user.click(button("上書きして保存する"));
     await returned();
     expect(article.content).toBe(CONTENT.replace("準備", "支度"));
+  });
+
+  it("枠が出た後で、直す前の文に書き戻しても、欄をほかの人の内容に変えない", async () => {
+    const { user } = await openEdited();
+    write(title(), "題名の案");
+    saveByOther({ title: "ほかの人の題名", content: CONTENT.replace("準備", "用意") });
+    await user.click(button("保存する"));
+    await waitFor(() => expect(panel()).toHaveFocus());
+
+    write(title(), "題名");
+    write(body(), CONTENT);
+    expect(title()).toHaveValue("題名");
+    expect(body()).toHaveValue(CONTENT);
+    expect(mine("タイトル")).toHaveTextContent(/^題名$/);
+    expect(mine("本文の 3 行目")).toHaveTextContent(/^準備をする。$/);
+
+    // 上書きしようとしたときに、また同じところが変わっていたら、見せる
+    saveByOther({ title: "また変わった題名" });
+    await user.click(button("上書きして保存する"));
+    await waitFor(() => expect(current("タイトル")).toHaveTextContent("また変わった題名"));
+    expect(title()).toHaveValue("題名");
+
+    await user.click(button("上書きして保存する"));
+    await returned();
+    expect(article).toMatchObject({ title: "題名", content: CONTENT });
+  });
+
+  it("書いている間に記事を受け取り直しても、欄を変えない。保存するときに合わせる", async () => {
+    const { user, client } = await openEdited();
+    const answer = deferred<void>();
+    get.mockImplementationOnce(async () => {
+      await answer.promise;
+      return Response.json(article);
+    });
+    put.mockImplementationOnce(() => Response.error());
+    await user.click(button("保存する"));
+    await screen.findByRole("alert");
+
+    write(title(), "自分の題名");
+    saveByOther({ content: CONTENT.replace("切り替える", "入れ替える") });
+    answer.resolve();
+    await waitFor(() => expect(client.getQueryData(articleQuery(7).queryKey)).toEqual(article));
+    expect(body()).toHaveValue(CONTENT.replace("準備", "支度"));
+
+    await user.click(button("保存する"));
+    await returned();
+    expect(article).toMatchObject({
+      title: "自分の題名",
+      content: "はじめに\n\n支度をする。\n\n入れ替える。",
+    });
   });
 
   it("上書きするのは、見せた内容だけにする", async () => {

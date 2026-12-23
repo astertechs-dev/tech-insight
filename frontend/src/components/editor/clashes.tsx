@@ -57,7 +57,7 @@ export function Clashes({ clashes, locked, onSettle }: ClashesProps) {
           </h2>
           <p className="mt-1 text-ui text-ink-muted">
             まだ保存していません。このまま保存すると、下の {clashes.length.toLocaleString("ja-JP")}{" "}
-            か所を、あなたの変更で上書きします。ほかのところは、どちらの変更も残します。
+            か所を、あなたの変更で上書きします。違うところの変更は、どちらも残します。
           </p>
         </div>
         {clashes.length > 1 && (

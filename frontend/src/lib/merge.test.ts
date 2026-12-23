@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Draft } from "./draft";
-import { contrast, merge, settle } from "./merge";
+import { compare, contrast, merge, settle } from "./merge";
 
 const BASE: Draft = {
   title: "止めずにリリースする",
@@ -116,20 +116,6 @@ describe("merge", () => {
     });
   });
 
-  it("ぶつかったまま続きを書いても、ほかのところが新しくぶつかることはない", () => {
-    const theirs = {
-      ...BASE,
-      content: edited(["準備をする", "用意をする"], ["おわりに", "まとめ"]),
-    };
-    const first = merge({ ...BASE, content: edited(["準備をする", "支度をする"]) }, BASE, theirs);
-
-    // ほかの人が書いた「まとめ」を、合わせた後で直す
-    const content = first.draft.content.replace("まとめ", "おわりのまとめ");
-    const { draft, clashes } = merge({ ...first.draft, content }, first.base, theirs);
-    expect(draft.content).toBe(content);
-    expect(clashes).toMatchObject([{ mine: ["支度をする。"], theirs: ["用意をする。"] }]);
-  });
-
   it("行がとても多くても、合わせられる", () => {
     const content = "\n".repeat(99_000);
 
@@ -140,6 +126,51 @@ describe("merge", () => {
         { ...BASE, content: `${content}\n末尾` },
       ).draft.content,
     ).toBe(`先頭\n${content}\n末尾`);
+  });
+});
+
+describe("compare", () => {
+  const theirs = {
+    ...BASE,
+    title: "ほかの題名",
+    content: edited(["準備をする", "用意をする"], ["おわりに", "まとめ"]),
+  };
+  const merged = merge(
+    { ...BASE, title: "自分の題名", content: edited(["準備をする", "支度をする"]) },
+    BASE,
+    theirs,
+  );
+  /** 合わせた後に、書き足す */
+  const write = (changes: Partial<Draft>, { draft, base } = merged) =>
+    compare({ ...draft, ...changes }, base, theirs);
+  const clashesOf = ({ clashes }: typeof merged) =>
+    clashes.map(({ mine, theirs }) => [...mine, ...theirs]);
+
+  it("書き足しても、ぶつかったところは変わらず、ほかのところが新しくぶつかることもない", () => {
+    // ほかの人が書いた「まとめ」を、合わせた後で直す
+    const content = merged.draft.content.replace("まとめ", "おわりのまとめ");
+
+    const written = write({ content });
+    expect(written.draft).toEqual({ ...merged.draft, content });
+    expect(clashesOf(written)).toEqual(clashesOf(merged));
+  });
+
+  it("直す前の内容に書き戻しても、書いたものを変えず、ぶつかったままにする", () => {
+    const changes = { title: BASE.title, content: edited(["おわりに", "まとめ"]) };
+
+    const written = write(changes);
+    expect(written.draft).toEqual({ ...merged.draft, ...changes });
+    expect(clashesOf(written)).toEqual([
+      [BASE.title, "ほかの題名"],
+      ["準備をする。", "用意をする。"],
+    ]);
+  });
+
+  it("今の記事と同じ内容にしたら、もうぶつからない。続きを書いても、ぶつかったことには戻らない", () => {
+    const written = write({ title: "ほかの題名", content: theirs.content });
+    expect(written).toEqual({ draft: theirs, base: theirs, clashes: [] });
+
+    expect(clashesOf(write({ title: "ほかの題名の続き" }, written))).toEqual([]);
   });
 });
 

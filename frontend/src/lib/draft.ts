@@ -21,8 +21,16 @@ export const FIELDS = Object.keys(EMPTY_DRAFT) as (keyof Draft)[];
 /** 書いたもの */
 export type Written = {
   draft: Draft;
-  /** 公開した記事を編集しているなら、書き始めたときの記事 */
-  base?: Draft;
+  /** 公開した記事を編集しているなら、もとにした記事 */
+  base?: Base;
+};
+
+/** もとにした記事 */
+export type Base = {
+  /** 記事が更新されるたびに増える番号 */
+  version: number;
+  /** ほかの人の変更とぶつかり、まだどちらにするかを選んでいないところだけは、直す前の内容を持つ */
+  draft: Draft;
 };
 
 /** ブラウザーに残すもの。書いたものがなければ、何も残さない */
@@ -105,26 +113,30 @@ export class DraftStore {
    *
    * @param sent 公開する内容。断られたら、どの項目を直せばよいのかを示すために、理由と一緒に覚えておく
    * @param send API に送り、公開した記事の番号を答える。断られたら `ApiError` を投げる。
-   *   書いた人に決めてもらうことがあって、公開しなかったら `undefined` を答える
+   *   書いた人に決めてもらうことがあって、公開しなかったら、続きを書けるように残すものを答える
    * @param next 公開したら、代わりに残すもの
    */
   async publish(
     sent: Draft,
-    send: () => Promise<number | undefined>,
+    send: () => Promise<number | Written>,
     next?: Written,
   ): Promise<boolean> {
     if (this.read().sending) return false;
-    const kept = JSON.stringify(this.load());
+    const { replaced } = this.read();
+    const before = JSON.stringify(this.load());
+    // 返事を待つ間に、ほかのタブで続きを書き始めていたら、消さない
+    const save = (kept: Kept) =>
+      JSON.stringify(this.load()) === before ? this.save(kept) : this.load();
     this.update({ sending: true });
     try {
-      const published = await send();
-      if (published === undefined) {
-        this.update({ sending: false, refusal: undefined });
+      const answer = await send();
+      if (typeof answer !== "number") {
+        const kept = save({ written: answer, replaced });
+        this.update({ ...kept, sending: false, refusal: undefined });
         return false;
       }
-      // 返事を待つ間に、ほかのタブで続きを書き始めていたら、消さない
-      if (JSON.stringify(this.load()) === kept) this.save({ written: next });
-      this.update({ published });
+      save({ written: next });
+      this.update({ published: answer });
       return true;
     } catch (error) {
       this.update({ sending: false, refusal: { sent, reason: (error as ApiError).reason } });
@@ -179,9 +191,19 @@ function parse(text: string | null): Kept {
   }
 }
 
-function toWritten(value: { [part in keyof Written]?: unknown } | null | undefined) {
+/** 残っていたもの。壊れていることがあるので、中身は確かめるまで分からない */
+type Stored<T> = { [part in keyof T]?: unknown } | null | undefined;
+
+function toWritten(value: Stored<Written>): Written | undefined {
   if (!value?.draft) return undefined;
-  return { draft: toDraft(value.draft), base: value.base ? toDraft(value.base) : undefined };
+  const base = value.base as Stored<Base>;
+  return {
+    draft: toDraft(value.draft),
+    base:
+      typeof base?.version === "number"
+        ? { version: base.version, draft: toDraft(base.draft) }
+        : undefined,
+  };
 }
 
 /** 知らない項目や、文字ではない値は、書かれていないものとする。 */

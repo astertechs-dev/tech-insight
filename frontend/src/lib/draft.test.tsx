@@ -40,11 +40,9 @@ describe("書きかけを残す", () => {
     const store = new DraftStore("new");
     expect(store.read()).toEqual(UNREAD);
 
-    store.write({ draft: DRAFT, base: { ...DRAFT, title: "書き始めたときの題名" } });
-    expect(reopened()).toEqual({
-      ...UNREAD,
-      written: { draft: DRAFT, base: { ...DRAFT, title: "書き始めたときの題名" } },
-    });
+    const base = { version: 3, draft: { ...DRAFT, title: "書き始めたときの題名" } };
+    store.write({ draft: DRAFT, base });
+    expect(reopened()).toEqual({ ...UNREAD, written: { draft: DRAFT, base } });
     expect(new DraftStore("7").read().written).toBeUndefined(); // ほかの記事とは、混ざらない
 
     store.write(undefined);
@@ -135,14 +133,12 @@ describe("書きかけを残す", () => {
 
   it("残っていた項目のうち、文字ではないものと、知らないものは捨てる", () => {
     const broken = { ...DRAFT, content: null, category: 3, slug: "x" };
-    const kept = { draft: broken, base: broken };
+    const kept = { draft: broken, base: { version: 3, draft: broken } };
     localStorage.setItem("draft:new", JSON.stringify({ written: kept, replaced: kept }));
 
     const draft = { ...DRAFT, content: "", category: "" };
-    expect(reopened()).toMatchObject({
-      written: { draft, base: draft },
-      replaced: { draft, base: draft },
-    });
+    const read = { draft, base: { version: 3, draft } };
+    expect(reopened()).toMatchObject({ written: read, replaced: read });
     expect(reopened().written?.draft).not.toHaveProperty("slug");
   });
 });
@@ -184,12 +180,15 @@ describe("公開する", () => {
     expect(store.read()).toEqual(reopened());
   });
 
-  it("公開する前に、書いた人に決めてもらうことがあれば、続きを書けるようにする", async () => {
+  it("公開する前に、書いた人に決めてもらうことがあれば、答えたものから続きを書けるようにする", async () => {
     const { store } = open();
     await store.publish(DRAFT, () => Promise.reject(new ApiError(REFUSED)));
+    store.replace(written({ title: "置き換えた題名" }));
 
-    expect(await store.publish(DRAFT, async () => undefined)).toBe(false);
-    expect(store.read()).toEqual({ ...UNREAD, written: { draft: DRAFT }, watched: true });
+    const kept = written({ title: "決めてもらう題名" });
+    expect(await store.publish(DRAFT, async () => kept)).toBe(false);
+    expect(reopened()).toEqual({ ...UNREAD, written: kept, replaced: { draft: DRAFT } });
+    expect(store.read()).toEqual({ ...reopened(), watched: true });
   });
 
   it("返事が届く前に画面を移っていたら、すぐに次の記事を書ける", async () => {
@@ -200,15 +199,19 @@ describe("公開する", () => {
     expect(store.read()).toEqual(UNREAD);
   });
 
-  it("返事を待つ間に、ほかのタブで書いた次の記事は、消さない", async () => {
+  it.each([
+    ["公開しても", 7],
+    ["公開しなくても", written({ title: "決めてもらう題名" })],
+  ])("返事を待つ間に、ほかのタブで書いたものは、%s消さない", async (_, answer) => {
     const { store } = open();
     await store.publish(DRAFT, async () => {
       new DraftStore("new").write(written({ title: "次の題名" }));
       notifyFromOtherTab();
-      return 7;
+      return answer;
     });
 
     expect(reopened().written).toEqual(written({ title: "次の題名" }));
+    expect(store.read().written).toEqual(written({ title: "次の題名" }));
   });
 
   it("空きがなくて残せなかった記事を公開したら、前に残せた古いものも消す", async () => {

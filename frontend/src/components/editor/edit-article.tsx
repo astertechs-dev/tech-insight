@@ -9,8 +9,8 @@ import { putArticle } from "@/lib/api/mutations";
 import { articleQuery } from "@/lib/api/queries";
 import type { ArticleDetail } from "@/lib/api/schema";
 import { hrefWith, parseConditions } from "@/lib/conditions";
-import { type Draft, draftOf, EMPTY_DRAFT, isSame, toUpdate } from "@/lib/draft";
-import { merge, settle } from "@/lib/merge";
+import { type Draft, draftOf, EMPTY_DRAFT, isSame, toUpdate, type Written } from "@/lib/draft";
+import { compare, merge, type Merged, settle } from "@/lib/merge";
 import { Answer, useAnswer } from "../answer";
 import { Button, BUTTON_CLASSES, LOOK_CLASSES } from "../button";
 import { useDraft } from "../draft-provider";
@@ -32,20 +32,24 @@ export function EditArticle({ id }: { id: number }) {
   const conditions = parseConditions(Object.fromEntries(useSearchParams()));
   const back = hrefWith(conditions, { article: id });
 
-  // ほかの人の更新は、保存するときに確かめる。書いている間に取り込むと、カーソルの場所が変わってしまう
+  // 書いている途中で本文が変わると、カーソルの場所がずれる。
+  // 書き始めてから、保存するか取り消すまでは、ほかの人の更新を受け取らず、届いても取り込まない
+  const [writingNow, setWritingNow] = useState(false);
   const query = {
     ...articleQuery(id),
-    refetchOnWindowFocus: !written,
-    refetchOnReconnect: !written,
+    refetchOnWindowFocus: !writingNow,
+    refetchOnReconnect: !writingNow,
   };
   const { data: latest } = useAnswer(query);
-  // 送ってから記事が開くまでは、受け取り直しても、画面に出ているものを変えない
+  // 送ってから記事が開くまでも、画面に出ているものを変えない
   const [article, setArticle] = useState(latest);
-  if (article !== latest && !sending) setArticle(latest);
+  if (article !== latest && !sending && !writingNow) setArticle(latest);
 
   // 記事が届くまでは、書き始めたときから変わっていないものとする
-  const current = article ? draftOf(article) : (written?.base ?? EMPTY_DRAFT);
-  const merged = merge(written?.draft ?? current, written?.base ?? current, current);
+  const current = article ? draftOf(article) : (written?.base?.draft ?? EMPTY_DRAFT);
+  const base = written?.base ?? { version: article?.version, draft: current };
+  const review = base.version === article?.version ? compare : merge;
+  const merged = review(written?.draft ?? current, base.draft, current);
   const { draft, clashes } = merged;
   const changed = !isSame(draft, current);
 
@@ -55,21 +59,27 @@ export function EditArticle({ id }: { id: number }) {
 
   function change(changes: Partial<Draft>) {
     const next = { ...draft, ...changes };
-    store.write(isSame(next, current) ? undefined : { draft: next, base: merged.base });
+    setWritingNow(true);
+    store.write(isSame(next, current) ? undefined : basedOn(article!, { ...merged, draft: next }));
+  }
+
+  function cancel() {
+    setWritingNow(false);
+    store.replace();
   }
 
   async function save() {
     let notice = "保存しました";
-    // 見せたところは、上書きすると決めて押している。同じ内容とは、もうぶつからないものとする
-    const { draft, base } = settle(merged, clashes, ({ mine }) => mine);
+    setWritingNow(false);
     const done = await store.publish(draft, async () => {
       try {
         await send(draft, article!);
       } catch (error) {
         if (!isConflict(error as ApiError)) throw error;
         const latest = await client.fetchQuery({ ...articleQuery(id), staleTime: 0 });
-        const again = merge(draft, base, draftOf(latest));
-        if (again.clashes.length) return undefined;
+        // 見せたところは、上書きすると決めて押している。見せた記事をもとにして、合わせ直す
+        const again = merge(draft, current, draftOf(latest));
+        if (again.clashes.length) return basedOn(latest, again);
         await send(again.draft, latest);
         notice = "保存しました。ほかの人が先に保存した変更も、残しています。";
       } finally {
@@ -106,7 +116,7 @@ export function EditArticle({ id }: { id: number }) {
           </Button>
         )}
         {changed ? (
-          <Button onClick={() => store.replace()} aria-disabled={sending}>
+          <Button onClick={cancel} aria-disabled={sending}>
             変更を取り消す
           </Button>
         ) : (
@@ -126,7 +136,9 @@ export function EditArticle({ id }: { id: number }) {
             key={article?.version}
             clashes={clashes}
             locked={sending}
-            onSettle={(settled, choose) => store.replace(settle(merged, settled, choose))}
+            onSettle={(settled, choose) =>
+              store.replace(basedOn(article!, settle(merged, settled, choose)))
+            }
           />
         )}
       </KeepPlace>
@@ -145,4 +157,9 @@ export function EditArticle({ id }: { id: number }) {
       </Answer>
     </Main>
   );
+}
+
+/** 記事と合わせたものを、残す形にする。 */
+function basedOn({ version }: ArticleDetail, { draft, base }: Omit<Merged, "clashes">): Written {
+  return { draft, base: { version, draft: base } };
 }
