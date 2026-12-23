@@ -42,6 +42,17 @@ def test_question_is_closest_to_the_article_that_answers_it(
     assert max(similarity, key=lambda title: similarity[title]) == "Zero-downtime deployment"
 
 
+def test_article_without_content_is_not_closer_than_a_relevant_one(model: OnnxEmbedder) -> None:
+    query = model.embed_query("デプロイで画面が落ちる時間をなくしたい")
+
+    relevant = model.embed_document(
+        "Zero-downtime deployment", "Shift traffic to the new containers step by step."
+    )
+    without_content = model.embed_document("テスト", "テスト")
+
+    assert query @ relevant > query @ without_content
+
+
 def test_vector_has_the_size_of_the_column_and_length_1(model: OnnxEmbedder) -> None:
     vector = model.embed_document("題名", "本文")
 

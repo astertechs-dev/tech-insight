@@ -80,38 +80,38 @@ def test_nearer_articles_come_first(client: TestClient, add: AddArticle) -> None
 
 
 def test_articles_close_to_the_best_one_are_near(client: TestClient, add: AddArticle) -> None:
-    for title in ("0.802", "0.797", "0.762", "0.757", "0.302"):
+    for title in ("0.802", "0.797", "0.752", "0.747", "0.302"):
         add(title)
 
     found = search(client)
 
-    assert found["near"] == {"count": 3, "threshold": 0.76}
+    assert found["near"] == {"count": 3, "threshold": 0.75}
     assert found["total"] == 5
 
 
 def test_fewer_articles_are_near_when_all_are_about_equally_close(
     client: TestClient, add: AddArticle
 ) -> None:
-    """いちばん近い記事と、いちばん遠い記事の差の 4 分の 1 までにする。"""
-    for title in ("0.802", "0.777", "0.772", "0.702"):
+    """いちばん近い記事と、いちばん遠い記事の差の 5 分の 1 までにする。"""
+    for title in ("0.802", "0.782", "0.777", "0.702"):
         add(title)
 
-    assert search(client)["near"] == {"count": 2, "threshold": 0.775}
+    assert search(client)["near"] == {"count": 2, "threshold": 0.78}
 
 
 def test_nothing_is_near_when_the_best_article_is_far(client: TestClient, add: AddArticle) -> None:
     """近い記事がなくても、近い順の一覧は返す。"""
-    add("0.607")
+    add("0.377")
     add("0.302")
 
     found = search(client)
 
     assert found["near"] == {"count": 0, "threshold": None}
-    assert titles(found) == ["0.607", "0.302"]
+    assert titles(found) == ["0.377", "0.302"]
     assert {facet["count"] for facet in found["facets"]["categories"]} == {0}
 
-    add("0.612")
-    assert search(client)["near"] == {"count": 2, "threshold": 0.57}
+    add("0.382")
+    assert search(client)["near"] == {"count": 2, "threshold": 0.365}
 
 
 def test_filters_do_not_change_what_is_near(client: TestClient, add: AddArticle) -> None:
@@ -119,8 +119,8 @@ def test_filters_do_not_change_what_is_near(client: TestClient, add: AddArticle)
     add("0.772", category="Frontend", author="Sato")
     add("0.302", category="Frontend", author="Suzuki")
 
-    assert search(client, category="Frontend")["near"] == {"count": 1, "threshold": 0.76}
-    assert search(client, author="Suzuki")["near"] == {"count": 0, "threshold": 0.76}
+    assert search(client, category="Frontend")["near"] == {"count": 1, "threshold": 0.75}
+    assert search(client, author="Suzuki")["near"] == {"count": 0, "threshold": 0.75}
 
 
 def test_facets_count_only_near_articles(client: TestClient, add: AddArticle) -> None:
@@ -204,7 +204,7 @@ def test_deleted_articles_do_not_affect_what_is_near(
     session.delete(deleted)
     session.commit()
 
-    assert search(client)["near"] == {"count": 1, "threshold": 0.76}
+    assert search(client)["near"] == {"count": 1, "threshold": 0.75}
 
 
 def test_reports_articles_not_yet_computed(

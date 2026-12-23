@@ -16,6 +16,11 @@ type Vector = NDArray[np.float32]
 
 MAX_TOKENS = 1024  # これより長い記事は、始めの部分だけを使う
 
+# 質問のベクトルから、中身のない質問のベクトルを、この割合だけ引く。引かないと、「テスト」のような
+# 短い記事が、どの質問とも近くなる。割合の決め方は docs/adr/0002 に書いた
+EMPTY_QUESTIONS = ("", "質問", "question")
+EMPTY_SHARE = 0.5
+
 
 class Embedder(Protocol):
     """意味が近い文章ほど、向きの近いベクトルにする。"""
@@ -32,7 +37,7 @@ class Embedder(Protocol):
 class OnnxEmbedder:
     """EmbeddingGemma 2 を、API のプロセスの中で動かす。選んだ理由は docs/adr/0001 に書いた。"""
 
-    # モデル、次元、文章の渡し方のどれかを変えたら、この名前も変える。
+    # モデル、次元、記事の渡し方のどれかを変えたら、この名前も変える。
     # 保存してあるベクトルは、名前が違えばすべて計算し直される
     name = "embeddinggemma-2-q4-384"
 
@@ -47,15 +52,19 @@ class OnnxEmbedder:
         # 質問は記事とは別の列に並べる。長い記事の計算には 1 秒以上かかり、投稿が重なると長く待つ
         self._articles = Lock()
         self._questions = Lock()
+        self._empty: Vector = np.mean([self._embed_question(q) for q in EMPTY_QUESTIONS], axis=0)
 
     def embed_query(self, query: str) -> Vector:
-        with self._questions:
-            return self._embed(f"task: search result | query: {query}")
+        return _to_length_1(self._embed_question(query) - EMPTY_SHARE * self._empty)
 
     def embed_document(self, title: str, text: str) -> Vector:
         # 題名は、専用の欄（title:）に入れるより本文の先頭に置くほうが、記事をよく見つけられた
         with self._articles:
             return self._embed(f"title: none | text: {title}\n{text}")
+
+    def _embed_question(self, question: str) -> Vector:
+        with self._questions:
+            return self._embed(f"task: search result | query: {question}")
 
     def _embed(self, text: str) -> Vector:
         # 記事に <|image|> のような、モデルにとって特別な語が書かれていても、ただの文字として読む
@@ -71,8 +80,11 @@ class OnnxEmbedder:
         }
         [vectors] = self._model.run(["sentence_embedding"], inputs)
         # 重要な情報ほど前の次元に集まるように作られたモデルなので、前から必要な数だけを使う
-        vector: Vector = vectors[0, :DIMENSIONS]
-        return vector / np.linalg.norm(vector)
+        return _to_length_1(vectors[0, :DIMENSIONS])
+
+
+def _to_length_1(vector: Vector) -> Vector:
+    return vector / np.linalg.norm(vector)
 
 
 def get_embedder(request: Request) -> Embedder:

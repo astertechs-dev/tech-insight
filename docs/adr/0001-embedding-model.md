@@ -58,4 +58,4 @@
 1. `backend/Dockerfile` で、取得するファイルとハッシュを変える。
 2. `backend/src/techinsight/embedding/embedder.py` で、渡し方と `name` を変える。次元が変わるなら、マイグレーションも書く。
 3. 起動すると、`name` の違うベクトルを裏側ですべて計算し直す。
-4. 近いと判断する境目を、測り直して決める（[ADR 2](0002-near-articles.md)）。
+4. 質問のベクトルの直し方と、近いと判断する境目を、測り直して決める（[ADR 2](0002-near-articles.md)）。
