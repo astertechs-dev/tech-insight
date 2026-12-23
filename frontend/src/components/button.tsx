@@ -6,7 +6,7 @@ export const BUTTON_CLASSES =
   "inline-flex min-h-control items-center justify-center gap-2 rounded-control text-ui font-bold break-keep";
 
 export const LOOK_CLASSES: Record<Look, string> = {
-  primary: "bg-action text-on-action hover:bg-action/86",
+  primary: "bg-action text-on-action hover:bg-action/86 forced-colors:border",
   plain: "bg-control inset-ring inset-ring-line hover:inset-ring-line-strong",
 };
 

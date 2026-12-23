@@ -1,4 +1,4 @@
-import { type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { expectAccessible } from "./accessibility";
 
 const PAGES: [name: string, path: string, prepare?: (page: Page) => Promise<void>][] = [
@@ -35,3 +35,11 @@ for (const [scheme, colorScheme] of [
     }
   });
 }
+
+test("OS の高コントラストでも、選んでいる探し方に枠が付く", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await page.goto("/?q=Redis");
+
+  await expect(page.getByText("意味", { exact: true })).toHaveCSS("border-top-width", "1px");
+  await expect(page.getByText("キーワード", { exact: true })).toHaveCSS("border-top-width", "0px");
+});

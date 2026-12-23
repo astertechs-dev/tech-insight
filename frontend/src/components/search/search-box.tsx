@@ -100,7 +100,7 @@ export function SearchBox({ conditions, compact, onAsk }: SearchBoxProps) {
           autoCapitalize="none"
           spellCheck={false}
           // 欄の高さは、行の高さで決める。行が低いと、g や y の下のほうが切れて見える
-          className={`peer min-w-0 flex-1 appearance-none text-question text-ellipsis outline-none placeholder:text-ink-faint [&::-webkit-search-cancel-button]:hidden ${compact ? "leading-10" : "leading-12"}`}
+          className={`peer min-w-0 flex-1 appearance-none text-question text-ellipsis placeholder:text-ink-faint focus:outline-hidden [&::-webkit-search-cancel-button]:hidden ${compact ? "leading-10" : "leading-12"}`}
         />
         <span
           aria-hidden
