@@ -3,7 +3,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { articleQuery } from "@/lib/api/queries";
-import type { ArticleDetail, ArticleUpdate } from "@/lib/api/schema";
+import type { ArticleDetail, ArticleInput, ArticleUpdate } from "@/lib/api/schema";
 import { DraftStore } from "@/lib/draft";
 import { deferred } from "@/test/deferred";
 import { renderInApp } from "@/test/render";
@@ -30,6 +30,7 @@ let article: ArticleDetail;
 
 const get = vi.fn<() => Response | Promise<Response>>();
 const put = vi.fn<(update: ArticleUpdate) => Response | Promise<Response>>();
+const post = vi.fn<(input: ArticleInput) => Response>();
 
 /** ほかの人が、先に保存する。 */
 function saveByOther(changes: Partial<ArticleDetail>) {
@@ -44,6 +45,9 @@ function save({ version, ...changes }: ArticleUpdate): Response {
   saveByOther(changes);
   return Response.json(article);
 }
+
+/** ほかの人が、記事を消した後の返事 */
+const gone = () => refuse(404, "article-not-found", "記事が見つかりません");
 
 function refuse(status: number, type: string, title: string, errors: object[] = []) {
   return Response.json({ type: `/problems/${type}`, title, detail: "", errors }, { status });
@@ -61,8 +65,10 @@ beforeEach(() => {
   };
   get.mockReset().mockImplementation(() => Response.json(article));
   put.mockReset().mockImplementation(save);
+  post.mockReset().mockImplementation((input) => Response.json({ id: 8, ...input }));
   vi.stubGlobal("fetch", async (request: Request) => {
     if (request.method === "PUT") return put(await request.json());
+    if (request.method === "POST") return post(await request.json());
     if (new URL(request.url).pathname === "/api/v1/articles/7") return get();
     const categories = ["Backend", "DevOps"].map((name) => ({ name, count: 1 }));
     return Response.json({ categories, authors: [], years: [] });
@@ -202,6 +208,7 @@ describe("EditArticle", () => {
   it.each([
     ["保存できたら、", save, "保存しました", []],
     ["保存できなくても、", () => Response.error(), "保存できませんでした", ["編集する画面を開く"]],
+    ["記事が消されていても、", gone, "記事が削除されていました", ["編集する画面を開く"]],
   ])("%s返事を待つ間に移ったほかの画面で伝える", async (_, answer, text, links) => {
     const waiting = deferred<void>();
     put.mockImplementation(async (update) => {
@@ -221,6 +228,41 @@ describe("EditArticle", () => {
       expect(link).toHaveAttribute("href", "/articles/7/edit?category=DevOps");
     }
     expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["保存しようとしたら", () => put.mockImplementation(gone)],
+    [
+      "ほかの人の変更と合わせようとしたら",
+      () => {
+        saveByOther({ title: "ほかの人の題名" });
+        get.mockImplementation(gone);
+      },
+    ],
+  ])("%s、記事が消されていたら、書いたものを、新しい記事として公開できる", async (_, remove) => {
+    const { user } = await open();
+    write(body(), "書き直した本文");
+    remove();
+    await user.click(button("保存する"));
+
+    const panel = await screen.findByRole("region", { name: "この記事は、削除されています" });
+    expect(panel).toHaveFocus();
+    expect(title()).toHaveValue("題名");
+    expect(body()).toHaveValue("書き直した本文");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(kept()).toMatchObject({ content: "書き直した本文" });
+
+    write(title(), "新しい題名");
+    await user.click(button("新しい記事として公開する"));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledExactlyOnceWith("/articles/8"));
+    expect(post).toHaveBeenCalledExactlyOnceWith({
+      ...WRITTEN,
+      title: "新しい題名",
+      content: "書き直した本文",
+      published_at: "2026-01-31T09:00",
+    });
+    expect(notice()).toHaveTextContent(/^公開しました$/);
+    expect(localStorage).toHaveLength(0);
   });
 
   it("書いている間は、画面に戻ってきても、記事を受け取り直さない", async () => {

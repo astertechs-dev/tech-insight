@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { type ApiError, isConflict } from "@/lib/api/error";
+import { type ApiError, isConflict, isNotFound } from "@/lib/api/error";
 import { putArticle } from "@/lib/api/mutations";
 import { articleQuery } from "@/lib/api/queries";
 import type { ArticleDetail } from "@/lib/api/schema";
@@ -21,9 +21,18 @@ import { PageTitle } from "../page-title";
 import { ArticleForm } from "./article-form";
 import { Clashes } from "./clashes";
 import { EditorHead } from "./editor-head";
+import { NewArticle } from "./new-article";
 
 /** 公開した記事を編集する画面。 */
 export function EditArticle({ id }: { id: number }) {
+  const { refusal } = useDraft(String(id)).writing;
+  // 保存しようとして、消されていると分かったら、書いたものを、新しい記事として公開してもらう
+  const [deleted, setDeleted] = useState(false);
+  if (!deleted && isNotFound(refusal)) setDeleted(true);
+  return deleted ? <NewArticle deleted={String(id)} /> : <Editor id={id} />;
+}
+
+function Editor({ id }: { id: number }) {
   const { store, writing } = useDraft(String(id));
   const { written, replaced, saved, sending, refusal, published, watched } = writing;
   const router = useRouter();
@@ -89,12 +98,17 @@ export function EditArticle({ id }: { id: number }) {
       }
       return id;
     });
-    if (done) notify(notice);
-    else if (!store.read().watched)
-      notify("保存できませんでした。変更は残っています。", {
-        href: editHref({ ...conditions, article: id }),
-        name: "編集する画面を開く",
-      });
+    if (done) return notify(notice);
+
+    const { watched, refusal } = store.read();
+    if (watched) return;
+    const reason = isNotFound(refusal)
+      ? "保存する前に、記事が削除されていました。"
+      : "保存できませんでした。";
+    notify(`${reason}変更は残っています。`, {
+      href: editHref({ ...conditions, article: id }),
+      name: "編集する画面を開く",
+    });
   }
 
   async function send(draft: Draft, article: ArticleDetail) {

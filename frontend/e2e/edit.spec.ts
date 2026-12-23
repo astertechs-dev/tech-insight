@@ -23,6 +23,12 @@ async function saveByOther(
   expect((await request.put(`/api/v1${path}`, { data })).status()).toBe(200);
 }
 
+/** ほかの人が、先に消す。 */
+async function removeByOther(request: APIRequestContext, path: string) {
+  const { version } = await (await request.get(`/api/v1${path}`)).json();
+  expect((await request.delete(`/api/v1${path}?version=${version}`)).status()).toBe(204);
+}
+
 test("読んでいる記事を直して保存すると、同じ一覧の横に、直した記事が開く", async ({
   page,
   post,
@@ -140,6 +146,35 @@ test("ほかの人が、同じところを先に直していたら、両方の�
   await button(page, "保存する").click();
   await expect(heading(page)).toHaveText("ほかの人の題名");
   await expect(reader(page)).toContainText("ログが出てから待つ。 60 秒だけ待つ。");
+});
+
+test("編集している間に記事が消されても、書いたものは残り、新しい記事として公開できる", async ({
+  page,
+  request,
+  post,
+  discard,
+}) => {
+  const path = await post("題名", CONTENT);
+  await page.goto(`${path}/edit`);
+  await title(page).fill("書き直した題名");
+  await removeByOther(request, path);
+  await button(page, "保存する").press("Enter");
+  const deleted = page.getByRole("region", { name: "この記事は、削除されています" });
+  await expect(deleted).toBeFocused();
+  await expect(title(page)).toHaveValue("書き直した題名");
+  await expectAccessible(page);
+
+  // 閉じてから、また開いても残っている
+  expect((await page.goto(`${path}/edit`))?.status()).toBe(404);
+  await expect(deleted).toBeVisible();
+  await expect(title(page)).toHaveValue("書き直した題名");
+  await button(page, "新しい記事として公開する").click();
+  await expect(heading(page)).toHaveText("書き直した題名");
+  discard(new URL(page.url()).pathname);
+  await expect(reader(page)).toContainText("30 秒だけ待つ。");
+
+  await page.goto(`${path}/edit`);
+  await expect(page.getByRole("heading", { name: "このページはありません" })).toBeVisible();
 });
 
 test("返事を待つ間に移った先で、保存できなかったと分かっても、続きを書く画面に戻れる", async ({

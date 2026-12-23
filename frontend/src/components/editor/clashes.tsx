@@ -1,4 +1,3 @@
-import { CircleAlert } from "lucide-react";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import type { TextPart } from "@/lib/api/schema";
 import { languageOf } from "@/lib/article";
@@ -6,6 +5,7 @@ import type { Draft } from "@/lib/draft";
 import { type Clash, contrast } from "@/lib/merge";
 import { Button } from "../button";
 import { Marked } from "../marked";
+import { Stopped } from "./stopped";
 
 const NAMES: Record<keyof Draft, string> = {
   title: "タイトル",
@@ -31,53 +31,31 @@ type ClashesProps = {
 
 /** ほかの人と同じところを直していたときに、両方の内容を見せて、どうするかを選んでもらう。 */
 export function Clashes({ clashes, locked, onSettle }: ClashesProps) {
-  const id = useId();
-  const section = useRef<HTMLElement>(null);
-  const head = useRef<HTMLDivElement>(null);
   const [shown, setShown] = useState(FIRST);
-
-  // 保存できなかったことに気づけるように、出たら、ここへ移る。画面より長くても、始めから見せる
-  useLayoutEffect(() => {
-    section.current?.focus({ preventScroll: true });
-    head.current?.scrollIntoView({ block: "nearest" });
-  }, []);
+  const list = useRef<HTMLOListElement>(null);
 
   // 選び終えたところは消えるので、次のところの見出しへ移る。続きを並べたら、その始めへ移る
   const next = useRef<number>(undefined);
   useLayoutEffect(() => {
     if (next.current === undefined) return;
-    const headings = section.current!.querySelectorAll("h3");
+    const headings = list.current!.querySelectorAll("h3");
     headings[Math.min(next.current, headings.length - 1)]?.focus();
     next.current = undefined;
   });
 
   return (
-    <section
-      ref={section}
-      tabIndex={-1}
-      aria-labelledby={id}
-      className="mt-6 rounded-card border border-line-strong p-4.5 outline-none"
-    >
-      <div ref={head} className="flex scroll-my-6 flex-wrap items-center gap-x-3.5 gap-y-3">
-        <span className="grid size-11 flex-none place-items-center rounded-full bg-control text-danger">
-          <CircleAlert size={22} aria-hidden />
-        </span>
-        <div className="min-w-0 flex-1 basis-60">
-          <h2 id={id} className="text-verdict">
-            ほかの人が、同じところを先に直していました
-          </h2>
-          <p className="mt-1 text-ui text-ink-muted">
-            まだ保存していません。このまま保存すると、下の {clashes.length.toLocaleString("ja-JP")}{" "}
-            か所を、あなたの変更で上書きします。違うところの変更は、どちらも残します。
-          </p>
-        </div>
-        {clashes.length > 1 && (
+    <Stopped
+      title="ほかの人が、同じところを先に直していました"
+      text={`まだ保存していません。このまま保存すると、下の ${clashes.length.toLocaleString("ja-JP")} か所を、あなたの変更で上書きします。違うところの変更は、どちらも残します。`}
+      button={
+        clashes.length > 1 && (
           <Button onClick={() => onSettle(clashes, theirs)} aria-disabled={locked}>
             すべて今の記事に合わせる
           </Button>
-        )}
-      </div>
-      <ol>
+        )
+      }
+    >
+      <ol ref={list}>
         {clashes.slice(0, shown).map((clash, i) => (
           <Comparison
             key={`${clash.field}-${clash.line}`}
@@ -105,7 +83,7 @@ export function Clashes({ clashes, locked, onSettle }: ClashesProps) {
           </Button>
         </div>
       )}
-    </section>
+    </Stopped>
   );
 }
 

@@ -11,12 +11,16 @@ import { TitleField } from "./title-field";
 /** 送るボタンの文字と、返事を待つ間の文字 */
 const ACTIONS = {
   publish: ["公開する", "公開しています…"],
+  republish: ["新しい記事として公開する", "公開しています…"],
   save: ["保存する", "保存しています…"],
   overwrite: ["上書きして保存する", "保存しています…"],
 } as const;
 
 type ArticleFormProps = {
-  /** 新しい記事を公開するか、公開した記事への変更を保存するか。`overwrite` は、ほかの人の変更を上書きする */
+  /**
+   * 新しい記事を公開するか、公開した記事への変更を保存するか。
+   * `republish` は、消された記事への変更を、新しい記事として公開する。`overwrite` は、ほかの人の変更を上書きする
+   */
   action: keyof typeof ACTIONS;
   draft: Draft;
   /** 書いたものを、画面に映せるようになったか。それまでに書くと消えるので、書けないようにする */
@@ -119,7 +123,7 @@ export function ArticleForm({
               error={mistakeIn("category")}
             />
             <DateField
-              optional={action === "publish"}
+              optional={action === "publish" || action === "republish"}
               value={draft.published_at}
               onChange={(published_at) => onChange({ published_at })}
               error={mistakeIn("published_at")}
