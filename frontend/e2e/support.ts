@@ -37,9 +37,19 @@ export const mode = (page: Page, name: "意味" | "キーワード") => page.get
 export const results = (page: Page) => page.getByRole("region", { name: "記事" });
 /** 探した記事の題名 */
 export const titles = (page: Page) => results(page).getByRole("heading", { level: 3 });
+/** 一覧に並んだ記事のリンク */
+export const rows = (page: Page) => results(page).getByRole("heading").getByRole("link");
+
+/** 開いている記事 */
+export const reader = (page: Page) => page.getByRole("article");
+/** 開いている記事の題名 */
+export const heading = (page: Page) => reader(page).getByRole("heading", { level: 1 });
 /** 意味で探した答え。件数は、計算する機械のわずかな違いで 1 件ほど変わりうるので、決め打ちにしない */
 export const near = (page: Page) =>
   page.getByRole("heading", { name: /^近い記事が \d+ 件あります$/ });
+
+/** 画面の上からの高さ */
+export const top = async (target: Locator) => (await target.boundingBox())?.y ?? NaN;
 
 /** 画面の中身の幅。見えている幅より大きければ、横にはみ出している */
 export const width = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth);
