@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  articleIn,
   chosenFilters,
   type Conditions,
   hrefWith,
@@ -86,6 +87,36 @@ describe("hrefWith", () => {
       ...initial,
       ...{ q: "検索が遅い", category: "Backend" },
     });
+  });
+});
+
+describe("記事を開いている URL", () => {
+  const conditions: Conditions = { ...initial, category: "Backend", sort: "oldest", page: 3 };
+
+  it("記事を開いても閉じても、並べる条件とページを変えない", () => {
+    const opened = hrefWith(conditions, { article: 940 });
+    expect(opened).toBe("/articles/940?category=Backend&sort=oldest&page=3");
+
+    const closed = hrefWith({ ...conditions, article: 940 }, { article: undefined });
+    expect(closed).toBe("/?category=Backend&sort=oldest&page=3");
+  });
+
+  it("記事を開いたまま条件を変えると、記事は残し、一覧だけを最初のページに戻す", () => {
+    expect(hrefWith({ ...conditions, article: 940 }, { category: undefined })).toBe(
+      "/articles/940?sort=oldest",
+    );
+  });
+
+  it("URL から、開いている記事の番号を読む", () => {
+    expect(articleIn("/articles/940")).toBe(940);
+    expect(articleIn("/articles/999999999999999")).toBe(999_999_999_999_999);
+  });
+
+  it.each([
+    ...[null, "/", "/articles", "/articles/", "/articles/0", "/articles/-1", "/articles/01"],
+    ...["/articles/1.5", "/articles/abc", "/articles/1/edit", "/articles/1000000000000000"],
+  ])("%s は、記事の URL として扱わない", (pathname) => {
+    expect(articleIn(pathname)).toBeUndefined();
   });
 });
 

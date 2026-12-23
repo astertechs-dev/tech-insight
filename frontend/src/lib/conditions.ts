@@ -10,6 +10,8 @@ export type Conditions = {
   year?: number;
   sort: "newest" | "oldest";
   page: number;
+  /** 一覧の横に開いている記事の番号 */
+  article?: number;
 };
 
 /** 探したいことに書ける長さ。API が受け付ける長さと同じ */
@@ -41,13 +43,23 @@ export function parseConditions(params: Record<string, string | string[] | undef
   };
 }
 
+/** 記事の画面の URL なら、開いている記事の番号を答える。 */
+export function articleIn(pathname: string | null): number | undefined {
+  const [, id] = /^\/articles\/([1-9]\d{0,14})$/.exec(pathname ?? "") ?? [];
+  return id ? Number(id) : undefined;
+}
+
 /**
  * 条件の一部を変えた URL を作る。はじめから決まっている値は省く。
  *
- * 並ぶ記事が変わるので、ページを選んだとき以外は、最初のページに戻る。
+ * 並ぶ記事が変わるときは、最初のページに戻る。記事を開いたり閉じたりするだけなら、ページを変えない。
  */
 export function hrefWith(conditions: Conditions, changes: Partial<Conditions>): string {
-  const { q, mode, category, author, year, sort, page } = { ...conditions, page: 1, ...changes };
+  const { q, mode, category, author, year, sort, page, article } = {
+    ...conditions,
+    page: "article" in changes ? conditions.page : 1,
+    ...changes,
+  };
   const params = new URLSearchParams();
   if (q) params.set("q", q);
   if (mode !== "semantic") params.set("mode", mode);
@@ -57,8 +69,9 @@ export function hrefWith(conditions: Conditions, changes: Partial<Conditions>): 
   if (sort !== "newest" && !q) params.set("sort", sort);
   if (page !== 1) params.set("page", String(page));
 
+  const path = article ? `/articles/${article}` : "/";
   const query = params.toString();
-  return query ? `/?${query}` : "/";
+  return query ? `${path}?${query}` : path;
 }
 
 /** 並べた記事の呼び名 */

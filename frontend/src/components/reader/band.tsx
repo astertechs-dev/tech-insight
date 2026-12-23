@@ -1,0 +1,75 @@
+import { ChevronDown, ChevronUp, Link, type LucideIcon, X } from "lucide-react";
+import { type Conditions, hrefWith } from "@/lib/conditions";
+import { CopyButton } from "../copy-button";
+import { KeepPlace } from "../keep-place";
+import { SwitchLink } from "../switch-link";
+import type { Spot } from "./spot";
+
+const ICON_CLASSES =
+  "grid size-control flex-none place-items-center rounded-control text-ink-muted hover:bg-control hover:text-ink";
+
+type BandProps = {
+  id: number;
+  spot: Spot | undefined;
+  conditions: Conditions;
+};
+
+/** 記事の上に留まる帯。長い記事の途中でも、前後の記事や一覧へ移れる。 */
+export function Band({ id, spot, conditions }: BandProps) {
+  return (
+    <KeepPlace className="sticky top-0 z-10 flex min-h-13 flex-wrap items-center gap-1 border-b border-line bg-panel px-2 sm:rounded-t-card">
+      {spot && (
+        <>
+          <Step href={spot.previous} name="前の記事" icon={ChevronUp} />
+          <Step href={spot.next} name="次の記事" icon={ChevronDown} />
+          {/* 移ると現在地はボタンに残るので、どの記事になったのかを読み上げで伝える */}
+          <p aria-live="polite" className="ml-2 text-ui text-ink-faint tabular-nums">
+            <span aria-hidden>
+              {spot.number.toLocaleString("ja-JP")} / {spot.total.toLocaleString("ja-JP")}
+            </span>
+            <span className="sr-only">
+              {spot.total.toLocaleString("ja-JP")} 件のうち {spot.number.toLocaleString("ja-JP")}{" "}
+              件目、{spot.article.title}
+            </span>
+          </p>
+        </>
+      )}
+      <div className="ml-auto flex gap-1">
+        <CopyButton
+          what="リンク"
+          // 開いた人の一覧は、絞り込まれていないほうがよいので、記事だけの URL にする
+          text={() => new URL(`/articles/${id}`, window.location.href).href}
+          icon={Link}
+          className={ICON_CLASSES}
+        />
+        <SwitchLink
+          href={hrefWith(conditions, { article: undefined })}
+          aria-label="記事を閉じる"
+          title="記事を閉じる"
+          className={ICON_CLASSES}
+        >
+          <X size={18} aria-hidden />
+        </SwitchLink>
+      </div>
+    </KeepPlace>
+  );
+}
+
+type StepProps = {
+  /** なければ、移れないことが分かるように薄くする */
+  href: string | undefined;
+  name: string;
+  icon: LucideIcon;
+};
+
+function Step({ href, name, icon: Icon }: StepProps) {
+  return href ? (
+    <SwitchLink href={href} aria-label={name} title={name} className={ICON_CLASSES}>
+      <Icon size={18} aria-hidden />
+    </SwitchLink>
+  ) : (
+    <span aria-hidden className={`${ICON_CLASSES} pointer-events-none opacity-35`}>
+      <Icon size={18} />
+    </span>
+  );
+}

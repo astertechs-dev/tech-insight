@@ -47,6 +47,7 @@
   --color-backend: light-dark(#1f5fe0, #538bf5);
   --color-devops: light-dark(#00a37a, #2eb184);
   --color-frontend: light-dark(#e8590c, #e68100);
+  --color-on-category: #ffffff;
 
   /* コード。明るい配色でも、暗い面に置く */
   --color-code-ground: light-dark(#0d1117, #080b10);
@@ -69,22 +70,32 @@
   --font-weight-bold: 700;
   --font-weight-extrabold: 800;
 
-  /* 文字の大きさ。行の高さ、字間、太さも、組にして決める */
+  /* 文字の大きさ。行の高さ、字間、太さも、組にして決める。cqi は、文字を置いているところの幅の 1% */
   --text-*: initial;
   --leading-*: initial;
   --tracking-*: initial;
+
+  --text-title: clamp(1.9375rem, 1.3rem + 2.7cqi, 2.875rem);
+  --text-title--line-height: 1.12;
+  --text-title--letter-spacing: -0.038em;
+  --text-title--font-weight: 800;
+
+  --text-subtitle: clamp(1.125rem, 1rem + 0.65cqi, 1.375rem);
+  --text-subtitle--line-height: 1.4;
+  --text-subtitle--letter-spacing: 0em;
+  --text-subtitle--font-weight: 400;
 
   --text-hero: clamp(2.125rem, 1.35rem + 3.2vw, 3.375rem);
   --text-hero--line-height: 1.25;
   --text-hero--letter-spacing: -0.045em;
   --text-hero--font-weight: 800;
 
-  --text-head: clamp(1.5rem, 1.3rem + 0.7vw, 1.875rem);
+  --text-head: clamp(1.5rem, 1.3rem + 0.7cqi, 1.875rem);
   --text-head--line-height: 1.3;
   --text-head--letter-spacing: -0.03em;
   --text-head--font-weight: 800;
 
-  --text-verdict: clamp(1.25rem, 1.1rem + 0.6vw, 1.5rem);
+  --text-verdict: clamp(1.25rem, 1.1rem + 0.6cqi, 1.5rem);
   --text-verdict--line-height: 1.35;
   --text-verdict--letter-spacing: -0.02em;
   --text-verdict--font-weight: 800;
@@ -94,7 +105,7 @@
   --text-numeral--line-height: 0.9;
   --text-numeral--letter-spacing: -0.05em;
 
-  --text-first: clamp(1.5rem, 1.15rem + 1.3vw, 1.9375rem);
+  --text-first: clamp(1.375rem, 1.15rem + 1.3cqi, 1.9375rem);
   --text-first--line-height: 1.2;
   --text-first--letter-spacing: -0.03em;
   --text-first--font-weight: 800;
@@ -136,6 +147,9 @@
   --text-code: 0.875rem;
   --text-code--line-height: 1.65;
 
+  /* 一覧と記事を、横に並べられる画面の幅 */
+  --breakpoint-beside: 70rem;
+
   /* 画面の左右の余白と、押せるものの高さ */
   --spacing-gutter: clamp(1rem, 2.4vw, 2rem);
   --spacing-control: 2.25rem;
@@ -150,6 +164,11 @@
 
 /* いくつかから 1 つを選ぶ部品の中の、選んでいるもの。リンクでも、ラジオボタンの隣の文字でも使える */
 @custom-variant chosen (&:is([aria-current="true"], input:checked + *));
+
+/* 白い文字が読めるように、カテゴリの色を濃くして塗る。元の色は、文字の色として渡す */
+@utility bg-category {
+  background: color-mix(in oklab, currentColor 74%, #000);
+}
 
 /* 枠は影で描いているので、OS の高コントラストでは消える。そのときは、本物の線で描く */
 @utility inset-ring {
@@ -176,13 +195,6 @@
   }
   :root[data-theme="dark"] {
     color-scheme: dark;
-  }
-
-  /* 上に留まる入力欄に、移った先が隠れないようにする */
-  :root {
-    @variant roomy {
-      scroll-padding-top: 5.5rem;
-    }
   }
 
   /* 指で押す画面では、押せるものを大きくする */

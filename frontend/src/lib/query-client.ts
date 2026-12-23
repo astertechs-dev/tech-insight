@@ -1,5 +1,5 @@
 import { QueryCache, QueryClient } from "@tanstack/react-query";
-import type { ApiError } from "./api/error";
+import { type ApiError, isNotFound } from "./api/error";
 
 declare module "@tanstack/react-query" {
   interface Register {
@@ -10,9 +10,12 @@ declare module "@tanstack/react-query" {
 /** 受け取ったデータの置き場所。サーバーでは開くたびに、ブラウザーでは 1 度だけ作る。 */
 export function createQueryClient() {
   return new QueryClient({
-    // サーバーで受け取れなかった理由は、画面には出ない。検索した語を残さないように、原因だけを記録する
+    // サーバーで受け取れなかった理由は、画面には出ない。検索した語を残さないように、原因だけを記録する。
+    // 消された記事の URL を開かれるのは、よくあることなので、記録しない
     queryCache: new QueryCache({
-      onError: (error) => console.error("データを受け取れない", error),
+      onError: (error) => {
+        if (!isNotFound(error)) console.error("データを受け取れない", error);
+      },
     }),
     defaultOptions: {
       queries: {

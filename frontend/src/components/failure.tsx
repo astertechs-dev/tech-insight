@@ -6,7 +6,8 @@ import { Button } from "./button";
 
 type FailureProps = {
   reason: Pick<Reason, "title" | "detail">;
-  onRetry: () => void;
+  /** 試し直しても変わらない失敗なら、省く */
+  onRetry?: () => void;
   /** 試している間は、続けて押しても何もしない */
   retrying?: boolean;
   className?: string;
@@ -27,9 +28,11 @@ export function Failure({ reason, onRetry, retrying = false, className = "" }: F
         <p className="mt-1 text-ui text-ink-faint">{reason.detail}</p>
       </div>
       {/* disabled にすると、キーボードで操作している人の現在地が消える */}
-      <Button onClick={retrying ? undefined : onRetry} aria-disabled={retrying}>
-        {retrying ? "試しています…" : "もう一度試す"}
-      </Button>
+      {onRetry && (
+        <Button onClick={retrying ? undefined : onRetry} aria-disabled={retrying}>
+          {retrying ? "試しています…" : "もう一度試す"}
+        </Button>
+      )}
     </section>
   );
 }

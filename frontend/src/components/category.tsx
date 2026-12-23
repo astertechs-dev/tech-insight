@@ -29,6 +29,17 @@ export function Grain({ category, className = "", ...props }: GrainProps) {
   );
 }
 
+/** 記事の画面の、いちばん目立つカテゴリの名前。 */
+export function CategoryBadge({ name }: { name: string }) {
+  return (
+    <span
+      className={`inline-flex max-w-full rounded-full px-3 py-1 text-ui font-bold bg-category ${categoryColor(name)}`}
+    >
+      <span className="truncate text-on-category">{name}</span>
+    </span>
+  );
+}
+
 export function CategoryTag({ name }: { name: string }) {
   return (
     <span className="inline-flex max-w-full items-center gap-1.5 rounded-full py-px pr-2.25 pl-1.75 inset-ring inset-ring-line">

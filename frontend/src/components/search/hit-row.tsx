@@ -23,7 +23,7 @@ export function HitRow({ hit, large, children }: HitRowProps) {
   return (
     <li className="grid grid-cols-[minmax(0,1fr)_var(--lane,0)] px-4.5">
       <div className={`pr-6 ${large ? "py-5.5" : "py-3.5"}`}>
-        <ArticleTitle as="h3" title={title} large={large} />
+        <ArticleTitle as="h3" title={title} look={large ? "first" : "row"} />
         {(large || matched) && (
           // 途中で切ると、狭い画面では、一致した語が隠れてしまう
           <p className={`mt-1.5 max-w-152 text-ink-faint ${matched ? "" : "line-clamp-2"}`}>

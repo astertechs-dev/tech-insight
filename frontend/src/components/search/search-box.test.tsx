@@ -1,7 +1,7 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { parseConditions } from "@/lib/conditions";
+import { articleIn, parseConditions } from "@/lib/conditions";
 import { renderInApp } from "@/test/render";
 import { SearchBox } from "./search-box";
 
@@ -12,13 +12,20 @@ const mode = (name: "意味" | "キーワード") => screen.getByRole("radio", {
 
 function renderBox(url: string) {
   const onAsk = vi.fn<() => void>();
-  const box = () => (
-    <SearchBox
-      conditions={parseConditions(Object.fromEntries(new URLSearchParams(window.location.search)))}
-      compact={false}
-      onAsk={onAsk}
-    />
-  );
+  const box = () => {
+    const { pathname, search } = window.location;
+    return (
+      <SearchBox
+        conditions={{
+          ...parseConditions(Object.fromEntries(new URLSearchParams(search))),
+          article: articleIn(pathname),
+        }}
+        compact={false}
+        onAsk={onAsk}
+        onReturn={() => {}}
+      />
+    );
+  };
   window.history.replaceState(null, "", url);
   const { rerender } = renderInApp(box());
 
@@ -44,6 +51,17 @@ describe("SearchBox", () => {
       expect(onAsk).toHaveBeenCalledOnce();
     },
   );
+
+  it("記事を読みながら探すと、記事は開いたままで、横の一覧だけが変わる", async () => {
+    renderBox("/articles/940?page=2");
+
+    await userEvent.type(input(), "検索が遅い{Enter}");
+
+    expect(window.location.pathname).toBe("/articles/940");
+    expect(query()).toBe("?q=検索が遅い");
+    // JavaScript が動く前に送っても、同じところに移る
+    expect(screen.getByRole("search")).toHaveAttribute("action", "/articles/940");
+  });
 
   it("探し方を選ぶと、欄にあるものを、絞り込みを残してすぐに探す", async () => {
     const { onAsk } = renderBox("/?category=Backend&page=2");

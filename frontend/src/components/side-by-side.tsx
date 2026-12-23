@@ -1,0 +1,132 @@
+"use client";
+
+import { Component, createRef, type ReactNode } from "react";
+import { jump } from "@/lib/jump";
+import { articleLinkId } from "./article-link";
+import { BUTTON_CLASSES, LOOK_CLASSES } from "./button";
+import { READER_ID } from "./reader/reader";
+
+/** 閉じた記事が一覧にないときに現在地を移す、一覧の id */
+export const RESULTS_ID = "results";
+
+type SideBySideProps = {
+  /** 開いている記事の番号 */
+  article: number | undefined;
+  /** 開いている記事。なければ、一覧だけを見せる */
+  reader: ReactNode;
+  /** 一覧の側 */
+  children: ReactNode;
+};
+
+/**
+ * 一覧の横に、開いた記事を並べる。横に並べられない画面では、記事を閉じるまで一覧を隠す。
+ *
+ * 開いても閉じても、その記事の行は、画面の同じ高さに残す。変わる直前の高さを知るには
+ * `getSnapshotBeforeUpdate` が要り、同じことのできる Hook はない。
+ */
+export class SideBySide extends Component<SideBySideProps> {
+  private readonly pane = createRef<HTMLDivElement>();
+
+  componentDidMount() {
+    const { article } = this.props;
+    if (article !== undefined) this.keepRow(article, visibleHeight(article));
+  }
+
+  getSnapshotBeforeUpdate({ article }: SideBySideProps): number | null {
+    return visibleHeight(this.props.article ?? article);
+  }
+
+  componentDidUpdate({ article: before }: SideBySideProps, _: unknown, height: number | null) {
+    const { article } = this.props;
+    if (article === before) return;
+
+    if (article !== undefined) {
+      const reader = document.getElementById(READER_ID);
+      const top = reader?.getBoundingClientRect().top ?? 0;
+      if (top < 0) window.scrollBy(0, top);
+      this.keepRow(article, height);
+      // 記事の中から前後の記事へ移ったときは、続けて移れるように、現在地をそのままにする
+      if (!reader?.contains(document.activeElement)) reader?.focus({ preventScroll: true });
+    } else if (before !== undefined) {
+      const link = document.getElementById(articleLinkId(before));
+      if (link) {
+        this.keepRow(before, height);
+        link.scrollIntoView({ block: "nearest" }); // 上に留まる入力欄の下に、隠れないようにする
+      } else {
+        window.scrollTo(0, 0);
+      }
+      (link ?? document.getElementById(RESULTS_ID))?.focus({ preventScroll: true });
+    }
+  }
+
+  /** 一覧の側を送って、`target` を上に見せる。省くと、いちばん上に戻す。読んでいる記事は動かさない。 */
+  scrollList(target?: HTMLElement) {
+    const pane = this.pane.current;
+    if (this.props.article === undefined) {
+      if (target) target.scrollIntoView();
+      else window.scrollTo(0, 0);
+    } else if (pane) {
+      const top = target
+        ? target.getBoundingClientRect().top - pane.getBoundingClientRect().top
+        : -pane.scrollTop;
+      pane.scrollBy(0, top);
+    }
+  }
+
+  /** 行を、画面のその高さに置く。見えていなかった行は、真ん中に置く。 */
+  private keepRow(article: number, height: number | null) {
+    const row = rowOf(article)?.getBoundingClientRect();
+    if (!row) return;
+    const target = height ?? (window.innerHeight - row.height) / 2;
+    const frame = this.props.article === undefined ? window : this.pane.current;
+    frame?.scrollBy(0, row.top - target);
+  }
+
+  render() {
+    const { article, reader, children } = this.props;
+    const reading = article !== undefined;
+    return (
+      <div
+        className={
+          reading
+            ? "beside:grid beside:grid-cols-[26.5rem_minmax(0,1fr)] beside:items-start beside:gap-6"
+            : undefined
+        }
+      >
+        {reading && (
+          <div className="z-30 hidden beside:absolute beside:block">
+            <a
+              href={`#${READER_ID}`}
+              onClick={jump}
+              className={`sr-only focus:not-sr-only focus:px-3.5 ${BUTTON_CLASSES} ${LOOK_CLASSES.primary}`}
+            >
+              一覧を飛ばして、記事へ移る
+            </a>
+          </div>
+        )}
+        <div
+          ref={this.pane}
+          // 左右に少し広げて、現在地の枠が切れないようにする
+          className={
+            reading
+              ? "-mx-1.5 hidden scrollbar-thin overflow-y-auto px-1.5 pb-3.5 beside:sticky beside:top-0 beside:block beside:max-h-dvh"
+              : undefined
+          }
+        >
+          {children}
+        </div>
+        {reader}
+      </div>
+    );
+  }
+}
+
+const rowOf = (article: number | undefined) =>
+  article === undefined ? null : document.getElementById(articleLinkId(article))?.closest("li");
+
+/** 行の全体が見えていれば、画面の上からの高さを答える。 */
+function visibleHeight(article: number | undefined): number | null {
+  const row = rowOf(article)?.getBoundingClientRect();
+  const visible = row && row.height > 0 && row.top >= 0 && row.bottom <= window.innerHeight;
+  return visible ? row.top : null;
+}
