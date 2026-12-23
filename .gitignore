@@ -1,0 +1,26 @@
+# 手元だけの設定。書き方の見本だけを残す
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+__pycache__/
+*.egg-info/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+
+# Node.js
+node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+
+# テストと CI の記録
+artifacts/
+
+# OS とエディター
+.DS_Store
+.idea/
+.vscode/
