@@ -1,5 +1,5 @@
 import { CircleAlert } from "lucide-react";
-import { useId, useLayoutEffect, useRef } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import type { TextPart } from "@/lib/api/schema";
 import { languageOf } from "@/lib/article";
 import type { Draft } from "@/lib/draft";
@@ -15,8 +15,9 @@ const NAMES: Record<keyof Draft, string> = {
   published_at: "公開日時",
 };
 
-/** 一度に並べる数。全体を書き直していると、段落の数だけぶつかることがある */
-const SHOWN = 20;
+/** 始めに並べる数と、続きを一度に並べる数。全体を書き直していると、段落の数だけぶつかることがある */
+const FIRST = 20;
+const MORE = 100;
 
 const theirs = (clash: Clash) => clash.theirs;
 const both = (clash: Clash) => [...clash.theirs, ...clash.mine];
@@ -33,6 +34,7 @@ export function Clashes({ clashes, locked, onSettle }: ClashesProps) {
   const id = useId();
   const section = useRef<HTMLElement>(null);
   const head = useRef<HTMLDivElement>(null);
+  const [shown, setShown] = useState(FIRST);
 
   // 保存できなかったことに気づけるように、出たら、ここへ移る。画面より長くても、始めから見せる
   useLayoutEffect(() => {
@@ -40,7 +42,7 @@ export function Clashes({ clashes, locked, onSettle }: ClashesProps) {
     head.current?.scrollIntoView({ block: "nearest" });
   }, []);
 
-  // 選び終えたところは消えるので、次のところの見出しへ移る
+  // 選び終えたところは消えるので、次のところの見出しへ移る。続きを並べたら、その始めへ移る
   const next = useRef<number>(undefined);
   useLayoutEffect(() => {
     if (next.current === undefined) return;
@@ -76,7 +78,7 @@ export function Clashes({ clashes, locked, onSettle }: ClashesProps) {
         )}
       </div>
       <ol>
-        {clashes.slice(0, SHOWN).map((clash, i) => (
+        {clashes.slice(0, shown).map((clash, i) => (
           <Comparison
             key={`${clash.field}-${clash.line}`}
             clash={clash}
@@ -88,10 +90,20 @@ export function Clashes({ clashes, locked, onSettle }: ClashesProps) {
           />
         ))}
       </ol>
-      {clashes.length > SHOWN && (
-        <p className="mt-4 text-ui text-ink-muted">
-          このほかに {(clashes.length - SHOWN).toLocaleString("ja-JP")} か所
-        </p>
+      {clashes.length > shown && (
+        <div className="mt-4.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-line pt-4">
+          <p className="text-ui text-ink-muted">
+            このほかに {(clashes.length - shown).toLocaleString("ja-JP")} か所
+          </p>
+          <Button
+            onClick={() => {
+              next.current = shown;
+              setShown(shown + MORE);
+            }}
+          >
+            続きを表示
+          </Button>
+        </div>
       )}
     </section>
   );

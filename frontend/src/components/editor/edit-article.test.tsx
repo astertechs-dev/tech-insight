@@ -468,9 +468,9 @@ describe("ほかの人が先に保存していたとき", () => {
     expect(mine("本文の 3 行目")).toHaveTextContent(/^支度をする。$/);
   });
 
-  it("ぶつかったところが多ければ、始めの 20 か所を並べ、残りは数で伝える", async () => {
+  it("ぶつかったところが多ければ、始めの 20 か所を並べる。続きも見られる", async () => {
     const paragraphs = (name: string) =>
-      Array.from({ length: 25 }, (_, i) => `${name} ${i}`).join("\n\n");
+      Array.from({ length: 125 }, (_, i) => `${name} ${i}`).join("\n\n");
     article.content = paragraphs("段落");
     const { user } = await open();
     write(body(), paragraphs("自分の段落"));
@@ -478,9 +478,18 @@ describe("ほかの人が先に保存していたとき", () => {
     await user.click(button("保存する"));
     await waitFor(() => expect(panel()).toHaveFocus());
 
-    expect(panel()).toHaveTextContent("下の 25 か所を、あなたの変更で上書きします");
-    expect(within(panel()!).getAllByRole("listitem")).toHaveLength(20);
+    expect(panel()).toHaveTextContent("下の 125 か所を、あなたの変更で上書きします");
+    expect(headings()).toHaveLength(20);
+    expect(panel()).toHaveTextContent("このほかに 105 か所");
+    await user.click(button("続きを表示"));
+    expect(headings()).toHaveLength(120);
+    expect(screen.getByRole("heading", { name: "本文の 41 行目" })).toHaveFocus();
     expect(panel()).toHaveTextContent("このほかに 5 か所");
+    await user.click(button("続きを表示"));
+    expect(headings()).toHaveLength(125);
+    expect(screen.getByRole("heading", { name: "本文の 241 行目" })).toHaveFocus();
+    expect(screen.queryByRole("button", { name: "続きを表示" })).not.toBeInTheDocument();
+
     await user.click(button("すべて今の記事に合わせる"));
     expect(body()).toHaveValue(article.content);
   });
