@@ -215,6 +215,14 @@
     }
   }
 
+  /* 線は、画面が硬く見えないように薄くしている。OS で「コントラストを上げる」を選んだ人には、どの面の上でも見分けられる濃さにする */
+  @media (prefers-contrast: more) {
+    :root {
+      --color-line: #78838f;
+      --color-line-strong: #78838f;
+    }
+  }
+
   h1,
   h2,
   h3,

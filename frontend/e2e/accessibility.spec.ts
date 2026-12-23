@@ -50,6 +50,14 @@ for (const [scheme, colorScheme] of [
   });
 }
 
+test("OS で「コントラストを上げる」を選んだ人には、欄の枠を濃くする", async ({ page }) => {
+  await page.emulateMedia({ contrast: "more" });
+  await page.goto("/articles/new");
+
+  const author = page.getByRole("combobox", { name: "著者" });
+  await expect(author).toHaveCSS("box-shadow", /rgb\(120, 131, 143\)/);
+});
+
 test("OS の高コントラストでも、選んでいる探し方に枠が付く", async ({ page }) => {
   await page.emulateMedia({ forcedColors: "active" });
   await page.goto("/?q=Redis");
