@@ -15,8 +15,12 @@ export function publishedOn(publishedAt: string): { month: string; day: string }
   return { month: `${year} 年 ${month} 月`, day: `${month}/${day}` };
 }
 
-/** 「主題: 副題」の形の題名を 2 つに分ける。副題がなければ、主題だけを返す。 */
+/**
+ * 「主題: 副題」の形の題名を 2 つに分ける。副題がなければ、主題だけを返す。
+ *
+ * 時刻や `std::vector` を分けないように、半角のコロンは、空白が続くときだけ区切りとして扱う。
+ */
 export function splitTitle(title: string): [main: string, sub?: string] {
-  const [, main, sub] = /^(.+?)[:：]\s*(\S.*)$/.exec(title) ?? [];
+  const [, main, sub] = /^(.+?)(?::\s+|：\s*)(\S.*)$/.exec(title) ?? [];
   return main && sub ? [main, sub] : [title];
 }
