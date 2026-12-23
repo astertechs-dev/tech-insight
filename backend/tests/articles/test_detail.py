@@ -31,7 +31,7 @@ def test_missing_article_is_explained(client: TestClient) -> None:
         "type": "/problems/article-not-found",
         "title": "記事が見つかりません",
         "status": 404,
-        "detail": "削除されたか、URL が間違っています。",
+        "detail": "削除されたか、URL が間違っています。一覧から探し直してください。",
         "errors": [],
     }
 
