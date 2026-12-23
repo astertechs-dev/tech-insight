@@ -76,6 +76,12 @@ describe("ほかのものの印は、外さない", () => {
       "```sh\na\n```\n次に |b| を使う\n```sh\nb\n```",
       "```sh\na\n```\n次に `|b|` を使う\n```sh\nb\n```",
     ],
+    [
+      "コードとコードの間の行（前に、1 行で書いた「```」がある）",
+      code,
+      "```a``` を使う\n```\na\n```\n|b| を使う\n```\nb\n```",
+      "```a``` を使う\n```\na\n```\n`|b|` を使う\n```\nb\n```",
+    ],
     ["画像の説明", link, "![|図|](a.png)", "![[図](|url|)](a.png)"],
   ] satisfies [string, Tool, string, string][])("%s", (_, tool, before, after) => {
     expect(press(tool, before)).toBe(after);

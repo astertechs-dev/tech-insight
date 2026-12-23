@@ -12,13 +12,16 @@ export const list = prefixWith("- ", /^[-*+] /);
 export const quote = prefixWith("> ", /^> ?/);
 export const bold: Tool = (selected) => toggle(trim(selected), "**");
 
+/** コードの始まりか終わりの行。「```」のあとにも「`」があれば、文の中のコードになる */
+const FENCE_LINE = /^`{3,}[^`\n]*$/gm;
+
 /** 1 行の中なら「`」で挟み、改行まで選んでいるか、何もない行なら「```」の行で挟む。 */
 export const code: Tool = (selected) => {
   const { text, start, end } = selected;
   const lines = wholeLines(selected);
   const fence = ["```\n", "\n```"] as const;
   // 前にある「```」の行が偶数なら、すぐ前のものは、別のコードの終わり
-  const opened = (text.slice(0, lines.start).match(/^```/gm) ?? []).length % 2 === 1;
+  const opened = (text.slice(0, lines.start).match(FENCE_LINE) ?? []).length % 2 === 1;
   if (opened && isWrapped(lines, ...fence)) return unwrap(lines, ...fence);
   const fenced =
     text.slice(start, end).includes("\n") || text.slice(lines.start, lines.end).trim() === "";
