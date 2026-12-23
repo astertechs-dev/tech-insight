@@ -10,6 +10,7 @@ from sqlalchemy.orm import sessionmaker
 from starlette.types import ASGIApp
 
 from techinsight import health, problems
+from techinsight.articles.router import router as articles
 from techinsight.config import Settings
 from techinsight.database import build_engine, build_probe
 from techinsight.logs import RequestLog
@@ -42,4 +43,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.probe = build_probe(url)
     problems.install(app)
     app.include_router(health.router)
+    app.include_router(articles)
     return app

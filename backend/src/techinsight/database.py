@@ -29,6 +29,8 @@ _CONNECT_ARGS = {
         "-c statement_timeout=10s"  # 1 つの問い合わせ
         " -c lock_timeout=3s"  # ほかの書き込みが終わるのを待つ時間
         " -c idle_in_transaction_session_timeout=30s"  # 書きかけのままの放置
+        # 日時は、データベースの設定によらず UTC で受け取る
+        " -c timezone=UTC"
     ),
 }
 
