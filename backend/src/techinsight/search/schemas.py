@@ -93,7 +93,7 @@ class CategoryCounts(BaseModel):
 
 
 class Distribution(BaseModel):
-    """すべての記事の近さの分布。近さを `step` の幅の区間に分けて、件数を数える。"""
+    """絞り込みに合う記事の、近さの分布。近さを `step` の幅の区間に分けて、件数を数える。"""
 
     start: Annotated[
         float, Field(description="最初の区間の始まり。絞り込んでも、始まりと区間の数は変わらない")

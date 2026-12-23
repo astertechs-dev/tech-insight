@@ -78,16 +78,18 @@ curl --get http://localhost:8000/api/v1/search/semantic --data-urlencode 'q=サ�
 - `near` は、近いと言える記事の件数（`count`）と、その境目（`threshold`）である。`items` を先頭から順に数えて `count` 件までが、近い記事に当たる。決め方は [ADR 2](adr/0002-near-articles.md) に書いた。
 - 近い記事がなければ、`near` は `{"count": 0, "threshold": null}` になる。このときも、`items` には近い順の一覧が入る。絞り込みのために 0 件になったときは、`threshold` が `null` にならない。
 - `facets` は、近い記事だけを数えたものである。
-- `distribution` は、すべての記事の近さの分布である。`start` から `step` ずつの区間に分け、カテゴリごとに件数を並べる。
+- `distribution` は、絞り込みに合う記事の、近さの分布である。近くない記事も数える。`start` から `step` ずつの区間に分け、カテゴリごとに件数を並べる。絞り込んでも、区間は変わらない。
 - `pending` は、ベクトルの計算が終わっていないために、まだ見つけられない記事の件数である。最初に起動した直後は 0 より大きく、計算が進むと減る。
+
+次の例では、`items` などと、ほかのカテゴリと、`counts` の 8 番目から後ろを省いた。
 
 ```json
 {
-  "near": { "count": 23, "threshold": 0.62 },
+  "near": { "count": 18, "threshold": 0.43 },
   "distribution": {
-    "start": 0.535,
+    "start": 0.315,
     "step": 0.005,
-    "categories": [{ "name": "DevOps", "counts": [0, 1, 3] }]
+    "categories": [{ "name": "DevOps", "counts": [0, 0, 1, 1, 1, 1, 3] }]
   },
   "pending": 0
 }
