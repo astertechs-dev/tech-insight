@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# まっさらな状態から全サービスを起動し、ブラウザーで画面を開いて確かめる。
+# まっさらな状態から全サービスを起動し、意味検索の正確さを測り、ブラウザーで画面を開いて確かめる。
 # 開発に使っているデータとポートには触れないように、別の名前とポートで動かす。
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -28,11 +28,16 @@ trap finish EXIT
 
 docker compose up --build --wait
 
+# 画面のテストの準備は、正確さを測っている間に済ませる
 (
   cd frontend
   npm ci
   if [[ -z ${CHROMIUM_PATH:-} ]]; then
     npx playwright install --only-shell chromium
   fi
-  npx playwright test
-)
+) &
+docker compose exec -T api techinsight evaluate
+wait $!
+
+cd frontend
+npx playwright test
