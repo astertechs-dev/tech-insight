@@ -9,7 +9,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine, create_engine, text
+from sqlalchemy import Engine, Select, create_engine, text
 from sqlalchemy.orm import Session
 from testcontainers.community.postgres import PostgresContainer
 
@@ -49,11 +49,15 @@ def engine(settings: Settings) -> Iterator[Engine]:
     engine.dispose()
 
 
-@pytest.fixture
-def empty_tables(engine: Engine) -> None:
+def truncate_tables(engine: Engine) -> None:
     tables = ", ".join(table.name for table in Base.metadata.sorted_tables)
     with engine.begin() as connection:
         connection.execute(text(f"TRUNCATE {tables} RESTART IDENTITY"))
+
+
+@pytest.fixture
+def empty_tables(engine: Engine) -> None:
+    truncate_tables(engine)
 
 
 @pytest.fixture
@@ -90,3 +94,43 @@ def add_article(session: Session) -> AddArticle:
         return article
 
     return add
+
+
+@pytest.fixture(scope="module")
+def ten_thousand_articles(engine: Engine) -> Iterator[Session]:
+    """1 万件の記事につながるセッション。作るのに時間がかかるので、読むだけのテストで使い回す。
+
+    100 件に 1 件だけ、題名に「コンテナの監視」が入る。
+    """
+    truncate_tables(engine)
+    with Session(engine) as session:
+        session.execute(
+            text("INSERT INTO categories (name) SELECT 'カテゴリ ' || generate_series(1, 4)")
+        )
+        session.execute(
+            text("""
+                INSERT INTO articles (title, content, body_text, author, category_id, published_at)
+                SELECT '記事 ' || n || CASE WHEN n % 100 = 0 THEN ' コンテナの監視' ELSE '' END,
+                       repeat('body ', 60), repeat('body ', 60), '著者 ' || n % 8,
+                       1 + n % 4, timestamptz '2023-01-01' + n * interval '1 hour'
+                FROM generate_series(1, 10000) n
+            """)
+        )
+        session.commit()
+        # 本番では自動で行われる片付け。済むまでは、索引だけで足りる場面でも表を読みにいく
+        with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as connection:
+            connection.execute(text("VACUUM ANALYZE articles"))
+        yield session
+
+
+def plan_nodes(session: Session, statement: Select[Any]) -> list[str]:
+    """PostgreSQL が問い合わせに選んだ手順を、外側から順に並べる。"""
+    sql = statement.compile(session.get_bind(), compile_kwargs={"literal_binds": True})
+    root = session.scalar(text(f"EXPLAIN (FORMAT JSON) {sql}"))[0]["Plan"]
+    nodes, waiting = [], [root]
+    while waiting:
+        node = waiting.pop(0)
+        target = node.get("Relation Name") or node.get("Index Name")
+        nodes.append(f"{node['Node Type']} on {target}" if target else node["Node Type"])
+        waiting += node.get("Plans", [])
+    return nodes
