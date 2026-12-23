@@ -16,7 +16,9 @@ export class KeepPlace extends Component<ComponentPropsWithoutRef<"div">> {
   }
 
   componentDidUpdate(_props: unknown, _state: unknown, wasInside: boolean) {
-    if (wasInside && document.activeElement === document.body) this.frame.current?.focus();
+    if (wasInside && document.activeElement === document.body) {
+      this.frame.current?.focus({ preventScroll: true });
+    }
   }
 
   render() {

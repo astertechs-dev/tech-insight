@@ -41,6 +41,20 @@ test("キーボードだけで、並べ替えとページの移動ができる",
   await expect(heading(page)).toBeInViewport();
 });
 
+test("もう一度試して受け取れたとき、見ている場所を動かさない", async ({ page }) => {
+  await page.goto("/");
+  await page.route("**/api/v1/articles?*", (route) => route.abort());
+  await link(page, "古い順").click();
+  const retry = page.getByRole("button", { name: "もう一度試す" });
+  await expect(retry).toBeVisible();
+
+  await page.unrouteAll();
+  await retry.click();
+  await expect(page.getByText("1,000 件のうち、古い順に 1〜20 件目")).toBeVisible();
+
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+});
+
 test("幅 320px の画面でも、横にはみ出さない", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto("/?page=25");
