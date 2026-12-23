@@ -1,15 +1,20 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { ArticlePage, ArticleSummary } from "@/lib/api/schema";
+import type { ArticleFacets, ArticlePage, ArticleSummary } from "@/lib/api/schema";
 import type { Conditions } from "@/lib/conditions";
 import { createQueryClient } from "@/lib/query-client";
 import { deferred } from "@/test/deferred";
 import { ArticleList } from "./article-list";
 
-const fetch = vi.fn<typeof globalThis.fetch>();
+const facets: ArticleFacets = { categories: [], authors: [], years: [] };
+const fetchList = vi.fn<() => Promise<Response>>();
 
-beforeEach(() => vi.stubGlobal("fetch", fetch));
+beforeEach(() =>
+  vi.stubGlobal("fetch", async ({ url }: Request) =>
+    new URL(url).pathname.endsWith("/facets") ? Response.json(facets) : fetchList(),
+  ),
+);
 
 const firstPage: Conditions = { sort: "newest", page: 1 };
 
@@ -46,7 +51,7 @@ describe("ArticleList", () => {
       article(2, "2025-08-31T14:59:59Z"),
       article(1, "2025-08-01T00:00:00Z"),
     ];
-    fetch.mockResolvedValueOnce(answer({ items, total: 3 }));
+    fetchList.mockResolvedValueOnce(answer({ items, total: 3 }));
     renderList();
 
     expect(await screen.findByText("3 件を、新しい順に並べています")).toBeVisible();
@@ -59,7 +64,7 @@ describe("ArticleList", () => {
 
   it("並べ替えた一覧を待つ間は、今の一覧を残し、説明もそのままにする", async () => {
     const oldest = deferred<Response>();
-    fetch
+    fetchList
       .mockResolvedValueOnce(answer({ items: [article(1000)], total: 1000 }))
       .mockReturnValueOnce(oldest.promise);
     const { move } = renderList();
@@ -76,7 +81,7 @@ describe("ArticleList", () => {
   });
 
   it("最後より後ろのページを開いたら、最後のページへ案内する", async () => {
-    fetch.mockResolvedValueOnce(answer({ total: 1000, page: 51 }));
+    fetchList.mockResolvedValueOnce(answer({ total: 1000, page: 51 }));
     renderList({ sort: "oldest", page: 51 });
 
     expect(await screen.findByText("このページに記事はありません。")).toBeVisible();
@@ -87,7 +92,7 @@ describe("ArticleList", () => {
   });
 
   it("記事が 1 件もなければ、そう伝える", async () => {
-    fetch.mockResolvedValueOnce(answer({}));
+    fetchList.mockResolvedValueOnce(answer({}));
     renderList();
 
     expect(await screen.findByText("記事はまだありません。")).toBeVisible();
@@ -96,7 +101,7 @@ describe("ArticleList", () => {
   });
 
   it("絞り込んで 1 件もなければ、絞り込みを外せるようにする", async () => {
-    fetch.mockResolvedValueOnce(answer({}));
+    fetchList.mockResolvedValueOnce(answer({}));
     renderList({ author: "だれか", sort: "oldest", page: 1 });
 
     expect(await screen.findByText("条件に合う記事はありません。")).toBeVisible();
@@ -107,7 +112,7 @@ describe("ArticleList", () => {
   });
 
   it("ブラウザーのタブで見分けられるように、条件とページを題名に入れる", async () => {
-    fetch.mockResolvedValue(answer({}));
+    fetchList.mockResolvedValue(answer({}));
     const { move } = renderList();
     expect(document.title).toBe("新しい記事 | TechInsight");
 
