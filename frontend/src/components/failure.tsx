@@ -3,7 +3,6 @@
 import { CircleAlert } from "lucide-react";
 import type { Reason } from "@/lib/api/error";
 import { Button } from "./button";
-import { useKeepPlace } from "./keep-place";
 
 type FailureProps = {
   reason: Pick<Reason, "title" | "detail">;
@@ -13,17 +12,10 @@ type FailureProps = {
   className?: string;
 };
 
-/**
- * うまくいかなかった理由と、次にすることを伝える。
- *
- * うまくいくとボタンごと消えるので、外側の要素に `tabIndex={-1}` を付けておく（`useKeepPlace`）。
- */
+/** うまくいかなかった理由と、次にすることを伝える。 */
 export function Failure({ reason, onRetry, retrying = false, className = "" }: FailureProps) {
-  const place = useKeepPlace<HTMLElement>();
-
   return (
     <section
-      ref={place}
       role="alert"
       className={`flex flex-wrap items-center gap-x-3.5 gap-y-4 rounded-card border border-line p-4.5 ${className}`}
     >
