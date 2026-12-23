@@ -1,5 +1,5 @@
 import { screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ArticleFacets, ArticlePage, ArticleSummary } from "@/lib/api/schema";
 import type { Conditions } from "@/lib/conditions";
 import { deferred } from "@/test/deferred";
@@ -18,6 +18,7 @@ beforeEach(() =>
     return pathname.includes("/search/") ? search() : fetchList();
   }),
 );
+afterEach(() => vi.useRealTimers());
 
 const firstPage: Conditions = { sort: "newest", page: 1 };
 const asked: Conditions = { ...firstPage, q: "止めたくない" };
@@ -195,13 +196,33 @@ describe("ArticleList", () => {
       await answered("速くしたい");
     });
 
-    it("絞り込んで 1 件もなくても、絞り込みを外すリンクは、答えのところだけに出す", async () => {
+    it("絞り込んで 1 件もなければ、答えのところだけで伝える", async () => {
       const near = { count: 0, threshold: 0.4 };
       search.mockResolvedValueOnce(Response.json(semanticResults({ near })));
       renderList({ ...asked, author: "だれか" });
 
-      expect(await screen.findByText("条件に合う記事はありません。")).toBeVisible();
-      expect(screen.getByRole("link", { name: "絞り込みをすべて外す" })).toBeVisible();
+      expect(await screen.findByRole("link", { name: "絞り込みをすべて外す" })).toBeVisible();
+      expect(screen.getByRole("status")).toHaveTextContent(/近い記事はありません。$/);
+      expect(screen.getByRole("status")).toHaveClass("sr-only");
+    });
+
+    it("準備中の記事があれば、すべて探せるようになるまで、自動で尋ね直す", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const preparing = { near: { count: 0, threshold: null }, pending: 449 };
+      search
+        .mockResolvedValueOnce(Response.json(semanticResults(preparing)))
+        .mockResolvedValueOnce(Response.json(semanticResults({ titles: ["近い記事"] })));
+      renderList(asked);
+      const status = screen.getByRole("status");
+      await waitFor(() =>
+        expect(status).toHaveTextContent(/この質問に近い記事は、まだ見当たりません。$/),
+      );
+
+      await vi.advanceTimersByTimeAsync(3_000);
+      expect(await screen.findByText("近い記事")).toBeVisible();
+
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(search).toHaveBeenCalledTimes(2);
     });
 
     it("最後より後ろのページを開いたら、最後のページへ案内する", async () => {

@@ -1,16 +1,17 @@
 import type { Ranking } from "@/lib/api/queries";
-import type { Near } from "@/lib/api/schema";
 import { type Conditions, hrefWith, NO_FILTERS } from "@/lib/conditions";
 import { categoryColor } from "../category";
 import { SwitchLink } from "../switch-link";
 
 /** 近い記事が何件あるかを、1 文で答える。 */
-export function verdictOn({ count, threshold }: Near): string {
-  if (count > 0) return `近い記事が ${count.toLocaleString("ja-JP")} 件あります`;
+export function verdictOn({ near, pending }: Pick<Ranking, "near" | "pending">): string {
+  if (near.count > 0) return `近い記事が ${near.count.toLocaleString("ja-JP")} 件あります`;
+  // 準備中の記事を調べ終えるまでは、ないと言い切らない
+  const yet = pending > 0 ? "まだ" : "";
   // 絞り込まなければ近い記事があるときは、境目が決まっている
-  return threshold === null
-    ? "この質問に近い記事は、見当たりません"
-    : "この絞り込みの中に、近い記事はありません";
+  return near.threshold === null
+    ? `この質問に近い記事は、${yet}見当たりません`
+    : `この絞り込みの中に、近い記事は${yet}ありません`;
 }
 
 type VerdictProps = { ranking: Ranking; conditions: Conditions };
@@ -19,7 +20,7 @@ type VerdictProps = { ranking: Ranking; conditions: Conditions };
 export function Verdict({ ranking, conditions }: VerdictProps) {
   const { near, pending, items } = ranking;
   // 件数だけを大きくする
-  const [before, count, after] = verdictOn(near).split(/ (\S+) /);
+  const [before, count, after] = verdictOn(ranking).split(/ (\S+) /);
 
   return (
     <div className="flex items-center gap-4">
@@ -33,7 +34,7 @@ export function Verdict({ ranking, conditions }: VerdictProps) {
         <p className="mt-0.5 text-ui text-ink-faint">
           <Hint ranking={ranking} conditions={conditions} />
           {pending > 0 &&
-            `ほかに ${pending.toLocaleString("ja-JP")} 件は準備中で、まだ探せません。`}
+            `あと ${pending.toLocaleString("ja-JP")} 件を準備しています。終わったものから、自動で探します。`}
         </p>
       </div>
     </div>
@@ -41,11 +42,13 @@ export function Verdict({ ranking, conditions }: VerdictProps) {
 }
 
 /** 答えのあとに、どこを見ればよいか、何をすればよいかを伝える。 */
-function Hint({ ranking: { near, total }, conditions }: VerdictProps) {
+function Hint({ ranking: { near, total, pending }, conditions }: VerdictProps) {
   if (near.count > 0) {
     return `${total.toLocaleString("ja-JP")} 件のうち、図の右側の濃い粒です。`;
   }
-  if (near.threshold === null) return "言い回しを変えると、見つかることがあります。";
+  if (near.threshold === null) {
+    return pending === 0 && "言い回しを変えると、見つかることがあります。";
+  }
   return (
     <SwitchLink
       href={hrefWith(conditions, NO_FILTERS)}

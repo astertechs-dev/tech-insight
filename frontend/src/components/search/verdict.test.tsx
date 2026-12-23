@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { cleanup, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { Ranking } from "@/lib/api/queries";
 import { parseConditions } from "@/lib/conditions";
@@ -43,9 +43,24 @@ describe("Verdict", () => {
     );
   });
 
-  it("まだ探せない記事があれば、件数を伝える", () => {
-    renderVerdict({ titles: ["近い記事"], pending: 3 });
+  it("準備中の記事があれば、件数を伝え、近い記事がないとは言い切らない", () => {
+    const pending = "あと 1,200 件を準備しています。終わったものから、自動で探します。";
+    renderVerdict({ near: { count: 0, threshold: null }, pending: 1200 });
+    expect(screen.getByRole("heading")).toHaveTextContent(
+      "この質問に近い記事は、まだ見当たりません",
+    );
+    expect(screen.getByText(pending)).toBeVisible();
 
-    expect(screen.getByText(/ほかに 3 件は準備中で、まだ探せません。$/)).toBeVisible();
+    cleanup();
+    renderVerdict({ near: { count: 0, threshold: 0.4 }, pending: 1200 }, { author: "Sato" });
+    expect(screen.getByRole("heading")).toHaveTextContent(
+      "この絞り込みの中に、近い記事はまだありません",
+    );
+    expect(screen.getByRole("link", { name: "絞り込みをすべて外す" })).toBeVisible();
+
+    cleanup();
+    renderVerdict({ titles: ["近い記事"], pending: 1200 });
+    expect(screen.getByRole("heading")).toHaveTextContent("近い記事が1件あります");
+    expect(screen.getByText(new RegExp(`${pending}$`))).toBeVisible();
   });
 });

@@ -17,12 +17,14 @@ export type Ranking = SemanticResults & { kind: "ranking"; conditions: Condition
  * 条件に合う記事と、絞り込みの選択肢ごとの件数。質問があれば近い順に、なければ公開した日の順に並ぶ。
  *
  * 次の記事を待つ間も説明が食い違わないように、受け取ったときの条件も一緒に返す。
+ * 準備中の記事があれば、すべて探せるようになるまで、3 秒ごとに尋ね直す。
  */
 export function articlesQuery(conditions: Conditions) {
   return queryOptions({
     queryKey: ["articles", conditions],
     queryFn: ({ signal }): Promise<Listing | Ranking> =>
       conditions.q ? rank(conditions.q, conditions, signal) : list(conditions, signal),
+    refetchInterval: ({ state: { data } }) => data?.kind === "ranking" && data.pending > 0 && 3_000,
   });
 }
 
