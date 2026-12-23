@@ -4,7 +4,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/home-dark.webp">
-  <img src="docs/images/home-light.webp" alt="新しい記事が、公開した月ごとに区切って並んでいる。記事の左にカテゴリの色の粒が、右にカテゴリ、著者、公開した日がある" width="800">
+  <img src="docs/images/home-light.webp" alt="カテゴリごとの件数と、著者や公開した年で絞り込むボタンの下に、新しい記事が、公開した月ごとに区切って並んでいる。記事の左にカテゴリの色の粒が、右にカテゴリ、著者、公開した日がある" width="800">
 </picture>
 
 ## 起動のしかた
