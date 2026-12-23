@@ -1,0 +1,49 @@
+"""記事とカテゴリの表。"""
+
+from datetime import datetime
+
+from sqlalchemy import BigInteger, DateTime, ForeignKey, Identity, Index, String, Text, func
+from sqlalchemy.orm import Mapped, mapped_column, relationship, validates
+
+from techinsight.articles.markdown import to_plain_text
+from techinsight.database import Base
+
+
+class Category(Base):
+    __tablename__ = "categories"
+
+    id: Mapped[int] = mapped_column(Identity(always=True), primary_key=True)
+    name: Mapped[str] = mapped_column(String(50), unique=True)
+
+
+class Article(Base):
+    __tablename__ = "articles"
+    # 一覧は「絞り込んで、公開日時の順に 20 件」という使い方なので、1 つの索引で両方が済む形にする。
+    # 公開日時が同じ記事の順番がページごとに変わらないように、id まで含める
+    __table_args__ = (
+        Index(None, "published_at", "id"),
+        Index(None, "category_id", "published_at", "id"),
+        Index(None, "author", "published_at", "id"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    title: Mapped[str] = mapped_column(String(200))
+    content: Mapped[str] = mapped_column(Text, comment="Markdown で書いた本文")
+    body_text: Mapped[str] = mapped_column(
+        Text, comment="content から記号を除いた文章。検索と抜粋に使う"
+    )
+    author: Mapped[str] = mapped_column(String(100))
+    category_id: Mapped[int] = mapped_column(ForeignKey(Category.id))
+    published_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+    category: Mapped[Category] = relationship()
+
+    @validates("content")
+    def _derive_body_text(self, _: str, content: str) -> str:
+        """本文を変えたら、検索に使う文章も必ず作り直す。"""
+        self.body_text = to_plain_text(content)
+        return content

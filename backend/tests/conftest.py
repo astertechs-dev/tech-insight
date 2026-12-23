@@ -7,12 +7,19 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
+from sqlalchemy import Engine, create_engine, text
+from sqlalchemy.orm import Session
 from testcontainers.community.postgres import PostgresContainer
 
 from techinsight.config import Settings
+from techinsight.database import Base
 from techinsight.main import create_app
 
 BACKEND = Path(__file__).parents[1]
+
+
+def alembic_config() -> Config:
+    return Config(toml_file=BACKEND / "pyproject.toml")
 
 
 @pytest.fixture(scope="session")
@@ -26,8 +33,25 @@ def settings(postgres: PostgresContainer) -> Iterator[Settings]:
     """空のデータベースに、マイグレーションを適用する。"""
     with pytest.MonkeyPatch.context() as patch:
         patch.setenv("DATABASE_URL", postgres.get_connection_url())
-        command.upgrade(Config(toml_file=BACKEND / "pyproject.toml"), "head")
+        command.upgrade(alembic_config(), "head")
         yield Settings()
+
+
+@pytest.fixture(scope="session")
+def engine(settings: Settings) -> Iterator[Engine]:
+    engine = create_engine(str(settings.database_url))
+    yield engine
+    engine.dispose()
+
+
+@pytest.fixture
+def session(engine: Engine) -> Iterator[Session]:
+    """記事が 1 件もないデータベースにつながるセッション。"""
+    tables = ", ".join(table.name for table in Base.metadata.sorted_tables)
+    with engine.begin() as connection:
+        connection.execute(text(f"TRUNCATE {tables} RESTART IDENTITY"))
+    with Session(engine) as session:
+        yield session
 
 
 @pytest.fixture
