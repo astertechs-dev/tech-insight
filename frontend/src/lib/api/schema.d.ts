@@ -397,7 +397,9 @@ export interface operations {
                 year?: number | null;
                 /** @description 公開日時の新しい順か、古い順か */
                 sort?: "newest" | "oldest";
+                /** @description 何ページ目か */
                 page?: number;
+                /** @description 1 ページの件数 */
                 per_page?: number;
             };
             header?: never;

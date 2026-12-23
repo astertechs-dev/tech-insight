@@ -9,7 +9,8 @@ from pydantic_core import PydanticCustomError
 JST = timezone(timedelta(hours=9), "JST")
 
 
-def _require_text(value: str) -> str:
+def require_text(value: str) -> str:
+    """空白だけの文字列と、データベースに入れられない文字を断る。"""
     if not value.strip():
         raise PydanticCustomError("blank", "入力してください")
     if "\0" in value:  # PostgreSQL の文字列には入れられない
@@ -33,20 +34,20 @@ def _parse_datetime(value: Any) -> datetime:
 Title = Annotated[
     str,
     StringConstraints(strip_whitespace=True, min_length=1, max_length=200),
-    AfterValidator(_require_text),
+    AfterValidator(require_text),
 ]
 # 行の始めの空白にも意味があるので、前後の空白を取り除かない
 Content = Annotated[
-    str, StringConstraints(min_length=1, max_length=100_000), AfterValidator(_require_text)
+    str, StringConstraints(min_length=1, max_length=100_000), AfterValidator(require_text)
 ]
 Author = Annotated[
     str,
     StringConstraints(strip_whitespace=True, min_length=1, max_length=100),
-    AfterValidator(_require_text),
+    AfterValidator(require_text),
 ]
 CategoryName = Annotated[
     str,
     StringConstraints(strip_whitespace=True, min_length=1, max_length=50),
-    AfterValidator(_require_text),
+    AfterValidator(require_text),
 ]
 PublishedAt = Annotated[datetime, BeforeValidator(_parse_datetime)]

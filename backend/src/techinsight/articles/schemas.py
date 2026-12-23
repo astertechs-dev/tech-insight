@@ -7,6 +7,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from techinsight.articles.fields import Author, CategoryName, Content, PublishedAt, Title
 
+Page = Annotated[int, Field(ge=1, le=100_000, description="何ページ目か")]
+PerPage = Annotated[int, Field(ge=1, le=100, description="1 ページの件数")]
 Version = Annotated[
     int, Field(ge=1, description="読んだときの `version`。その後に更新されていれば 409 になる")
 ]
@@ -48,8 +50,8 @@ class ArticleListQuery(ArticleFilter):
     sort: Annotated[
         Literal["newest", "oldest"], Field(description="公開日時の新しい順か、古い順か")
     ] = "newest"
-    page: Annotated[int, Field(ge=1, le=100_000)] = 1
-    per_page: Annotated[int, Field(ge=1, le=100)] = 20
+    page: Page = 1
+    per_page: PerPage = 20
 
 
 class ArticleSummary(BaseModel):

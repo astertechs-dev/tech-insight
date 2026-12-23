@@ -150,9 +150,11 @@
               "type": "integer",
               "maximum": 100000,
               "minimum": 1,
+              "description": "何ページ目か",
               "default": 1,
               "title": "Page"
-            }
+            },
+            "description": "何ページ目か"
           },
           {
             "name": "per_page",
@@ -162,9 +164,11 @@
               "type": "integer",
               "maximum": 100,
               "minimum": 1,
+              "description": "1 ページの件数",
               "default": 20,
               "title": "Per Page"
-            }
+            },
+            "description": "1 ページの件数"
           }
         ],
         "responses": {
