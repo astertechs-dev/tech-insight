@@ -26,6 +26,6 @@ for (const [service, name, reason] of [
     }
 
     await page.getByRole("button", { name: "もう一度試す" }).press("Enter");
-    await expect(page.locator(":focus")).toHaveText("1,000 件の記事があります。");
+    await expect(page.locator(":focus")).toContainText("1,000 件のうち、新しい順に 1〜20 件目");
   });
 }

@@ -22,7 +22,7 @@ export function ThemeToggle() {
       onClick={toggleTheme}
       aria-label="明るい配色と暗い配色を切り替える"
       title="配色を切り替える"
-      className="px-2.5"
+      square
     >
       <Contrast size={16} aria-hidden />
     </Button>

@@ -1,14 +1,16 @@
 import { queryOptions } from "@tanstack/react-query";
+import type { Conditions } from "../conditions";
 import { callApi } from "./client";
-import type { operations } from "./schema";
 
-type ArticlesQuery = operations["list_articles_api_v1_articles_get"]["parameters"]["query"];
-
-/** 記事の一覧。 */
-export function articlesQuery(query: ArticlesQuery = {}) {
+/** 条件に合う記事の一覧。次の一覧を待つ間も説明が食い違わないように、受け取ったときの条件も一緒に返す。 */
+export function articlesQuery(conditions: Conditions) {
   return queryOptions({
-    queryKey: ["articles", query],
-    queryFn: ({ signal }) =>
-      callApi((api) => api.GET("/api/v1/articles", { params: { query }, signal })),
+    queryKey: ["articles", conditions],
+    queryFn: async ({ signal }) => ({
+      conditions,
+      ...(await callApi((api) =>
+        api.GET("/api/v1/articles", { params: { query: conditions }, signal }),
+      )),
+    }),
   });
 }

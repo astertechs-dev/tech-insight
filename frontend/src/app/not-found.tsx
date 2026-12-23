@@ -1,8 +1,11 @@
 import Link from "next/link";
+import { Main } from "@/components/main";
+import { PageTitle } from "@/components/page-title";
 
 export default function NotFound() {
   return (
-    <main className="mx-auto max-w-260 px-[clamp(1rem,2.4vw,2rem)] py-16">
+    <Main>
+      <PageTitle name="このページはありません" />
       <h1 className="text-verdict">このページはありません</h1>
       <p className="mt-1 text-ink-muted">
         URL が間違っているか、削除されています。
@@ -10,6 +13,6 @@ export default function NotFound() {
           記事を探す
         </Link>
       </p>
-    </main>
+    </Main>
   );
 }

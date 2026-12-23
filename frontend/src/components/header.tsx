@@ -4,7 +4,7 @@ import { ThemeToggle } from "./theme-toggle";
 /** どの画面でも上に置く帯。 */
 export function Header() {
   return (
-    <header className="flex min-h-15 items-center justify-between gap-4 border-b border-line bg-bar px-[clamp(1rem,2.4vw,2rem)]">
+    <header className="flex min-h-15 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-line bg-bar px-gutter py-2">
       <Link href="/" className="flex items-center gap-2.5 font-bold">
         <Logo />
         TechInsight

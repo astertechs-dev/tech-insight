@@ -7,7 +7,6 @@ import { parseTheme, THEME_COOKIE } from "@/lib/theme";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "TechInsight", template: "%s | TechInsight" },
   description: "技術記事を書いて、読んで、探せるナレッジベース",
 };
 
