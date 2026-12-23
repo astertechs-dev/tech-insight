@@ -57,6 +57,9 @@
   --text-ui: 0.875rem;
   --text-ui--line-height: 1.5;
 
+  /* 押せるものの高さ */
+  --spacing-control: 2.25rem;
+
   /* 角の丸みと影 */
   --shadow-*: initial;
   --radius-*: initial;
@@ -79,6 +82,13 @@
   }
   :root[data-theme="dark"] {
     color-scheme: dark;
+  }
+
+  /* 指で押す画面では、押せるものを大きくする */
+  @media (pointer: coarse) {
+    :root {
+      --spacing-control: 2.75rem;
+    }
   }
 
   h1,

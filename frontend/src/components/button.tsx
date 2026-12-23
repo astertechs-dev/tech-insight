@@ -10,13 +10,15 @@ const LOOK_CLASSES: Record<Look, string> = {
 type ButtonProps = ComponentProps<"button"> & {
   /** `primary` は、その画面でいちばん押してほしいものだけに使う */
   look?: Look;
+  /** 絵だけのボタン。縦と横を同じ長さにする */
+  square?: boolean;
 };
 
-export function Button({ look = "plain", className = "", ...props }: ButtonProps) {
+export function Button({ look = "plain", square, className = "", ...props }: ButtonProps) {
   return (
     <button
       type="button"
-      className={`inline-flex min-h-9 items-center justify-center gap-2 rounded-control px-3.5 text-ui font-bold whitespace-nowrap ${LOOK_CLASSES[look]} ${className}`}
+      className={`inline-flex min-h-control items-center justify-center gap-2 rounded-control text-ui font-bold whitespace-nowrap ${square ? "w-control" : "px-3.5"} ${LOOK_CLASSES[look]} ${className}`}
       {...props}
     />
   );
