@@ -63,6 +63,21 @@
   --text-verdict--letter-spacing: -0.02em;
   --text-verdict--font-weight: 800;
 
+  /* 結論の文の中で、件数だけを大きくする */
+  --text-numeral: 1.7em;
+  --text-numeral--line-height: 0.9;
+  --text-numeral--letter-spacing: -0.05em;
+
+  --text-first: clamp(1.5rem, 1.15rem + 1.3vw, 1.9375rem);
+  --text-first--line-height: 1.2;
+  --text-first--letter-spacing: -0.03em;
+  --text-first--font-weight: 800;
+
+  --text-deck: 1.125rem;
+  --text-deck--line-height: 1.4;
+  --text-deck--letter-spacing: 0em;
+  --text-deck--font-weight: 400;
+
   --text-count: 1.3125rem;
   --text-count--line-height: 1.2;
   --text-count--letter-spacing: -0.035em;

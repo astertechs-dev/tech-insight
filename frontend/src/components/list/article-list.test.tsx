@@ -5,18 +5,23 @@ import type { ArticleFacets, ArticlePage, ArticleSummary } from "@/lib/api/schem
 import type { Conditions } from "@/lib/conditions";
 import { createQueryClient } from "@/lib/query-client";
 import { deferred } from "@/test/deferred";
+import { semanticResults } from "@/test/semantic-results";
 import { ArticleList } from "./article-list";
 
 const facets: ArticleFacets = { categories: [], authors: [], years: [] };
 const fetchList = vi.fn<() => Promise<Response>>();
+const search = vi.fn<() => Promise<Response>>();
 
 beforeEach(() =>
-  vi.stubGlobal("fetch", async ({ url }: Request) =>
-    new URL(url).pathname.endsWith("/facets") ? Response.json(facets) : fetchList(),
-  ),
+  vi.stubGlobal("fetch", async ({ url }: Request) => {
+    const { pathname } = new URL(url);
+    if (pathname.endsWith("/facets")) return Response.json(facets);
+    return pathname.includes("/search/") ? search() : fetchList();
+  }),
 );
 
 const firstPage: Conditions = { sort: "newest", page: 1 };
+const asked: Conditions = { ...firstPage, q: "止めたくない" };
 
 function article(id: number, publishedAt = "2025-09-20T00:00:00Z"): ArticleSummary {
   return {
@@ -142,5 +147,65 @@ describe("ArticleList", () => {
 
     move({ category: "Backend", year: 2025, sort: "oldest", page: 2 });
     expect(document.title).toBe("古い記事（Backend、2025 年、2 ページ目） | TechInsight");
+
+    move({ ...asked, year: 2025 });
+    expect(document.title).toBe("「止めたくない」に近い記事（2025 年） | TechInsight");
+  });
+
+  describe("質問したとき", () => {
+    it("答えが届くまで今の一覧を残し、届いたら、答え、近い記事の順に見せる", async () => {
+      const results = deferred<Response>();
+      fetchList.mockResolvedValueOnce(answer({ items: [article(1)], total: 1000 }));
+      search.mockReturnValueOnce(results.promise);
+      const { move } = renderList();
+      const status = await screen.findByText("1,000 件のうち、新しい順に 1〜1 件目");
+
+      move(asked);
+      expect(screen.getByText("記事 1")).toBeVisible();
+      expect(status).toHaveTextContent("1,000 件のうち、新しい順に 1〜1 件目");
+
+      const near = { count: 1, threshold: 0.4 };
+      results.resolve(
+        Response.json(semanticResults({ titles: ["近い記事", "遠い記事"], total: 449, near })),
+      );
+      expect(await screen.findByText("近い記事")).toBeVisible();
+      expect(screen.getAllByRole("heading").map((heading) => heading.textContent)).toEqual([
+        ...["「止めたくない」に近い記事", "近い記事が1件あります"],
+        ...["近い記事", "ここからは、質問から離れた記事です", "遠い記事"],
+      ]);
+      expect(status).toHaveTextContent("近い記事が 1 件あります。449 件のうち、近い順に 1〜2 件目");
+    });
+
+    it("絞り込みと答えを、一緒に読み上げで伝える", async () => {
+      const near = { count: 0, threshold: 0.4 };
+      search.mockResolvedValueOnce(Response.json(semanticResults({ titles: ["遠い記事"], near })));
+      renderList({ ...asked, category: "Frontend" });
+
+      await waitFor(() =>
+        expect(screen.getByRole("status")).toHaveTextContent(
+          "Frontend で絞り込んでいます。この絞り込みの中に、近い記事はありません。1 件を、近い順に並べています",
+        ),
+      );
+    });
+
+    it("絞り込んで 1 件もなくても、絞り込みを外すリンクは、答えのところだけに出す", async () => {
+      const near = { count: 0, threshold: 0.4 };
+      search.mockResolvedValueOnce(Response.json(semanticResults({ near })));
+      renderList({ ...asked, author: "だれか" });
+
+      expect(await screen.findByText("条件に合う記事はありません。")).toBeVisible();
+      expect(screen.getByRole("link", { name: "絞り込みをすべて外す" })).toBeVisible();
+    });
+
+    it("最後より後ろのページを開いたら、最後のページへ案内する", async () => {
+      const results = semanticResults({ total: 449, near: { count: 25, threshold: 0.4 } });
+      search.mockResolvedValueOnce(Response.json(results));
+      renderList({ ...asked, page: 24 });
+
+      const link = await screen.findByRole("link", { name: "最後のページへ" });
+      expect(new URL(link.getAttribute("href")!, "http://localhost").searchParams.get("page")).toBe(
+        "23",
+      );
+    });
   });
 });

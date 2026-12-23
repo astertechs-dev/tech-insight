@@ -57,6 +57,12 @@ export function hrefWith(conditions: Conditions, changes: Partial<Conditions>): 
   return query ? `/?${query}` : "/";
 }
 
+/** 並べた記事の呼び名 */
+export function listName({ q, sort }: Conditions): string {
+  if (q) return `「${q}」に近い記事`;
+  return sort === "newest" ? "新しい記事" : "古い記事";
+}
+
 const FILTERS = ["category", "author", "year"] as const;
 
 /** 条件のうち、並べる記事を絞り込むもの */

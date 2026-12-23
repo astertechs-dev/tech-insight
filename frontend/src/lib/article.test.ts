@@ -2,9 +2,17 @@ import { describe, expect, it } from "vitest";
 import { publishedOn, splitTitle } from "./article";
 
 describe("publishedOn", () => {
-  it("日本時間で日付が変わっていれば、変わったあとの月と日にする", () => {
-    expect(publishedOn("2025-08-31T14:59:59Z")).toEqual({ month: "2025 年 8 月", day: "8/31" });
-    expect(publishedOn("2025-08-31T15:00:00Z")).toEqual({ month: "2025 年 9 月", day: "9/1" });
+  it("日本時間で日付が変わっていれば、変わったあとの日付にする", () => {
+    expect(publishedOn("2024-12-31T14:59:59Z")).toEqual({
+      month: "2024 年 12 月",
+      day: "12/31",
+      date: "2024/12/31",
+    });
+    expect(publishedOn("2024-12-31T15:00:00Z")).toEqual({
+      month: "2025 年 1 月",
+      day: "1/1",
+      date: "2025/1/1",
+    });
   });
 });
 

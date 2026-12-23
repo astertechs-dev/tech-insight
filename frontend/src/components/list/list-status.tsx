@@ -1,17 +1,24 @@
-import type { Listing } from "@/lib/api/queries";
+import type { Listing, Ranking } from "@/lib/api/queries";
 import { chosenFilters } from "@/lib/conditions";
+import { verdictOn } from "../search/verdict";
 
 /**
  * 何件のうち、どこを見せているかを伝える。
  *
- * 件数が同じものを選び直しても、選べたことが読み上げで分かるように、絞り込みも一緒に伝える。
+ * 目で見て分かることも、読み上げでは伝わらないので、変わったあとの答えと絞り込みを一緒に読み上げる。
  */
-export function ListStatus({ articles }: { articles: Listing | undefined }) {
+export function ListStatus({ articles }: { articles: Listing | Ranking | undefined }) {
+  // 近い順のときは、結論が同じことを伝えるので、目には見せない
+  const hidden = articles?.kind === "ranking" && articles.items.length > 0;
+
   return (
-    <p role="status" className="mt-4 text-ui text-ink-faint">
+    <p role="status" className={hidden ? "sr-only" : "mt-4 text-ui text-ink-faint"}>
       {articles ? (
         <>
-          <span className="sr-only">{describeFilters(articles)}</span>
+          <span className="sr-only">
+            {describeFilters(articles)}
+            {articles.kind === "ranking" && `${verdictOn(articles.near)}。`}
+          </span>
           {describeRange(articles)}
         </>
       ) : (
@@ -21,13 +28,13 @@ export function ListStatus({ articles }: { articles: Listing | undefined }) {
   );
 }
 
-function describeFilters({ conditions }: Listing): string {
+function describeFilters({ conditions }: Listing | Ranking): string {
   const names = chosenFilters(conditions).map(({ name }) => name);
   return names.length > 0 ? `${names.join("、")} で絞り込んでいます。` : "";
 }
 
-function describeRange({ items, total, page, per_page, conditions }: Listing): string {
-  const order = conditions.sort === "newest" ? "新しい順" : "古い順";
+function describeRange({ items, total, page, per_page, conditions }: Listing | Ranking): string {
+  const order = conditions.q ? "近い順" : conditions.sort === "newest" ? "新しい順" : "古い順";
   const first = (page - 1) * per_page + 1;
   const [count, from, to] = [total, first, first + items.length - 1].map((n) =>
     n.toLocaleString("ja-JP"),

@@ -1,0 +1,141 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it } from "vitest";
+import type { Ranking } from "@/lib/api/queries";
+import { semanticResults } from "@/test/semantic-results";
+import { RankedArticles } from "./ranked-articles";
+
+type Results = Parameters<typeof semanticResults>[0];
+
+function articles({ q = "止めたくない", ...results }: Results & { q?: string }) {
+  const ranking: Ranking = {
+    kind: "ranking",
+    conditions: { q, sort: "newest", page: results.page ?? 1 },
+    ...semanticResults(results),
+  };
+  return <RankedArticles ranking={ranking}>続きのページ</RankedArticles>;
+}
+
+const headings = (level: number) =>
+  screen.queryAllByRole("heading", { level }).map((heading) => heading.textContent);
+
+describe("RankedArticles", () => {
+  const three = ["一番: 近い", "二番: 近い", "三番: 遠い"];
+
+  it("近い記事と、質問から離れた記事を、分けて並べる", () => {
+    render(articles({ titles: three, near: { count: 2, threshold: 0.4 } }));
+
+    const far = screen.getByRole("heading", { name: "ここからは、質問から離れた記事です" });
+    expect(within(far.parentElement!).getAllByRole("listitem")).toHaveLength(1);
+    expect(headings(3)).toEqual(three);
+  });
+
+  it("いちばん近い記事だけは、書き出しも見せる", () => {
+    const { rerender } = render(articles({ titles: three }));
+    expect(screen.getByText("一番: 近いの書き出し")).toBeVisible();
+    expect(screen.queryByText("二番: 近いの書き出し")).not.toBeInTheDocument();
+
+    rerender(articles({ titles: three, page: 2, near: { count: 40, threshold: 0.4 } }));
+    expect(screen.queryByText("一番: 近いの書き出し")).not.toBeInTheDocument();
+  });
+
+  it("次のページでは、残っている近い記事の数で分ける", () => {
+    const { rerender } = render(
+      articles({ titles: three, page: 2, near: { count: 21, threshold: 0.4 } }),
+    );
+    const far = screen.getByRole("heading", { level: 2 });
+    expect(within(far.parentElement!).getAllByRole("listitem")).toHaveLength(2);
+
+    rerender(articles({ titles: three, page: 3, near: { count: 21, threshold: 0.4 } }));
+    expect(screen.getByRole("heading", { level: 2 })).toBeVisible();
+    expect(screen.getAllByRole("list")).toHaveLength(1);
+  });
+
+  it("近い記事が続いていれば、区切りを出さない", () => {
+    render(articles({ titles: three, near: { count: 30, threshold: 0.4 } }));
+
+    expect(headings(2)).toEqual([]);
+  });
+
+  describe("すべての記事の近さが 0.2 から 0.6 までのとき", () => {
+    function placed(threshold: number) {
+      const { items } = semanticResults({ titles: three });
+      const similarities = [0.6, 0.55, 0.5];
+      const ranking: Ranking = {
+        kind: "ranking",
+        conditions: { q: "止めたくない", sort: "newest", page: 1 },
+        ...semanticResults({ titles: three, near: { count: 3, threshold } }),
+        items: items.map((hit, i) => ({ ...hit, similarity: similarities[i]! })),
+        distribution: {
+          start: 0.2,
+          step: 0.1,
+          categories: [{ name: "DevOps", counts: [0, 0, 0, 3] }],
+        },
+      };
+      const { container } = render(<RankedArticles ranking={ranking}>{null}</RankedArticles>);
+      const lane = screen.getByRole("list").style.getPropertyValue("--lane");
+      const grains = [...container.querySelectorAll<HTMLElement>("[style*=left]")];
+      return {
+        lane: Math.round(parseFloat(lane)),
+        grains: grains.map(({ style }) => Math.round(parseFloat(style.left))),
+      };
+    }
+
+    it("近い記事が占める範囲の中に、近さに応じて粒を置く", () => {
+      expect(placed(0.5)).toEqual({ lane: 25, grains: [100, 50, 0] });
+    });
+
+    it("範囲が広くても、文字に半分以上の幅を残す", () => {
+      expect(placed(0.3)).toEqual({ lane: 45, grains: [100, 83, 67] });
+    });
+  });
+
+  it("同じ内容の記事が、ほかに何件あるかを伝える", () => {
+    const { items } = semanticResults({ titles: three });
+    const ranking: Ranking = {
+      kind: "ranking",
+      conditions: { q: "止めたくない", sort: "newest", page: 1 },
+      ...semanticResults({ titles: three }),
+      items: items.map((hit, i) => ({ ...hit, same_content: i * 2 })),
+    };
+    render(<RankedArticles ranking={ranking}>{null}</RankedArticles>);
+
+    const rows = screen.getAllByRole("listitem").map((row) => within(row).queryByText(/同じ内容/));
+    expect(rows.map((text) => text?.textContent)).toEqual([
+      undefined,
+      "同じ内容の記事が、ほかに 2 件",
+      "同じ内容の記事が、ほかに 4 件",
+    ]);
+  });
+
+  describe("近い記事がないとき", () => {
+    const none = { titles: three, near: { count: 0, threshold: null } };
+    const button = () => screen.getByText("それでも、近い順に見る");
+
+    it("畳んでおき、頼まれたら見せる", async () => {
+      render(articles(none));
+      expect(screen.getByText("一番")).not.toBeVisible();
+      expect(screen.getByText("続きのページ")).not.toBeVisible();
+
+      await userEvent.click(button());
+      expect(screen.getByText("一番")).toBeVisible();
+      expect(screen.getByText("続きのページ")).toBeVisible();
+    });
+
+    it("続きのページは開いておき、最初のページに戻っても畳まない", () => {
+      const { rerender } = render(articles({ ...none, page: 2 }));
+      expect(screen.getByText("一番")).toBeVisible();
+
+      rerender(articles(none));
+      expect(screen.getByText("一番")).toBeVisible();
+    });
+
+    it("別の質問をしたら、また畳む", async () => {
+      const { rerender } = render(articles(none));
+      await userEvent.click(button());
+
+      rerender(articles({ ...none, q: "夕飯のレシピ" }));
+      expect(screen.getByText("一番")).not.toBeVisible();
+    });
+  });
+});
