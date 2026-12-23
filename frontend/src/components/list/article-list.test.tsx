@@ -153,6 +153,8 @@ describe("ArticleList", () => {
   });
 
   describe("質問したとき", () => {
+    const headings = () => screen.getAllByRole("heading").map((heading) => heading.textContent);
+
     it("答えが届くまで今の一覧を残し、届いたら、答え、近い記事の順に見せる", async () => {
       const results = deferred<Response>();
       fetchList.mockResolvedValueOnce(answer({ items: [article(1)], total: 1000 }));
@@ -161,17 +163,16 @@ describe("ArticleList", () => {
       const status = await screen.findByText("1,000 件のうち、新しい順に 1〜1 件目");
 
       move(asked);
-      expect(screen.getByText("記事 1")).toBeVisible();
-      expect(status).toHaveTextContent("1,000 件のうち、新しい順に 1〜1 件目");
+      expect(headings()).toEqual(["新しい記事", "2025 年 9 月", "記事 1"]);
 
       const near = { count: 1, threshold: 0.4 };
       results.resolve(
         Response.json(semanticResults({ titles: ["近い記事", "遠い記事"], total: 449, near })),
       );
       expect(await screen.findByText("近い記事")).toBeVisible();
-      expect(screen.getAllByRole("heading").map((heading) => heading.textContent)).toEqual([
-        ...["「止めたくない」に近い記事", "近い記事が1件あります"],
-        ...["近い記事", "ここからは、質問から離れた記事です", "遠い記事"],
+      expect(headings()).toEqual([
+        ...["近い記事が1件あります", "近い記事"],
+        ...["ここからは、質問から離れた記事です", "遠い記事"],
       ]);
       expect(status).toHaveTextContent("近い記事が 1 件あります。449 件のうち、近い順に 1〜2 件目");
     });

@@ -3,7 +3,7 @@ import type { ComponentProps } from "react";
 type Look = "primary" | "plain";
 
 export const BUTTON_CLASSES =
-  "inline-flex min-h-control items-center justify-center gap-2 rounded-control text-ui font-bold whitespace-nowrap";
+  "inline-flex min-h-control items-center justify-center gap-2 rounded-control text-ui font-bold break-keep";
 
 export const LOOK_CLASSES: Record<Look, string> = {
   primary: "bg-action text-on-action hover:bg-action/86",

@@ -12,7 +12,7 @@ export function ArticleRow({ article }: { article: ArticleSummary }) {
         category={article.category}
         className="absolute top-4 left-1 size-3.25 ring-4 ring-ground"
       />
-      <h3 className="text-row wrap-anywhere">
+      <h4 className="text-row wrap-anywhere">
         {main}
         {sub && (
           <>
@@ -20,7 +20,7 @@ export function ArticleRow({ article }: { article: ArticleSummary }) {
             <span className="block text-body font-normal text-ink-muted">{sub}</span>
           </>
         )}
-      </h3>
+      </h4>
       <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-data text-ink-faint @3xl:contents">
         <span className="flex min-w-0">
           <CategoryTag name={article.category} />

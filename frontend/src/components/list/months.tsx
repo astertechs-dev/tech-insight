@@ -8,9 +8,9 @@ export function Months({ articles }: { articles: ArticleSummary[] }) {
     <div className="relative mt-3 before:absolute before:top-6.5 before:bottom-0 before:left-2.25 before:w-0.5 before:bg-line">
       {groupByMonth(articles).map(({ month, articles }) => (
         <section key={month}>
-          <h2 className="relative pt-4 pb-1.5 pl-9.5 text-ui text-ink-faint before:absolute before:top-5.25 before:left-1.25 before:size-2.75 before:rounded-full before:border-2 before:border-line-strong before:bg-ground">
+          <h3 className="relative pt-4 pb-1.5 pl-9.5 text-ui text-ink-faint before:absolute before:top-5.25 before:left-1.25 before:size-2.75 before:rounded-full before:border-2 before:border-line-strong before:bg-ground">
             {month}
-          </h2>
+          </h3>
           <ol>
             {articles.map((article) => (
               <ArticleRow key={article.id} article={article} />

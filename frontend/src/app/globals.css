@@ -53,6 +53,11 @@
   --leading-*: initial;
   --tracking-*: initial;
 
+  --text-hero: clamp(2.125rem, 1.35rem + 3.2vw, 3.375rem);
+  --text-hero--line-height: 1.25;
+  --text-hero--letter-spacing: -0.045em;
+  --text-hero--font-weight: 800;
+
   --text-head: clamp(1.5rem, 1.3rem + 0.7vw, 1.875rem);
   --text-head--line-height: 1.3;
   --text-head--letter-spacing: -0.03em;
@@ -77,6 +82,9 @@
   --text-deck--line-height: 1.4;
   --text-deck--letter-spacing: 0em;
   --text-deck--font-weight: 400;
+
+  --text-question: clamp(1.0625rem, 1rem + 0.5vw, 1.3125rem);
+  --text-question--line-height: 1.5;
 
   --text-count: 1.3125rem;
   --text-count--line-height: 1.2;
@@ -129,6 +137,13 @@
     color-scheme: dark;
   }
 
+  /* 上に留まる入力欄に、移った先が隠れないようにする */
+  @media (min-height: 40rem) {
+    :root {
+      scroll-padding-top: 5.5rem;
+    }
+  }
+
   /* 指で押す画面では、押せるものを大きくする */
   @media (pointer: coarse) {
     :root {
@@ -138,7 +153,8 @@
 
   h1,
   h2,
-  h3 {
+  h3,
+  h4 {
     text-wrap: balance;
     word-break: auto-phrase; /* 日本語を、文節の切れ目で折り返す */
   }
