@@ -4,6 +4,8 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+from threading import Thread
+from time import sleep
 
 import numpy as np
 import pytest
@@ -40,6 +42,17 @@ def test_question_is_closest_to_the_article_that_answers_it(
     assert max(similarity, key=lambda title: similarity[title]) == "Zero-downtime deployment"
 
 
+def test_article_without_content_is_not_closer_than_a_relevant_one(model: OnnxEmbedder) -> None:
+    query = model.embed_query("デプロイで画面が落ちる時間をなくしたい")
+
+    relevant = model.embed_document(
+        "Zero-downtime deployment", "Shift traffic to the new containers step by step."
+    )
+    without_content = model.embed_document("テスト", "テスト")
+
+    assert query @ relevant > query @ without_content
+
+
 def test_vector_has_the_size_of_the_column_and_length_1(model: OnnxEmbedder) -> None:
     vector = model.embed_document("題名", "本文")
 
@@ -60,6 +73,17 @@ def test_only_the_beginning_of_a_long_article_is_used(model: OnnxEmbedder) -> No
     vector = model.embed_document("題名", beginning + "この先は読まない。")
 
     assert vector == pytest.approx(model.embed_document("題名", beginning + "ここも読まない。"))
+
+
+def test_question_does_not_wait_for_a_long_article(model: OnnxEmbedder) -> None:
+    article = Thread(target=model.embed_document, args=("題名", "Redis の期限を決める。" * 200))
+    article.start()
+    sleep(0.1)  # 記事の計算が始まるのを待つ
+
+    model.embed_query("期限の決め方")
+
+    assert article.is_alive()
+    article.join()
 
 
 def test_nothing_is_prepared_for_sending_usage_to_the_outside(tmp_path: Path) -> None:

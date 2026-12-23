@@ -5,7 +5,7 @@ from datetime import datetime
 from typing import Any
 
 from sqlalchemy import ColumnElement, Select, UnaryExpression, and_, func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from techinsight.articles.fields import JST
 from techinsight.articles.models import Article, Category
@@ -28,6 +28,16 @@ SUMMARY = (
     Article.author,
     Category.name.label("category"),
     Article.published_at,
+)
+
+_other = aliased(Article)
+
+# 題名も本文も同じ、ほかの記事の件数
+SAME_CONTENT = (
+    select(func.count())
+    .where(_other.content_key == Article.content_key, _other.id != Article.id)
+    .scalar_subquery()
+    .label("same_content")
 )
 
 

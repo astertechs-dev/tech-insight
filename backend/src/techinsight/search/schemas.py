@@ -43,12 +43,15 @@ class Highlight(BaseModel):
     ]
 
 
-class KeywordHit(BaseModel):
+class Hit(BaseModel):
     article: ArticleSummary
-    highlight: Highlight
     same_content: Annotated[
         int, Field(description="題名も本文も同じ、ほかの記事の件数。絞り込みに関係なく数える")
     ]
+
+
+class KeywordHit(Hit):
+    highlight: Highlight
 
 
 class KeywordResults(BaseModel):
@@ -59,3 +62,59 @@ class KeywordResults(BaseModel):
     page: int
     per_page: int
     facets: Annotated[ArticleFacets, Field(description="件数は、どれも `total` と同じ数え方")]
+
+
+class SemanticQuery(ArticleFilter):
+    q: Annotated[SearchText, Field(description="知りたいこと。日本語でも英語でもよい")]
+    page: Page = 1
+    per_page: PerPage = 20
+
+
+class SemanticHit(Hit):
+    similarity: Annotated[float, Field(description="質問との近さ。1 に近いほど、内容が近い")]
+
+
+class Near(BaseModel):
+    """質問に近いと言える記事。並び順の先頭から `count` 件が、これに当たる。"""
+
+    count: int
+    threshold: Annotated[
+        float | None,
+        Field(
+            description="近さがこの値以上なら、近いとみなした。質問ごとに変わる。"
+            "絞り込まなくても近い記事がなければ `null`"
+        ),
+    ]
+
+
+class CategoryCounts(BaseModel):
+    name: str
+    counts: Annotated[list[int], Field(description="近さの区間ごとの件数。遠いほうから順")]
+
+
+class Distribution(BaseModel):
+    """絞り込みに合う記事の、近さの分布。近さを `step` の幅の区間に分けて、件数を数える。"""
+
+    start: Annotated[
+        float, Field(description="最初の区間の始まり。絞り込んでも、始まりと区間の数は変わらない")
+    ]
+    step: float
+    categories: Annotated[list[CategoryCounts], Field(description="名前の順")]
+
+
+class SemanticResults(BaseModel):
+    """質問に近い順に並べた記事。題名も本文も同じ記事は、いちばん新しい 1 件にまとめる。"""
+
+    items: list[SemanticHit]
+    total: Annotated[int, Field(description="まとめた後の、全部の件数。近くない記事も含む")]
+    page: int
+    per_page: int
+    near: Near
+    distribution: Distribution
+    facets: Annotated[
+        ArticleFacets, Field(description="近い記事だけの件数。`near.count` と同じ数え方")
+    ]
+    pending: Annotated[
+        int,
+        Field(description="計算が済んでおらず、まだ検索に出てこない記事の件数（まとめた後の数）"),
+    ]

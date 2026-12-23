@@ -13,6 +13,7 @@ JSON でやり取りする REST API である。起動すると、http://localho
 | `DELETE /api/v1/articles/{id}?version=` | 削除                       | 204                             |
 | `GET /api/v1/articles/facets`           | 絞り込みの選択肢と件数     | 200                             |
 | `GET /api/v1/search/keyword`            | 語を含む記事を探す         | 200                             |
+| `GET /api/v1/search/semantic`           | 質問に内容の近い記事を探す | 200                             |
 | `GET /healthz`                          | API が動いているか         | 200                             |
 | `GET /readyz`                           | データベースを使える状態か | 200。使えなければ 503           |
 
@@ -62,6 +63,35 @@ curl --get http://localhost:8000/api/v1/search/keyword --data-urlencode 'q=redis
     ]
   },
   "same_content": 2
+}
+```
+
+## 意味検索
+
+```sh
+curl --get http://localhost:8000/api/v1/search/semantic --data-urlencode 'q=サービスを止めずにリリースしたい'
+```
+
+`q` に書いた質問と内容の近い順に、すべての記事を並べる。日本語で尋ねても、英語の記事が見つかる。絞り込みとページの指定は、一覧と同じである。題名も本文も同じ記事は、キーワード検索と同じように 1 件にまとめる。
+
+- `similarity` は、質問との近さである。1 に近いほど近い。
+- `near` は、近いと言える記事の件数（`count`）と、その境目（`threshold`）である。`items` を先頭から順に数えて `count` 件までが、近い記事に当たる。決め方は [ADR 2](adr/0002-near-articles.md) に書いた。
+- 近い記事がなければ、`near` は `{"count": 0, "threshold": null}` になる。このときも、`items` には近い順の一覧が入る。絞り込みのために 0 件になったときは、`threshold` が `null` にならない。
+- `facets` は、近い記事だけを数えたものである。
+- `distribution` は、絞り込みに合う記事の、近さの分布である。近くない記事も数える。`start` から `step` ずつの区間に分け、カテゴリごとに件数を並べる。絞り込んでも、区間は変わらない。
+- `pending` は、ベクトルの計算が終わっていないために、まだ見つけられない記事の件数である。最初に起動した直後は 0 より大きく、計算が進むと減る。
+
+次の例では、`items` などと、ほかのカテゴリと、`counts` の 8 番目から後ろを省いた。
+
+```json
+{
+  "near": { "count": 18, "threshold": 0.43 },
+  "distribution": {
+    "start": 0.315,
+    "step": 0.005,
+    "categories": [{ "name": "DevOps", "counts": [0, 0, 1, 1, 1, 1, 3] }]
+  },
+  "pending": 0
 }
 ```
 

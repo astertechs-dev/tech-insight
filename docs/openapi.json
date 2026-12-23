@@ -729,6 +729,150 @@
           }
         }
       }
+    },
+    "/api/v1/search/semantic": {
+      "get": {
+        "tags": [
+          "検索"
+        ],
+        "summary": "質問に内容の近い記事を探す",
+        "operationId": "search_by_meaning_api_v1_search_semantic_get",
+        "parameters": [
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 50
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "カテゴリの名前",
+              "title": "Category"
+            },
+            "description": "カテゴリの名前"
+          },
+          {
+            "name": "author",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "著者の名前",
+              "title": "Author"
+            },
+            "description": "著者の名前"
+          },
+          {
+            "name": "year",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 2099,
+                  "minimum": 1970
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "公開した年。日本時間で数える",
+              "title": "Year"
+            },
+            "description": "公開した年。日本時間で数える"
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "知りたいこと。日本語でも英語でもよい",
+              "title": "Q"
+            },
+            "description": "知りたいこと。日本語でも英語でもよい"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100000,
+              "minimum": 1,
+              "description": "何ページ目か",
+              "default": 1,
+              "title": "Page"
+            },
+            "description": "何ページ目か"
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "1 ページの件数",
+              "default": 20,
+              "title": "Per Page"
+            },
+            "description": "1 ページの件数"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SemanticResults"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "入力に間違いがある",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "データベースが応答しない",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1001,6 +1145,57 @@
         "title": "ArticleUpdate",
         "description": "書き換えた後の内容。変えない項目も、すべて送る。"
       },
+      "CategoryCounts": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "counts": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Counts",
+            "description": "近さの区間ごとの件数。遠いほうから順"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "counts"
+        ],
+        "title": "CategoryCounts"
+      },
+      "Distribution": {
+        "properties": {
+          "start": {
+            "type": "number",
+            "title": "Start",
+            "description": "最初の区間の始まり。絞り込んでも、始まりと区間の数は変わらない"
+          },
+          "step": {
+            "type": "number",
+            "title": "Step"
+          },
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/CategoryCounts"
+            },
+            "type": "array",
+            "title": "Categories",
+            "description": "名前の順"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start",
+          "step",
+          "categories"
+        ],
+        "title": "Distribution",
+        "description": "絞り込みに合う記事の、近さの分布。近さを `step` の幅の区間に分けて、件数を数える。"
+      },
       "Facet": {
         "properties": {
           "name": {
@@ -1010,7 +1205,7 @@
           "count": {
             "type": "integer",
             "title": "Count",
-            "description": "選んだときに一覧に出る件数"
+            "description": "選んだときの件数"
           }
         },
         "type": "object",
@@ -1085,20 +1280,20 @@
           "article": {
             "$ref": "#/components/schemas/ArticleSummary"
           },
-          "highlight": {
-            "$ref": "#/components/schemas/Highlight"
-          },
           "same_content": {
             "type": "integer",
             "title": "Same Content",
             "description": "題名も本文も同じ、ほかの記事の件数。絞り込みに関係なく数える"
+          },
+          "highlight": {
+            "$ref": "#/components/schemas/Highlight"
           }
         },
         "type": "object",
         "required": [
           "article",
-          "highlight",
-          "same_content"
+          "same_content",
+          "highlight"
         ],
         "title": "KeywordHit"
       },
@@ -1139,6 +1334,33 @@
         ],
         "title": "KeywordResults",
         "description": "見つかった記事。題名も本文も同じ記事は、いちばん新しい 1 件にまとめる。"
+      },
+      "Near": {
+        "properties": {
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "threshold": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Threshold",
+            "description": "近さがこの値以上なら、近いとみなした。質問ごとに変わる。絞り込まなくても近い記事がなければ `null`"
+          }
+        },
+        "type": "object",
+        "required": [
+          "count",
+          "threshold"
+        ],
+        "title": "Near",
+        "description": "質問に近いと言える記事。並び順の先頭から `count` 件が、これに当たる。"
       },
       "Problem": {
         "properties": {
@@ -1182,6 +1404,82 @@
         ],
         "title": "Problem",
         "description": "`title` と `detail` は、そのまま画面に出せる日本語で書く。"
+      },
+      "SemanticHit": {
+        "properties": {
+          "article": {
+            "$ref": "#/components/schemas/ArticleSummary"
+          },
+          "same_content": {
+            "type": "integer",
+            "title": "Same Content",
+            "description": "題名も本文も同じ、ほかの記事の件数。絞り込みに関係なく数える"
+          },
+          "similarity": {
+            "type": "number",
+            "title": "Similarity",
+            "description": "質問との近さ。1 に近いほど、内容が近い"
+          }
+        },
+        "type": "object",
+        "required": [
+          "article",
+          "same_content",
+          "similarity"
+        ],
+        "title": "SemanticHit"
+      },
+      "SemanticResults": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SemanticHit"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "まとめた後の、全部の件数。近くない記事も含む"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "per_page": {
+            "type": "integer",
+            "title": "Per Page"
+          },
+          "near": {
+            "$ref": "#/components/schemas/Near"
+          },
+          "distribution": {
+            "$ref": "#/components/schemas/Distribution"
+          },
+          "facets": {
+            "$ref": "#/components/schemas/ArticleFacets",
+            "description": "近い記事だけの件数。`near.count` と同じ数え方"
+          },
+          "pending": {
+            "type": "integer",
+            "title": "Pending",
+            "description": "計算が済んでおらず、まだ検索に出てこない記事の件数（まとめた後の数）"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "page",
+          "per_page",
+          "near",
+          "distribution",
+          "facets",
+          "pending"
+        ],
+        "title": "SemanticResults",
+        "description": "質問に近い順に並べた記事。題名も本文も同じ記事は、いちばん新しい 1 件にまとめる。"
       },
       "TextPart": {
         "properties": {

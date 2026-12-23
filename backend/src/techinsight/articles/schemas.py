@@ -92,7 +92,7 @@ class Facet(BaseModel):
     """絞り込みの選択肢の 1 つ。"""
 
     name: str
-    count: Annotated[int, Field(description="選んだときに一覧に出る件数")]
+    count: Annotated[int, Field(description="選んだときの件数")]
 
 
 class ArticleFacets(BaseModel):
