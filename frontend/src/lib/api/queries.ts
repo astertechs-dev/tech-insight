@@ -15,14 +15,14 @@ export function articlesQuery(conditions: Conditions) {
   return queryOptions({
     queryKey: ["articles", conditions],
     queryFn: async ({ signal }): Promise<Listing> => {
-      const { category, author, year } = conditions;
+      const { category, author, year, sort, page } = conditions;
+      const filters = { category, author, year };
       const [list, facets] = await Promise.all([
-        callApi((api) => api.GET("/api/v1/articles", { params: { query: conditions }, signal })),
         callApi((api) =>
-          api.GET("/api/v1/articles/facets", {
-            params: { query: { category, author, year } },
-            signal,
-          }),
+          api.GET("/api/v1/articles", { params: { query: { ...filters, sort, page } }, signal }),
+        ),
+        callApi((api) =>
+          api.GET("/api/v1/articles/facets", { params: { query: filters }, signal }),
         ),
       ]);
       return { conditions, facets, ...list };

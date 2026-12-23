@@ -1,5 +1,7 @@
-/** 一覧に並べる記事の条件。URL に残すので、再読み込みや共有をしても、「戻る」でも同じ一覧になる。 */
+/** 並べる記事の条件。URL に残すので、再読み込みや共有をしても、「戻る」でも同じ画面になる。 */
 export type Conditions = {
+  /** 文章で書いた質問。あれば、`sort` を使わずに、内容の近い順に並べる */
+  q?: string;
   category?: string;
   author?: string;
   /** 公開した年 */
@@ -7,6 +9,9 @@ export type Conditions = {
   sort: "newest" | "oldest";
   page: number;
 };
+
+/** 質問に書ける長さ。API が受け付ける長さと同じ */
+export const QUESTION_MAX_LENGTH = 200;
 
 /** URL の条件を読む。API が受け付けない値は、指定がないものとして扱う。 */
 export function parseConditions(params: Record<string, string | string[] | undefined>): Conditions {
@@ -24,6 +29,7 @@ export function parseConditions(params: Record<string, string | string[] | undef
   };
 
   return {
+    q: readText("q", QUESTION_MAX_LENGTH),
     category: readText("category", 50),
     author: readText("author", 100),
     year: readInteger("year", 1970, 2099),
@@ -38,12 +44,13 @@ export function parseConditions(params: Record<string, string | string[] | undef
  * 並ぶ記事が変わるので、ページを選んだとき以外は、最初のページに戻る。
  */
 export function hrefWith(conditions: Conditions, changes: Partial<Conditions>): string {
-  const { category, author, year, sort, page } = { ...conditions, page: 1, ...changes };
+  const { q, category, author, year, sort, page } = { ...conditions, page: 1, ...changes };
   const params = new URLSearchParams();
+  if (q) params.set("q", q);
   if (category) params.set("category", category);
   if (author) params.set("author", author);
   if (year) params.set("year", String(year));
-  if (sort !== "newest") params.set("sort", sort);
+  if (sort !== "newest" && !q) params.set("sort", sort);
   if (page !== 1) params.set("page", String(page));
 
   const query = params.toString();
