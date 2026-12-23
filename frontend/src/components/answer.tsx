@@ -10,6 +10,7 @@ import {
 import { type ReactNode, useState } from "react";
 import type { ApiError } from "@/lib/api/error";
 import { Failure } from "./failure";
+import { useKeepPlace } from "./keep-place";
 
 type AnswerProps<T, K extends QueryKey> = {
   /** API への尋ね方。`lib/api/queries.ts` に置く */
@@ -51,8 +52,13 @@ export function Answer<T, K extends QueryKey>({ query, children }: AnswerProps<T
           className="mt-4"
         />
       ) : (
-        children(data)
+        <Received>{children(data)}</Received>
       )}
     </div>
   );
+}
+
+/** 失敗と入れ替わるときも、キーボードで操作している人の現在地を保つ。 */
+function Received({ children }: { children: ReactNode }) {
+  return <div ref={useKeepPlace<HTMLDivElement>()}>{children}</div>;
 }
