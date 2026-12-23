@@ -61,4 +61,4 @@ def test_listing_reads_only_the_index(
 
     nodes = plan_nodes(session, statement)
 
-    assert not {"Seq Scan", "Sort"} & set(nodes), nodes
+    assert not {"Seq Scan", "Sort", "Incremental Sort"} & set(nodes), nodes
