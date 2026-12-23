@@ -6,7 +6,7 @@ from fastapi import APIRouter, Request
 from pydantic import BaseModel
 from sqlalchemy import Engine, select
 
-from techinsight.problems import Problem
+from techinsight.problems import describe
 
 router = APIRouter(tags=["稼働状況"])
 
@@ -24,7 +24,7 @@ def live() -> Health:
 @router.get(
     "/readyz",
     summary="データベースを使える状態かを答える",
-    responses={503: {"model": Problem, "description": "データベースが応答しない"}},
+    responses=describe({503: "データベースが応答しない"}),
 )
 def ready(request: Request) -> Health:
     probe: Engine = request.app.state.probe
