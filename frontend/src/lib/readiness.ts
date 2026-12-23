@@ -1,0 +1,25 @@
+export type Readiness = { ready: true } | { ready: false; title: string; detail: string };
+
+/** API は、データベースを数秒待ってから理由を返す。その返事を受け取れる長さにする */
+const TIMEOUT_MS = 10_000;
+
+/** 画面のサーバーから、API とデータベースを使える状態かを確かめる。 */
+export async function checkReadiness(): Promise<Readiness> {
+  try {
+    const response = await fetch(new URL("/readyz", process.env.API_ORIGIN), {
+      cache: "no-store",
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    if (response.ok) return { ready: true };
+
+    const { title, detail } = await response.json();
+    return { ready: false, title, detail };
+  } catch (error) {
+    console.error("API の状態を確かめられない", error);
+    return {
+      ready: false,
+      title: "API につながりません",
+      detail: "起動の途中か、止まっています。少し待ってから、開き直してください。",
+    };
+  }
+}
