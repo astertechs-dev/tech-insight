@@ -4,7 +4,9 @@ from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from zlib import crc32
 
+import numpy as np
 import pytest
 from alembic import command
 from alembic.config import Config
@@ -16,11 +18,32 @@ from testcontainers.community.postgres import PostgresContainer
 from techinsight.articles.models import Article, Category
 from techinsight.config import Settings
 from techinsight.database import Base
+from techinsight.embedding.embedder import Vector
+from techinsight.embedding.models import DIMENSIONS
 from techinsight.main import create_app
 
 BACKEND = Path(__file__).parents[1]
 
 type AddArticle = Callable[..., Article]
+
+
+class FakeEmbedder:
+    """本物のモデルの代わり。同じ語を多く含む文章ほど、近いベクトルになる。"""
+
+    def __init__(self, name: str = "fake") -> None:
+        self.name = name
+        self.computed: list[str] = []  # ベクトルを計算した記事の題名
+
+    def embed_query(self, query: str) -> Vector:
+        vector = np.zeros(DIMENSIONS, dtype=np.float32)
+        for word in query.lower().split():
+            vector[crc32(word.encode()) % DIMENSIONS] += 1
+        length: Vector = np.linalg.norm(vector, keepdims=True)
+        return vector / length
+
+    def embed_document(self, title: str, text: str) -> Vector:
+        self.computed.append(title)
+        return self.embed_query(f"{title} {text}")
 
 
 def alembic_config() -> Config:
@@ -68,9 +91,14 @@ def session(engine: Engine, empty_tables: None) -> Iterator[Session]:
 
 
 @pytest.fixture
-def client(settings: Settings, empty_tables: None) -> Iterator[TestClient]:
+def embedder() -> FakeEmbedder:
+    return FakeEmbedder()
+
+
+@pytest.fixture
+def client(settings: Settings, embedder: FakeEmbedder, empty_tables: None) -> Iterator[TestClient]:
     """記事が 1 件もないデータベースを使う API。"""
-    with TestClient(create_app(settings)) as client:
+    with TestClient(create_app(settings, embedder)) as client:
         yield client
 
 

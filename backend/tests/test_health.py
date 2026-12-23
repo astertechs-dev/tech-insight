@@ -2,6 +2,7 @@ from collections.abc import Iterator
 from time import monotonic
 
 import pytest
+from conftest import FakeEmbedder
 from fastapi.testclient import TestClient
 from pydantic import PostgresDsn
 from testcontainers.community.postgres import PostgresContainer
@@ -17,7 +18,7 @@ PAGE_TIMEOUT = 10
 def client_without_database() -> Iterator[TestClient]:
     """何も動いていないポートにつなごうとする API。"""
     settings = Settings(database_url=PostgresDsn("postgresql+psycopg://nobody@127.0.0.1:1/none"))
-    with TestClient(create_app(settings)) as client:
+    with TestClient(create_app(settings, FakeEmbedder())) as client:
         yield client
 
 

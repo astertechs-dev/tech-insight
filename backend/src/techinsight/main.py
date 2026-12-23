@@ -13,6 +13,7 @@ from techinsight import health, problems
 from techinsight.articles.router import router as articles
 from techinsight.config import Settings
 from techinsight.database import build_engine, build_probe
+from techinsight.embedding.embedder import Embedder, OnnxEmbedder
 from techinsight.logs import RequestLog
 from techinsight.search.router import router as search
 
@@ -28,14 +29,15 @@ class Api(FastAPI):
         return super().openapi()
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
-    """設定から API を組み立てる。テストでは、設定を差し替えて使う。"""
+def create_app(settings: Settings | None = None, embedder: Embedder | None = None) -> FastAPI:
+    """設定から API を組み立てる。テストでは、設定とモデルを差し替えて使う。"""
     settings = settings or Settings()
     url = str(settings.database_url)
     engine = build_engine(url)
 
     @asynccontextmanager
-    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        app.state.embedder = embedder or OnnxEmbedder(settings.model_path)
         yield
         engine.dispose()
 

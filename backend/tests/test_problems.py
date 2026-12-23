@@ -2,6 +2,7 @@ from collections.abc import Iterator
 from typing import Annotated, Any
 
 import pytest
+from conftest import FakeEmbedder
 from fastapi import Path
 from fastapi.testclient import TestClient
 from pydantic import BaseModel, ConfigDict, StringConstraints
@@ -22,7 +23,7 @@ class Sample(BaseModel):
 @pytest.fixture
 def sample(settings: Settings) -> Iterator[TestClient]:
     """入力を受け取る操作と、必ず失敗する操作を加えた API。"""
-    app = create_app(settings)
+    app = create_app(settings, FakeEmbedder())
 
     @app.post("/samples")
     def create(given: Sample) -> Sample:

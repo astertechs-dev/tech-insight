@@ -16,6 +16,7 @@ from techinsight.articles.schemas import (
     Version,
 )
 from techinsight.database import SessionDep
+from techinsight.embedding.embedder import EmbedderDep
 from techinsight.problems import describe
 
 router = APIRouter(
@@ -37,9 +38,13 @@ def list_articles(session: SessionDep, query: Annotated[ArticleListQuery, Query(
 
 @router.post("", summary="記事を投稿する", status_code=201)
 def create_article(
-    session: SessionDep, given: ArticleInput, request: Request, response: Response
+    session: SessionDep,
+    embedder: EmbedderDep,
+    given: ArticleInput,
+    request: Request,
+    response: Response,
 ) -> ArticleDetail:
-    article = service.create_article(session, given)
+    article = service.create_article(session, embedder, given)
     response.headers["Location"] = request.app.url_path_for("get_article", article_id=article.id)
     return article
 
@@ -57,9 +62,9 @@ def get_article(session: SessionDep, article_id: ArticleId) -> ArticleDetail:
 
 @router.put("/{article_id}", summary="記事を書き換える", responses=NOT_FOUND | CONFLICT)
 def update_article(
-    session: SessionDep, article_id: ArticleId, given: ArticleUpdate
+    session: SessionDep, embedder: EmbedderDep, article_id: ArticleId, given: ArticleUpdate
 ) -> ArticleDetail:
-    return service.update_article(session, article_id, given)
+    return service.update_article(session, embedder, article_id, given)
 
 
 @router.delete(
