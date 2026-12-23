@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { api, unwrap } from "./client";
+import { callApi } from "./client";
 import { ApiError } from "./error";
 
 const fetch = vi.fn<typeof globalThis.fetch>();
@@ -9,7 +9,9 @@ beforeEach(() => {
 });
 
 function getArticle() {
-  return unwrap(api.GET("/api/v1/articles/{article_id}", { params: { path: { article_id: 7 } } }));
+  return callApi((api) =>
+    api.GET("/api/v1/articles/{article_id}", { params: { path: { article_id: 7 } } }),
+  );
 }
 
 async function reasonOf(answer: Promise<unknown>) {
@@ -18,7 +20,7 @@ async function reasonOf(answer: Promise<unknown>) {
   return (error as ApiError).reason;
 }
 
-describe("unwrap", () => {
+describe("callApi", () => {
   it("成功したら、中身だけを返す", async () => {
     fetch.mockResolvedValue(Response.json({ id: 7, title: "題名" }));
 
@@ -47,6 +49,12 @@ describe("unwrap", () => {
     ["中身がない", () => Promise.resolve(new Response(null, { status: 500 }))],
   ])("%sときは、API から返事がないと伝える", async (_, respond) => {
     fetch.mockImplementation(respond);
+
+    expect(await reasonOf(getArticle())).toMatchObject({ title: "API から返事がありません" });
+  });
+
+  it("API の場所の設定が間違っているときも、ほかの失敗と同じように伝える", async () => {
+    vi.stubEnv("API_ORIGIN", "api:8000");
 
     expect(await reasonOf(getArticle())).toMatchObject({ title: "API から返事がありません" });
   });
