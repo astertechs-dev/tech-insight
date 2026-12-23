@@ -1,7 +1,7 @@
 """まだベクトルのない記事を、API の裏側で計算する。
 
-投稿と更新では、その場で計算して保存する。ここで計算するのは、CSV から取り込んだ記事と、
-モデルを変えた後のすべての記事である。
+投稿と更新では、その場で計算して保存する。ここで計算するのは、CSV から取り込んだ記事、その場では
+計算できなかった記事、モデルを変えた後のすべての記事である。
 """
 
 import logging
@@ -10,10 +10,8 @@ from contextlib import contextmanager
 from threading import Event, Thread
 from time import perf_counter
 
-from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
-from techinsight.articles.models import Article
 from techinsight.embedding.embedder import Embedder
 from techinsight.embedding.store import delete_unused, find_missing, store_vector
 
@@ -63,10 +61,6 @@ def fill(sessions: sessionmaker[Session], embedder: Embedder, stopping: Event) -
     for content_key in missing:
         if stopping.is_set():
             return
-        with sessions.begin() as session:
-            article = session.scalar(
-                select(Article).where(Article.content_key == content_key).limit(1)
-            )
-            if article:  # 順番を待つ間に、消されたり書き換えられたりしていなければ
-                store_vector(session, embedder, article)
+        with sessions() as session:
+            store_vector(session, embedder, content_key)
     logger.info("ベクトルを計算し終えた（%.0f 秒）", perf_counter() - started)

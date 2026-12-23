@@ -1,5 +1,7 @@
 """記事を 1 件ずつ読み書きする。"""
 
+import logging
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -8,6 +10,8 @@ from techinsight.articles.schemas import ArticleDetail, ArticleInput, ArticleUpd
 from techinsight.embedding.embedder import Embedder
 from techinsight.embedding.store import store_vector
 from techinsight.problems import FieldError, Problem, ProblemError, invalid_input
+
+logger = logging.getLogger(__name__)
 
 
 class ArticleNotFoundError(ProblemError):
@@ -90,14 +94,17 @@ def _fill(session: Session, article: Article, given: ArticleInput) -> None:
 
 
 def _save(session: Session, embedder: Embedder, article: Article) -> ArticleDetail:
-    """記事とベクトルを一緒に確定し、保存した内容を返す。保存した直後から、意味でも探せる。
+    """記事を確定し、意味で探すためのベクトルも用意してから、保存した内容を返す。
 
     確定した後に読み直すと、その直後にほかの人が保存した内容が混ざる。応答は、確定する前に作る。
     """
     session.flush()
-    store_vector(session, embedder, article)
-    saved = _detail(article)
+    saved, content_key = _detail(article), article.content_key
     session.commit()
+    try:
+        store_vector(session, embedder, content_key)
+    except Exception:  # 記事は保存できている。ベクトルは、裏側の計算に任せる
+        logger.exception("記事 %d のベクトルを、その場で計算できなかった", saved.id)
     return saved
 
 

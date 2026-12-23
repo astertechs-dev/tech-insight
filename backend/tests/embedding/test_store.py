@@ -9,7 +9,10 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from techinsight.articles.models import Article, Category
+from techinsight.config import Settings
+from techinsight.embedding.embedder import Vector
 from techinsight.embedding.models import ArticleVector
+from techinsight.main import create_app
 
 ARTICLES = "/api/v1/articles"
 
@@ -76,3 +79,31 @@ def test_same_text_is_computed_only_once(client: TestClient, embedder: FakeEmbed
     put(client, article, author="Tanaka")
 
     assert embedder.computed == [GIVEN["title"]]
+
+
+def test_computing_holds_no_connection(settings: Settings) -> None:
+    """長い記事の投稿が重なっても、ほかの人が使う接続は減らない。"""
+    held: list[int] = []
+
+    class Watcher(FakeEmbedder):
+        def embed_document(self, title: str, text: str) -> Vector:
+            held.append(app.state.sessions.kw["bind"].pool.checkedout())
+            return super().embed_document(title, text)
+
+    app = create_app(settings, Watcher(), backfill=False)
+    with TestClient(app) as client:
+        put(client, post(client), content="書き直した本文")
+
+    assert held == [0, 0]
+
+
+def test_article_is_saved_even_if_its_vector_fails(settings: Settings, session: Session) -> None:
+    class Broken(FakeEmbedder):
+        def embed_document(self, title: str, text: str) -> Vector:
+            raise MemoryError
+
+    with TestClient(create_app(settings, Broken(), backfill=False)) as client:
+        article = post(client)
+
+    assert session.get(Article, article["id"])
+    assert session.scalars(select(ArticleVector)).all() == []

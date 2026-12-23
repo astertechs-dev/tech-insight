@@ -12,15 +12,26 @@ from techinsight.embedding.embedder import Embedder
 from techinsight.embedding.models import ArticleVector
 
 
-def store_vector(session: Session, embedder: Embedder, article: Article) -> None:
-    """記事の内容のベクトルを、まだなければ計算して保存する。確定は、呼び出した側がする。"""
-    stored = session.get(ArticleVector, article.content_key)
-    if stored and stored.model == embedder.name:
+def store_vector(session: Session, embedder: Embedder, content_key: UUID) -> None:
+    """確定してある記事の内容のベクトルを、まだなければ計算して保存する。
+
+    長い記事の計算には 1 秒以上かかる。計算している間は、データベースの接続もロックも持たない。
+    持ったままにすると、長い記事の投稿が重なっただけで、ほかの人の一覧まで開けなくなる。
+    """
+    stored = session.scalar(
+        select(ArticleVector.model).where(ArticleVector.content_key == content_key)
+    )
+    content = session.execute(
+        select(Article.title, Article.body_text).where(Article.content_key == content_key).limit(1)
+    ).one_or_none()
+    session.commit()
+    if stored == embedder.name or content is None:  # None になるのは、先に記事が消されたとき
         return
+
     row = insert(ArticleVector).values(
-        content_key=article.content_key,
+        content_key=content_key,
         model=embedder.name,
-        embedding=embedder.embed_document(article.title, article.body_text),
+        embedding=embedder.embed_document(content.title, content.body_text),
     )
     # 計算している間に、ほかの処理が同じ内容のベクトルを保存していることがある
     session.execute(
@@ -29,6 +40,7 @@ def store_vector(session: Session, embedder: Embedder, article: Article) -> None
             set_={"model": row.excluded.model, "embedding": row.excluded.embedding},
         )
     )
+    session.commit()
 
 
 def find_missing(session: Session, model: str) -> Sequence[UUID]:
