@@ -52,6 +52,8 @@ def fill(sessions: sessionmaker[Session], embedder: Embedder, stopping: Event) -
     """足りないベクトルを、すべて計算する。1 件ずつ確定するので、途中で止めても無駄にならない。"""
     with sessions.begin() as session:
         delete_unused(session)
+    # 消すのを確定してから探す。消したものと同じ内容の記事が、その間に投稿されていても見つけられる
+    with sessions() as session:
         missing = find_missing(session, embedder.name)
     if not missing:
         return
