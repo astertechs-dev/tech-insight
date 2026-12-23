@@ -7,3 +7,5 @@
 # 自動で作るファイルは、差分の表示をたたむ
 uv.lock linguist-generated
 package-lock.json linguist-generated
+openapi.json linguist-generated
+schema.d.ts linguist-generated
