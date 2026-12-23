@@ -1,7 +1,7 @@
-import { QueryClientProvider, useQuery } from "@tanstack/react-query";
+import { onlineManager, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { articlesQuery } from "@/lib/api/queries";
 import { createQueryClient } from "@/lib/query-client";
 import { Answer } from "./answer";
@@ -12,6 +12,8 @@ beforeEach(() => {
   vi.stubGlobal("fetch", fetch);
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
+
+afterEach(() => onlineManager.setOnline(true));
 
 function Total() {
   const query = useQuery(articlesQuery());
@@ -63,5 +65,13 @@ describe("Answer", () => {
     fetch.mockResolvedValueOnce(answer());
     await userEvent.keyboard("{Enter}");
     expect((await screen.findByText("1000 件")).parentElement).toHaveFocus();
+  });
+
+  it("ブラウザーがオフラインだと判断していても、待ち続けずに理由を伝える", async () => {
+    onlineManager.setOnline(false);
+    fetch.mockRejectedValueOnce(unreachable);
+    renderTotal();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("API から返事がありません");
   });
 });

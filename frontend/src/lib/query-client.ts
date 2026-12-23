@@ -20,6 +20,8 @@ export function createQueryClient() {
         staleTime: 30_000,
         // 何度も黙って試すより、早く理由を伝えて、使う人に選んでもらう
         retry: false,
+        // はじめの設定では、オフラインの間は呼び出さずに待ち続け、理由が出ない
+        networkMode: "always",
       },
     },
   });
