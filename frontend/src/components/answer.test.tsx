@@ -1,4 +1,9 @@
-import { onlineManager, QueryClientProvider, useQuery } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  onlineManager,
+  QueryClientProvider,
+  useQuery,
+} from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -15,8 +20,8 @@ beforeEach(() => {
 
 afterEach(() => onlineManager.setOnline(true));
 
-function Total() {
-  const query = useQuery(articlesQuery());
+function Total({ page = 1 }) {
+  const query = useQuery({ ...articlesQuery({ page }), placeholderData: keepPreviousData });
   return (
     <Answer query={query}>{(data) => <p>{data ? `${data.total} 件` : "読み込み中"}</p>}</Answer>
   );
@@ -24,13 +29,14 @@ function Total() {
 
 function renderTotal() {
   const client = createQueryClient();
-  render(
+  const total = (page?: number) => (
     <QueryClientProvider client={client}>
       <input />
-      <Total />
-    </QueryClientProvider>,
+      <Total page={page} />
+    </QueryClientProvider>
   );
-  return client;
+  const { rerender } = render(total());
+  return { client, move: (page: number) => rerender(total(page)) };
 }
 
 const unreachable = new TypeError("fetch failed");
@@ -72,7 +78,7 @@ describe("Answer", () => {
 
   it("ボタンを押す前に自動で受け取れたときも、ボタンにいた人の現在地を保つ", async () => {
     fetch.mockRejectedValueOnce(unreachable).mockResolvedValueOnce(answer());
-    const client = renderTotal();
+    const { client } = renderTotal();
     (await screen.findByRole("button", { name: "もう一度試す" })).focus();
 
     void client.refetchQueries();
@@ -82,7 +88,7 @@ describe("Answer", () => {
 
   it("自動で受け取れても、ほかの場所を操作している人の現在地は動かさない", async () => {
     fetch.mockRejectedValueOnce(unreachable).mockResolvedValueOnce(answer());
-    const client = renderTotal();
+    const { client } = renderTotal();
     await screen.findByRole("alert");
     screen.getByRole("textbox").focus();
 
@@ -90,6 +96,22 @@ describe("Answer", () => {
 
     await screen.findByText("1000 件");
     expect(screen.getByRole("textbox")).toHaveFocus();
+  });
+
+  it("前のページを受け取ってあっても、試している間は、次のページの理由を見せ続ける", async () => {
+    const third = Promise.withResolvers<Response>();
+    fetch
+      .mockResolvedValueOnce(answer())
+      .mockRejectedValueOnce(unreachable)
+      .mockReturnValueOnce(third.promise);
+    const { move } = renderTotal();
+    await screen.findByText("1000 件");
+
+    move(2);
+    await userEvent.click(await screen.findByRole("button", { name: "もう一度試す" }));
+
+    expect(screen.getByRole("alert")).toHaveTextContent("API から返事がありません");
+    expect(screen.queryByText("1000 件")).not.toBeInTheDocument();
   });
 
   it("ブラウザーがオフラインだと判断していても、待ち続けずに理由を伝える", async () => {

@@ -1,31 +1,71 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useRef } from "react";
 import { articlesQuery } from "@/lib/api/queries";
 import type { ArticlePage } from "@/lib/api/schema";
 import { publishedOn } from "@/lib/article";
-import type { Conditions } from "@/lib/conditions";
+import { type Conditions, toHref } from "@/lib/conditions";
 import { Answer } from "../answer";
 import { PageTitle } from "../page-title";
+import { SwitchLink } from "../switch-link";
 import { ArticleRow } from "./article-row";
+import { Pagination } from "./pagination";
+import { SortSwitch } from "./sort-switch";
 
 /** 条件に合う記事を、公開した月ごとに区切って並べる。 */
 export function ArticleList({ conditions }: { conditions: Conditions }) {
-  const query = useQuery(articlesQuery(conditions));
+  const query = useQuery({
+    ...articlesQuery(conditions),
+    // 次の一覧が届くまで、今の一覧を残す
+    placeholderData: keepPreviousData,
+  });
+  const heading = useRef<HTMLHeadingElement>(null);
   const name = conditions.sort === "newest" ? "新しい記事" : "古い記事";
+
+  function returnToTop() {
+    heading.current?.focus({ preventScroll: true });
+    heading.current?.scrollIntoView();
+  }
 
   return (
     <section className="@container">
       <PageTitle name={conditions.page > 1 ? `${name}（${conditions.page} ページ目）` : name} />
-      <h1 className="text-head">{name}</h1>
+      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <h1 ref={heading} tabIndex={-1} className="scroll-mt-6 text-head outline-none">
+          {name}
+        </h1>
+        <SortSwitch conditions={conditions} />
+      </header>
       <Answer query={query}>
         {(data) => (
-          <>
+          <div
+            aria-busy={query.isPlaceholderData}
+            className="transition-opacity aria-busy:opacity-60 aria-busy:delay-150"
+          >
             <p role="status" className="mt-1 text-ui text-ink-faint">
               {data ? describe(data, conditions) : "記事を読み込んでいます…"}
             </p>
-            {data && data.items.length > 0 && <Months articles={data.items} />}
-          </>
+            {data && data.items.length > 0 && (
+              <>
+                <Months articles={data.items} />
+                <Pagination
+                  conditions={conditions}
+                  lastPage={lastPageOf(data)}
+                  onMove={returnToTop}
+                />
+              </>
+            )}
+            {data && data.items.length === 0 && data.total > 0 && (
+              <SwitchLink
+                href={toHref({ ...conditions, page: lastPageOf(data) })}
+                onClick={returnToTop}
+                className="mt-2 inline-block font-bold underline underline-offset-3"
+              >
+                最後のページへ
+              </SwitchLink>
+            )}
+          </div>
         )}
       </Answer>
     </section>
@@ -65,4 +105,8 @@ function describe({ items, total, page, per_page }: ArticlePage, { sort }: Condi
   if (items.length === 0) return "このページに記事はありません。";
   if (items.length === total) return `${count} 件を、${order}に並べています`;
   return `${count} 件のうち、${order}に ${from}〜${to} 件目`;
+}
+
+function lastPageOf({ total, per_page }: ArticlePage): number {
+  return Math.ceil(total / per_page);
 }

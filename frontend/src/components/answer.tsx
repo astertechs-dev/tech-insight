@@ -12,11 +12,12 @@ type AnswerProps<T> = {
 
 /** API から受け取ったものを見せる。受け取れなかったときは、理由を伝えてやり直せるようにする。 */
 export function Answer<T>({ query, children }: AnswerProps<T>) {
-  const { data, error, errorUpdateCount, isFetching, refetch } = query;
+  const { data, error, errorUpdateCount, isFetching, isPlaceholderData, refetch } = query;
   // やり直している間、React Query は error を消す。結果が出るまで、直前の理由を見せ続ける
   const [lastError, setLastError] = useState(error);
   if (error && error !== lastError) setLastError(error);
-  const failed = data === undefined && errorUpdateCount > 0;
+  const received = data !== undefined && !isPlaceholderData;
+  const failed = !received && errorUpdateCount > 0;
 
   return (
     <div tabIndex={-1} className="outline-none">

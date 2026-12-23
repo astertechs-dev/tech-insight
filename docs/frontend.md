@@ -14,6 +14,12 @@ Next.js（App Router）と TypeScript で作る。
 
 配色は、OS の設定に合わせる。右上のボタンで選んだときは Cookie に残し、次からは、サーバーが最初からその配色で返す。
 
+## 条件と URL
+
+並べ替えやページの番号は URL に持つ。再読み込みをしても、URL を人に渡しても、「戻る」を押しても、同じ一覧になる。条件と URL の対応は、[conditions.ts](../frontend/src/lib/conditions.ts) だけで決める。
+
+条件を変える操作は、行き先の URL を持つリンク（[SwitchLink](../frontend/src/components/switch-link.tsx)）にする。押すと、画面を開き直さずに URL と一覧だけを変える。リンクなので、新しいタブでも開けるし、JavaScript が動く前に押しても働く。次の一覧が届くまでは、今の一覧を薄くして残す。
+
 ## データの受け取り方
 
 ```mermaid
