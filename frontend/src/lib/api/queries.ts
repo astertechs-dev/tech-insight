@@ -1,7 +1,13 @@
 import { queryOptions } from "@tanstack/react-query";
 import type { Conditions } from "../conditions";
 import { callApi } from "./client";
-import type { ArticleFacets, ArticlePage, KeywordResults, SemanticResults } from "./schema";
+import type {
+  ArticleFacets,
+  ArticlePage,
+  ArticleSummary,
+  KeywordResults,
+  SemanticResults,
+} from "./schema";
 
 /** 公開した日の順に並べた記事 */
 export type Listing = ArticlePage & {
@@ -18,13 +24,33 @@ export type Matches = KeywordResults & { kind: "matches"; conditions: Conditions
 
 export type Articles = Listing | Ranking | Matches;
 
+/** 並べた記事を、並べた順に答える。 */
+export function summariesOf(articles: Articles): ArticleSummary[] {
+  return articles.kind === "listing"
+    ? articles.items
+    : articles.items.map(({ article }) => article);
+}
+
+/** 記事 1 件の全文 */
+export function articleQuery(id: number) {
+  return queryOptions({
+    queryKey: ["article", id],
+    queryFn: ({ signal }) =>
+      callApi((api) =>
+        api.GET("/api/v1/articles/{article_id}", { params: { path: { article_id: id } }, signal }),
+      ),
+  });
+}
+
 /**
  * 条件に合う記事と、絞り込みの選択肢ごとの件数。
  *
  * 次の記事を待つ間も説明が食い違わないように、受け取ったときの条件も一緒に返す。
  * 準備中の記事があれば、すべて探せるようになるまで、3 秒ごとに尋ね直す。
  */
-export function articlesQuery(conditions: Conditions) {
+export function articlesQuery(place: Conditions) {
+  // どの記事を開いていても、並ぶ記事は変わらない
+  const conditions = { ...place, article: undefined };
   const { q, mode, ...others } = conditions;
   return queryOptions({
     // 探すものがなければ、探し方を変えても、並ぶ記事は変わらない

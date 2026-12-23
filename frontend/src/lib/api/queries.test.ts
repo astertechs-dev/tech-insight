@@ -54,4 +54,14 @@ describe("articlesQuery", () => {
 
     expect(asked).toEqual([]);
   });
+
+  it("記事を開いても、横に残した一覧は、尋ね直さない", async () => {
+    const client = createQueryClient();
+    await ask({}, client);
+    asked.length = 0;
+
+    await ask({ article: 940 }, client);
+
+    expect(asked).toEqual([]);
+  });
 });

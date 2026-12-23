@@ -1,5 +1,5 @@
 import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
-import { Home } from "@/components/home";
+import { Explorer } from "@/components/explorer";
 import { articlesQuery } from "@/lib/api/queries";
 import { parseConditions } from "@/lib/conditions";
 import { createQueryClient } from "@/lib/query-client";
@@ -12,7 +12,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
-      <Home />
+      <Explorer />
     </HydrationBoundary>
   );
 }

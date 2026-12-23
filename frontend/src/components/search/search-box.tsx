@@ -18,14 +18,16 @@ type SearchBoxProps = {
   compact: boolean;
   /** 質問したあとに呼ぶ */
   onAsk: () => void;
+  /** この欄が見えるところまで、画面を戻す */
+  onReturn: () => void;
 };
 
 /** 探したいことを書く欄。JavaScript が動く前でも、普通のフォームとして送れる。 */
-export function SearchBox({ conditions, compact, onAsk }: SearchBoxProps) {
+export function SearchBox({ conditions, compact, onAsk, onReturn }: SearchBoxProps) {
   const switchTo = useSwitchTo();
   const form = useRef<HTMLFormElement>(null);
   const input = useRef<HTMLInputElement>(null);
-  const { q = "", mode, category, author, year } = conditions;
+  const { q = "", mode, category, author, year, article } = conditions;
   /** 書ける長さに達したか。質問が変わったら、伝えるのをやめる */
   const [limit, setLimit] = useState({ q, reached: false });
   if (q !== limit.q) setLimit({ q, reached: false });
@@ -59,7 +61,7 @@ export function SearchBox({ conditions, compact, onAsk }: SearchBoxProps) {
     const asked = read();
     if (asked.q || q) {
       switchTo(hrefWith(conditions, asked));
-      window.scrollTo(0, 0);
+      onReturn();
     } else {
       // 質問がなければ、並ぶ記事は変わらない。見ているページも、そのままにする
       switchTo(hrefWith(conditions, { ...asked, page: conditions.page }));
@@ -69,14 +71,14 @@ export function SearchBox({ conditions, compact, onAsk }: SearchBoxProps) {
   /** 続けて次の質問を書けるようにする。一覧に戻ると、この欄は上に留まらず、画面の外に出てしまう。 */
   function startOver() {
     input.current?.focus({ preventScroll: true });
-    window.scrollTo(0, 0);
+    onReturn();
   }
 
   return (
     <form
       ref={form}
       role="search"
-      action="/"
+      action={article ? `/articles/${article}` : "/"}
       // 前に来たときの入力を、ブラウザーが書き戻さないようにする。URL の条件と合わなくなる
       autoComplete="off"
       onSubmit={submit}

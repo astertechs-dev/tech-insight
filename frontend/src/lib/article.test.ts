@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { TextPart } from "./api/schema";
-import { publishedOn, splitTitle } from "./article";
+import { languageOf, publishedOn, splitTitle } from "./article";
+
+const plain = (text: string): TextPart => ({ text, matched: false });
+const matched = (text: string): TextPart => ({ text, matched: true });
 
 describe("publishedOn", () => {
   it("日本時間で日付が変わっていれば、変わったあとの日付にする", () => {
@@ -17,10 +20,23 @@ describe("publishedOn", () => {
   });
 });
 
-describe("splitTitle", () => {
-  const plain = (text: string): TextPart => ({ text, matched: false });
-  const matched = (text: string): TextPart => ({ text, matched: true });
+describe("languageOf", () => {
+  it.each([
+    ["Kubernetes のしくみ", "ja"],
+    ["キャッシュ", "ja"],
+    ["設計", "ja"],
+    ["Designing GraphQL: 99.9 %", "en"],
+  ])("%s は %s", (text, language) => {
+    expect(languageOf(text)).toBe(language);
+  });
 
+  it("目立たせるところで区切られていても、全体で決める", () => {
+    expect(languageOf([matched("Redis"), plain(" を選ぶ")])).toBe("ja");
+    expect(languageOf([plain("Scaling "), matched("Redis")])).toBe("en");
+  });
+});
+
+describe("splitTitle", () => {
   it.each([
     ["Designing GraphQL: Distributed caching", ["Designing GraphQL", "Distributed caching"]],
     ["検索の速さ：索引を使わない理由", ["検索の速さ", "索引を使わない理由"]],

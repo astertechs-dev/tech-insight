@@ -30,6 +30,16 @@ export function partsOf(text: MarkedText): TextPart[] {
 }
 
 /**
+ * 文章の言語を答える。`lang` に渡すと、読み上げるソフトが、その言語の発音で読む。
+ *
+ * 記事は日本語か英語で書かれるとみなす。かなも漢字もなければ、英語とする。
+ */
+export function languageOf(text: MarkedText): "ja" | "en" {
+  const letters = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u;
+  return partsOf(text).some(({ text }) => letters.test(text)) ? "ja" : "en";
+}
+
+/**
  * 「主題: 副題」の形の題名を、目立たせるところを保ったまま、2 つに分ける。副題がなければ、主題だけを返す。
  *
  * 時刻や `std::vector` を分けないように、半角のコロンは、空白が続くときだけ区切りとして扱う。

@@ -1,8 +1,9 @@
-import { render, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import type { Ranking } from "@/lib/api/queries";
 import { parseConditions } from "@/lib/conditions";
+import { renderInApp } from "@/test/render";
 import { semanticResults } from "@/test/search-results";
 import { RankedArticles } from "./ranked-articles";
 
@@ -24,7 +25,7 @@ describe("RankedArticles", () => {
   const three = ["一番: 近い", "二番: 近い", "三番: 遠い"];
 
   it("近い記事と、質問から離れた記事を、分けて並べる", () => {
-    render(articles({ titles: three, near: { count: 2, threshold: 0.4 } }));
+    renderInApp(articles({ titles: three, near: { count: 2, threshold: 0.4 } }));
 
     const far = screen.getByRole("heading", { name: "ここからは、質問から離れた記事です" });
     expect(within(far.parentElement!).getAllByRole("listitem")).toHaveLength(1);
@@ -32,7 +33,7 @@ describe("RankedArticles", () => {
   });
 
   it("いちばん近い記事だけは、書き出しも見せる", () => {
-    const { rerender } = render(articles({ titles: three }));
+    const { rerender } = renderInApp(articles({ titles: three }));
     expect(screen.getByText("一番: 近いの書き出し")).toBeVisible();
     expect(screen.queryByText("二番: 近いの書き出し")).not.toBeInTheDocument();
 
@@ -41,7 +42,7 @@ describe("RankedArticles", () => {
   });
 
   it("次のページでは、残っている近い記事の数で分ける", () => {
-    const { rerender } = render(
+    const { rerender } = renderInApp(
       articles({ titles: three, page: 2, near: { count: 21, threshold: 0.4 } }),
     );
     const far = screen.getByRole("heading", { level: 2 });
@@ -53,7 +54,7 @@ describe("RankedArticles", () => {
   });
 
   it("近い記事が続いていれば、区切りを出さない", () => {
-    render(articles({ titles: three, near: { count: 30, threshold: 0.4 } }));
+    renderInApp(articles({ titles: three, near: { count: 30, threshold: 0.4 } }));
 
     expect(headings(2)).toEqual([]);
   });
@@ -73,7 +74,7 @@ describe("RankedArticles", () => {
           categories: [{ name: "DevOps", counts: [0, 0, 0, 3] }],
         },
       };
-      const { container } = render(<RankedArticles ranking={ranking}>{null}</RankedArticles>);
+      const { container } = renderInApp(<RankedArticles ranking={ranking}>{null}</RankedArticles>);
       const lane = screen.getByRole("list").style.getPropertyValue("--lane");
       const grains = [...container.querySelectorAll<HTMLElement>("[style*=left]")];
       return {
@@ -99,7 +100,7 @@ describe("RankedArticles", () => {
       ...semanticResults({ titles: three }),
       items: items.map((hit, i) => ({ ...hit, same_content: i * 2 })),
     };
-    render(<RankedArticles ranking={ranking}>{null}</RankedArticles>);
+    renderInApp(<RankedArticles ranking={ranking}>{null}</RankedArticles>);
 
     const rows = screen.getAllByRole("listitem").map((row) => within(row).queryByText(/同じ内容/));
     expect(rows.map((text) => text?.textContent)).toEqual([
@@ -114,7 +115,7 @@ describe("RankedArticles", () => {
     const button = () => screen.getByText("それでも、近い順に見る");
 
     it("畳んでおき、頼まれたら見せる", async () => {
-      render(articles(none));
+      renderInApp(articles(none));
       expect(screen.getByText("一番")).not.toBeVisible();
       expect(screen.getByText("続きのページ")).not.toBeVisible();
 
@@ -124,15 +125,21 @@ describe("RankedArticles", () => {
     });
 
     it("続きのページは開いておき、最初のページに戻っても畳まない", () => {
-      const { rerender } = render(articles({ ...none, page: 2 }));
+      const { rerender } = renderInApp(articles({ ...none, page: 2 }));
       expect(screen.getByText("一番")).toBeVisible();
 
       rerender(articles(none));
       expect(screen.getByText("一番")).toBeVisible();
     });
 
+    it("畳んであっても、続きのページへ移ったら開く", () => {
+      const { rerender } = renderInApp(articles(none));
+      rerender(articles({ ...none, page: 2 }));
+      expect(screen.getByText("一番")).toBeVisible();
+    });
+
     it("別の質問をしたら、また畳む", async () => {
-      const { rerender } = render(articles(none));
+      const { rerender } = renderInApp(articles(none));
       await userEvent.click(button());
 
       rerender(articles({ ...none, q: "夕飯のレシピ" }));

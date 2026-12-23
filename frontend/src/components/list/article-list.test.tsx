@@ -39,9 +39,10 @@ function answer(page: Partial<ArticlePage>) {
 }
 
 function renderList(conditions = firstPage) {
-  const { rerender } = renderInApp(<ArticleList conditions={conditions} />);
+  const { rerender } = renderInApp(<ArticleList conditions={conditions} scrollTo={() => {}} />);
   return {
-    move: (conditions: Conditions) => rerender(<ArticleList conditions={conditions} />),
+    move: (conditions: Conditions) =>
+      rerender(<ArticleList conditions={conditions} scrollTo={() => {}} />),
   };
 }
 

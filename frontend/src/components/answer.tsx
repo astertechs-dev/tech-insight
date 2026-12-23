@@ -2,7 +2,7 @@
 
 import { hashKey, type QueryKey, useQuery, type UseQueryOptions } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
-import type { ApiError } from "@/lib/api/error";
+import { type ApiError, isNotFound } from "@/lib/api/error";
 import { Failure } from "./failure";
 import { KeepPlace } from "./keep-place";
 
@@ -56,7 +56,13 @@ export function Answer<T, K extends QueryKey>({ query, children }: AnswerProps<T
       className="transition-opacity aria-busy:opacity-60 aria-busy:delay-150"
     >
       {failure ? (
-        <Failure reason={failure.reason} onRetry={askAgain} retrying={asking} className="mt-4" />
+        <Failure
+          reason={failure.reason}
+          // ない記事は、何度尋ねてもない
+          onRetry={isNotFound(failure) ? undefined : askAgain}
+          retrying={asking}
+          className="mt-4"
+        />
       ) : (
         children(data)
       )}

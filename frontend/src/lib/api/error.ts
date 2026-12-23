@@ -24,6 +24,11 @@ export class ApiError extends Error {
   }
 }
 
+/** 記事が消されたか、はじめからなかった。 */
+export function isNotFound(error: ApiError | null | undefined): boolean {
+  return error?.reason.type === "/problems/article-not-found";
+}
+
 function isReason(value: unknown): value is Reason {
   return typeof value === "object" && value !== null && "title" in value && "detail" in value;
 }

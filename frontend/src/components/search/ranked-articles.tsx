@@ -1,8 +1,10 @@
 "use client";
 
-import { type CSSProperties, type ReactNode, useState } from "react";
+import { usePathname } from "next/navigation";
+import { type CSSProperties, type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import type { Ranking } from "@/lib/api/queries";
 import type { Distribution, SemanticHit } from "@/lib/api/schema";
+import { articleIn, type Conditions } from "@/lib/conditions";
 import { Grain } from "../category";
 import { SummaryButton } from "../summary-button";
 import { HitRow } from "./hit-row";
@@ -33,6 +35,7 @@ export function RankedArticles({ ranking, children }: RankedArticlesProps) {
       {close.length > 0 && (
         <NearArticles
           hits={close}
+          conditions={conditions}
           startsWithNearest={page === 1}
           edge={positionOf(near.threshold, distribution)}
           distribution={distribution}
@@ -43,7 +46,7 @@ export function RankedArticles({ ranking, children }: RankedArticlesProps) {
           <h2 className="px-4.5 text-ui text-ink-faint">ここからは、質問から離れた記事です</h2>
           <ol>
             {others.map((hit) => (
-              <HitRow key={hit.article.id} hit={hit} />
+              <HitRow key={hit.article.id} hit={hit} conditions={conditions} />
             ))}
           </ol>
         </section>
@@ -55,6 +58,7 @@ export function RankedArticles({ ranking, children }: RankedArticlesProps) {
 
 type NearArticlesProps = {
   hits: SemanticHit[];
+  conditions: Conditions;
   startsWithNearest: boolean;
   /** 図の横軸での、近いと言えるところの左端 */
   edge: number;
@@ -62,7 +66,8 @@ type NearArticlesProps = {
 };
 
 /** 近い記事。図とほぼ同じ横の位置に粒を置き、図から線でつなぐ。 */
-function NearArticles({ hits, startsWithNearest, edge, distribution }: NearArticlesProps) {
+function NearArticles(props: NearArticlesProps) {
+  const { hits, conditions, startsWithNearest, edge, distribution } = props;
   // 近い記事が図で占める幅。広すぎるときは、文字に場所を残すために縮める
   const lane = `${Math.min(0.45, 1 - edge) * 100}%`;
   const spots = hits.map(
@@ -74,12 +79,12 @@ function NearArticles({ hits, startsWithNearest, edge, distribution }: NearArtic
       {hits.map((hit, i) => {
         const nearest = startsWithNearest && i === 0;
         return (
-          <HitRow key={hit.article.id} hit={hit} large={nearest}>
+          <HitRow key={hit.article.id} hit={hit} conditions={conditions} large={nearest}>
             <Trail spots={spots} at={i} />
             <Grain
               category={hit.article.category}
               style={{ left: `${spots[i]}%` }}
-              className={`absolute top-1/2 -translate-1/2 ring-4 ring-ground ${nearest ? "size-5" : "size-3.25"}`}
+              className={`absolute top-1/2 -translate-1/2 ring-4 ring-ground group-hover:ring-hover group-data-open:ring-panel ${nearest ? "size-5" : "size-3.25"}`}
             />
           </HitRow>
         );
@@ -121,20 +126,22 @@ function Trail({ spots, at }: { spots: number[]; at: number }) {
 }
 
 /** 近いと言える記事がないときの一覧。頼まれるまでは畳んでおき、答えと取り違えないようにする。 */
-function FarArticles({ ranking: { items, page }, children }: RankedArticlesProps) {
-  // 続きのページを開いたときは、畳むと何もないように見える
-  const [open, setOpen] = useState(page > 1);
+function FarArticles({ ranking: { items, page, conditions }, children }: RankedArticlesProps) {
+  const details = useRef<HTMLDetailsElement>(null);
+  const reading = articleIn(usePathname());
+  // 続きのページや、この中の記事を開いたときに畳むと、見ているものがどこにあるのか分からない
+  const needed = page > 1 || items.some(({ article }) => article.id === reading);
+  const [initially] = useState(needed); // あとの開け閉めは、ブラウザーに任せる
+  useLayoutEffect(() => {
+    if (needed) details.current!.open = true;
+  }, [needed, page, reading]);
 
   return (
-    <details
-      open={open}
-      onToggle={(event) => setOpen(event.currentTarget.open)}
-      className="group mt-6"
-    >
+    <details ref={details} open={initially} className="group mt-6">
       <SummaryButton>それでも、近い順に見る</SummaryButton>
       <ol className="mt-3">
         {items.map((hit) => (
-          <HitRow key={hit.article.id} hit={hit} />
+          <HitRow key={hit.article.id} hit={hit} conditions={conditions} />
         ))}
       </ol>
       {children}

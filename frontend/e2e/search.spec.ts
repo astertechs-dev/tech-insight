@@ -1,6 +1,17 @@
 import { expect, type Page, test } from "@playwright/test";
 import { deferred } from "@/test/deferred";
-import { box, link, mode, near, pathTo, results, tabTo, titles, width } from "./support";
+import {
+  box,
+  link,
+  mode,
+  near,
+  pathTo,
+  results,
+  tabTo,
+  titles,
+  untilAlive,
+  width,
+} from "./support";
 
 const SLOW = "データベースの検索が遅い";
 const DEPLOY = "デプロイ中にサービスを止めたくない";
@@ -277,17 +288,7 @@ test.describe("JavaScript が届くのが遅いとき", () => {
   test("書いてあるものは、動き出しても消えない", async ({ page }) => {
     await actBeforeScripts(page, "/", () => box(page).fill(SLOW));
 
-    await box(page).evaluate(
-      (input) =>
-        new Promise<void>((resolve) => {
-          // React が受け持った要素には、印が付く
-          const timer = setInterval(() => {
-            if (!Object.keys(input).some((key) => key.startsWith("__reactProps"))) return;
-            clearInterval(timer);
-            resolve();
-          }, 20);
-        }),
-    );
+    await untilAlive(box(page));
     await expect(box(page)).toHaveValue(SLOW);
   });
 

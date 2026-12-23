@@ -16,6 +16,7 @@ const PAGES: [name: string, path: string, prepare?: (page: Page) => Promise<void
   ],
   ["語を含む記事を並べた画面", "/?q=PostgreSQL&mode=keyword"],
   ["語を含む記事がない画面", "/?q=データベース&mode=keyword"],
+  ["質問した答えの横で、記事を開いた画面", "/articles/940?q=デプロイ中にサービスを止めたくない"],
   ["ない URL を開いた画面", "/nothing"],
 ];
 

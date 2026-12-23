@@ -11,7 +11,7 @@ export function ListHeader({ articles, conditions }: ListHeaderProps) {
   const asked = articles.kind !== "listing";
 
   return (
-    <header className={`grid grid-cols-1 gap-4 ${asked ? "mb-4" : "mt-14"}`}>
+    <header className={`grid grid-cols-1 gap-4 ${asked ? "mb-4" : "mt-10 @3xl:mt-14"}`}>
       {asked ? (
         <Verdict articles={articles} conditions={conditions} />
       ) : (

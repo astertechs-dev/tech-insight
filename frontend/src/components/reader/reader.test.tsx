@@ -1,0 +1,186 @@
+import { screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ArticleDetail, ArticleSummary } from "@/lib/api/schema";
+import { type Conditions, parseConditions } from "@/lib/conditions";
+import { deferred } from "@/test/deferred";
+import { renderInApp } from "@/test/render";
+import { Reader } from "./reader";
+
+const PER_PAGE = 3;
+const TOTAL = 8;
+
+/** 新しい順に 1〜8 番の記事が並ぶ、3 件ずつの一覧 */
+function listPage(page: number) {
+  const ids = Array.from({ length: TOTAL }, (_, i) => i + 1);
+  const items = ids.slice((page - 1) * PER_PAGE, page * PER_PAGE).map(summary);
+  return { items, total: TOTAL, page, per_page: PER_PAGE };
+}
+
+function summary(id: number): ArticleSummary {
+  return {
+    id,
+    title: `記事 ${id}: 副題`,
+    excerpt: "書き出し",
+    author: "Sato",
+    category: "Backend",
+    published_at: "2025-09-20T00:00:00Z",
+  };
+}
+
+function detail(id: number): ArticleDetail {
+  return {
+    ...summary(id),
+    content: `記事 ${id} の**本文**`,
+    created_at: "2025-09-20T00:00:00Z",
+    updated_at: "2025-09-20T00:00:00Z",
+    version: 1,
+  };
+}
+
+const fetchArticle = vi.fn<(id: number) => Response | Promise<Response>>();
+const fetchPage = vi.fn<(page: number) => Response | Promise<Response>>();
+
+beforeEach(() => {
+  fetchArticle.mockImplementation((id) => Response.json(detail(id)));
+  fetchPage.mockImplementation((page) => Response.json(listPage(page)));
+  vi.stubGlobal("fetch", async ({ url }: Request) => {
+    const { pathname, searchParams } = new URL(url);
+    if (pathname.endsWith("/facets")) {
+      return Response.json({ categories: [], authors: [], years: [] });
+    }
+    const [, id] = /\/articles\/(\d+)$/.exec(pathname) ?? [];
+    if (id) return fetchArticle(Number(id));
+    return fetchPage(Number(searchParams.get("page")));
+  });
+});
+afterEach(() => vi.restoreAllMocks());
+
+function renderReader(id: number, changes: Partial<Conditions> = {}) {
+  const reader = (id: number) => (
+    <Reader id={id} conditions={{ ...parseConditions({}), ...changes, article: id }} />
+  );
+  const { rerender } = renderInApp(reader(id));
+  return { move: (id: number) => rerender(reader(id)) };
+}
+
+const link = (name: string) => screen.queryByRole("link", { name });
+
+describe("Reader", () => {
+  it("本文が届くまでは、一覧で分かっていることを先に見せる", async () => {
+    const answer = deferred<Response>();
+    fetchArticle.mockReturnValueOnce(answer.promise);
+    renderReader(2);
+
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("記事 2: 副題");
+    expect(screen.getByText("本文を読み込んでいます…")).toBeVisible();
+
+    answer.resolve(Response.json(detail(2)));
+    expect(await screen.findByText("本文")).toBeVisible();
+    expect(screen.queryByText("本文を読み込んでいます…")).not.toBeInTheDocument();
+  });
+
+  it("次の記事が届くまでは、今の記事を残す", async () => {
+    const answer = deferred<Response>();
+    const { move } = renderReader(2);
+    const title = await screen.findByRole("heading", { level: 1 });
+    await screen.findByText("本文");
+
+    fetchArticle.mockReturnValueOnce(answer.promise);
+    move(3);
+    expect(title).toHaveTextContent("記事 2: 副題");
+    expect(screen.getByText("本文")).toBeVisible();
+
+    answer.resolve(Response.json(detail(3)));
+    await waitFor(() => expect(title).toHaveTextContent("記事 3: 副題"));
+    expect(screen.getByText("本文").parentElement).toHaveTextContent("記事 3 の本文");
+  });
+
+  it("一覧の条件を残したまま、前後の記事へ移れる", async () => {
+    renderReader(5, { category: "Backend", sort: "oldest", page: 2 });
+
+    expect(await screen.findByText("5 / 8")).toBeVisible();
+    const query = "?category=Backend&sort=oldest&page=2";
+    expect(link("前の記事")).toHaveAttribute("href", `/articles/4${query}`);
+    expect(link("次の記事")).toHaveAttribute("href", `/articles/6${query}`);
+    expect(link("記事を閉じる")).toHaveAttribute("href", `/${query}`);
+  });
+
+  it("ページの端からは、隣のページの記事へ移れる", async () => {
+    const { move } = renderReader(4, { page: 2 });
+    await waitFor(() => expect(link("前の記事")).toHaveAttribute("href", "/articles/3"));
+
+    move(6);
+    await waitFor(() => expect(link("次の記事")).toHaveAttribute("href", "/articles/7?page=3"));
+  });
+
+  it("隣のページを受け取れなければ、受け取れるまで尋ね直す", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    let down = true;
+    fetchPage.mockImplementation((page) => {
+      if (page !== 2 && down) throw new Error("offline");
+      return Response.json(listPage(page));
+    });
+    const { move } = renderReader(6, { page: 2 });
+    expect(await screen.findByText("6 / 8")).toBeVisible();
+    expect(link("次の記事")).not.toBeInTheDocument();
+
+    down = false;
+    await vi.advanceTimersByTimeAsync(3_000);
+    await waitFor(() => expect(link("次の記事")).toHaveAttribute("href", "/articles/7?page=3"));
+
+    down = true;
+    move(4);
+    expect(await screen.findByText("4 / 8")).toBeVisible();
+    expect(link("前の記事")).not.toBeInTheDocument();
+    down = false;
+    await vi.advanceTimersByTimeAsync(3_000);
+    await waitFor(() => expect(link("前の記事")).toHaveAttribute("href", "/articles/3"));
+    vi.useRealTimers();
+  });
+
+  it("一覧の最初と最後の記事からは、その先へ移るリンクを出さない", async () => {
+    renderReader(1);
+    expect(await screen.findByText("1 / 8")).toBeVisible();
+    expect(link("前の記事")).not.toBeInTheDocument();
+    expect(link("次の記事")).toHaveAttribute("href", "/articles/2");
+  });
+
+  it("横の一覧にない記事も読める。前後の記事はないので、移るリンクを出さない", async () => {
+    renderReader(8);
+
+    expect(await screen.findByText("本文")).toBeVisible();
+    expect(link("前の記事")).not.toBeInTheDocument();
+    expect(link("次の記事")).not.toBeInTheDocument();
+    expect(link("記事を閉じる")).toBeVisible();
+  });
+
+  it("受け取れなければ、理由を伝えて、やり直せるようにする", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    fetchArticle.mockRejectedValueOnce(new Error("offline"));
+    renderReader(2);
+
+    const retry = await screen.findByRole("button", { name: "もう一度試す" });
+    expect(screen.getByRole("alert")).toHaveTextContent("API から返事がありません");
+    retry.click();
+    expect(await screen.findByText("本文")).toBeVisible();
+  });
+
+  it("消された記事なら、やり直しても同じなので、伝えるだけにする", async () => {
+    const problem = {
+      type: "/problems/article-not-found",
+      title: "記事が見つかりません",
+      status: 404,
+      detail: "削除されたか、URL が間違っています。",
+      errors: [],
+    };
+    const log = vi.spyOn(console, "error");
+    fetchArticle.mockResolvedValueOnce(Response.json(problem, { status: 404 }));
+    renderReader(2);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("記事が見つかりません");
+    expect(screen.queryByRole("button", { name: "もう一度試す" })).not.toBeInTheDocument();
+    expect(link("次の記事")).toBeVisible();
+    expect(log).not.toHaveBeenCalled(); // 障害ではないので、記録も残さない
+  });
+});

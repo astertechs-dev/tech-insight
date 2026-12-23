@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import type { ComponentProps, MouseEvent } from "react";
+import { type ComponentProps, type MouseEvent, useEffect } from "react";
 
 /**
  * 画面を開き直さずに、URL の条件だけを変える。
@@ -18,6 +18,20 @@ export function useSwitchTo() {
       window.history.pushState(null, "", href);
     }
   };
+}
+
+/**
+ * 画面が動き出した直後に押された `SwitchLink` に、追いつく。
+ *
+ * リンクを押せるようになってから、Next.js が URL の変化を見始めるまでには、わずかな間がある。
+ * その間に押されると、URL だけが変わり、画面は変わらない。
+ */
+export function useCatchUp() {
+  useEffect(() => {
+    // Next.js が見始めるのは、すべての部品の準備ができた後なので、そこまで待つ
+    const timer = setTimeout(() => window.history.replaceState(null, "", window.location.href));
+    return () => clearTimeout(timer);
+  }, []);
 }
 
 type SwitchLinkProps = ComponentProps<"a"> & { href: string };

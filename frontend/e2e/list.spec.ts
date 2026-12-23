@@ -41,6 +41,26 @@ test("キーボードだけで、並べ替えとページの移動ができる",
   await expect(titles(page).first()).toBeInViewport();
 });
 
+test("画面が動き出した直後に押しても、取りこぼさない", async ({ page }) => {
+  // Next.js が URL の変化を見始めるのは、リンクを押せるようになった少しあと。見始める直前に押す
+  await page.addInitScript(() => {
+    Object.defineProperty(window.history, "pushState", {
+      configurable: true,
+      get: () => History.prototype.pushState,
+      set(pushState) {
+        document.querySelector<HTMLElement>('a[href="/?sort=oldest"]')?.click();
+        Object.defineProperty(window.history, "pushState", { value: pushState, writable: true });
+      },
+    });
+  });
+  await page.goto("/");
+
+  await expect(page.getByText("1,000 件のうち、古い順に 1〜20 件目")).toBeVisible();
+  await expect(page).toHaveURL("/?sort=oldest");
+  await page.goBack();
+  await expect(page.getByText("1,000 件のうち、新しい順に 1〜20 件目")).toBeVisible();
+});
+
 test("もう一度試して受け取れたとき、見ている場所を動かさない", async ({ page }) => {
   await page.goto("/");
   await page.route("**/api/v1/articles?*", (route) => route.abort());

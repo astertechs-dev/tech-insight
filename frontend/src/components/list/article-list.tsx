@@ -15,21 +15,31 @@ import { lastPageOf } from "./pages";
 import { Pagination } from "./pagination";
 import { WayOut } from "./way-out";
 
+type ArticleListProps = {
+  conditions: Conditions;
+  /** 上に見せたいものが見えるところまで、画面を送る */
+  scrollTo: (target: HTMLElement) => void;
+};
+
 /** 条件に合う記事を、図と一覧で見せる。 */
-export function ArticleList({ conditions }: { conditions: Conditions }) {
+export function ArticleList({ conditions, scrollTo }: ArticleListProps) {
   const list = useRef<HTMLDivElement>(null);
   const name = listName(conditions);
   const details = chosenFilters(conditions).map(({ name }) => name);
   if (conditions.page > 1) details.push(`${conditions.page} ページ目`);
 
   function returnToTop() {
-    list.current?.focus({ preventScroll: true });
-    list.current?.scrollIntoView();
+    if (!list.current) return;
+    list.current.focus({ preventScroll: true });
+    scrollTo(list.current);
   }
 
   return (
     <>
-      <PageTitle name={details.length > 0 ? `${name}（${details.join("、")}）` : name} />
+      {/* 記事を読んでいる間は、記事の題名を出す */}
+      {!conditions.article && (
+        <PageTitle name={details.length > 0 ? `${name}（${details.join("、")}）` : name} />
+      )}
       <Answer query={articlesQuery(conditions)}>
         {(articles) => (
           <>
@@ -81,7 +91,7 @@ function Rows({ articles, children }: RowsProps) {
     case "listing":
       return (
         <>
-          <Months articles={articles.items} />
+          <Months listing={articles} />
           {children}
         </>
       );

@@ -1,6 +1,7 @@
-import { render, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { KeywordHit, TextPart } from "@/lib/api/schema";
+import { renderInApp } from "@/test/render";
 import { HitRow } from "./hit-row";
 
 const plain = (text: string): TextPart => ({ text, matched: false });
@@ -22,9 +23,11 @@ const hit: KeywordHit = {
   },
 };
 
+const conditions = { mode: "keyword", q: "redis cache", sort: "newest", page: 1 } as const;
+
 describe("HitRow", () => {
   it("一致した語を、題名と本文の中で目立たせる", () => {
-    const { container } = render(<HitRow hit={hit} />);
+    const { container } = renderInApp(<HitRow hit={hit} conditions={conditions} />);
 
     const marks = [...container.querySelectorAll("mark")].map((mark) => mark.textContent);
     expect(marks).toEqual(["Redis", "Cache", "redis", "cache"]);
@@ -32,5 +35,12 @@ describe("HitRow", () => {
     expect(within(screen.getByRole("listitem")).getByText(/^…we use/)).toHaveTextContent(
       "…we use redis as a cache.",
     );
+  });
+
+  it("英語の題名と本文は、英語の発音で読み上げられるようにする", () => {
+    renderInApp(<HitRow hit={hit} conditions={conditions} />);
+
+    expect(screen.getByRole("heading")).toHaveAttribute("lang", "en");
+    expect(screen.getByText(/^…we use/)).toHaveAttribute("lang", "en");
   });
 });
