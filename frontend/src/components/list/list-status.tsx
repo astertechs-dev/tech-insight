@@ -5,7 +5,7 @@ import { verdictOn } from "../search/verdict";
 /**
  * 何件のうち、どこを見せているかを伝える。
  *
- * 目で見て分かることも、読み上げでは伝わらないので、変わったあとの答えと絞り込みを一緒に読み上げる。
+ * 目で見て分かることも、読み上げでは伝わらないので、質問への答えと絞り込みを一緒に読み上げる。
  */
 export function ListStatus({ articles }: { articles: Listing | Ranking | undefined }) {
   // 近い順のときは、結論が同じことを伝えるので、目には見せない
@@ -16,6 +16,8 @@ export function ListStatus({ articles }: { articles: Listing | Ranking | undefin
       {articles ? (
         <>
           <span className="sr-only">
+            {/* 次の質問の答えが同じ文になっても、変わったことが伝わるように、質問も入れる */}
+            {articles.kind === "ranking" && `「${articles.conditions.q}」への答えです。`}
             {describeFilters(articles)}
             {articles.kind === "ranking" && `${verdictOn(articles.near)}。`}
           </span>

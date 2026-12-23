@@ -169,22 +169,30 @@ describe("ArticleList", () => {
       expect(headings().slice(1)).toEqual([
         ...["近い記事", "ここからは、質問から離れた記事です", "遠い記事"],
       ]);
-      expect(status).toHaveTextContent("近い記事が 1 件あります。449 件のうち、近い順に 1〜2 件目");
+      expect(status).toHaveTextContent(
+        "「止めたくない」への答えです。近い記事が 1 件あります。449 件のうち、近い順に 1〜2 件目",
+      );
       // 同じ図を使い続けるので、粒が今の場所から動いて並び直す
       expect(screen.getByRole("img")).toBe(figure);
       expect(verdict.compareDocumentPosition(figure)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     });
 
-    it("絞り込みと答えを、一緒に読み上げで伝える", async () => {
+    it("質問、絞り込み、答えを一緒に読み上げ、同じ答えが続いても、変わったことを伝える", async () => {
       const near = { count: 0, threshold: 0.4 };
-      search.mockResolvedValueOnce(Response.json(semanticResults({ titles: ["遠い記事"], near })));
-      renderList({ ...asked, category: "Frontend" });
+      const results = semanticResults({ titles: ["遠い記事"], near });
+      search.mockImplementation(async () => Response.json(results));
+      const { move } = renderList({ ...asked, category: "Frontend" });
+      const status = screen.getByRole("status");
+      const answered = (q: string) =>
+        waitFor(() =>
+          expect(status).toHaveTextContent(
+            `「${q}」への答えです。Frontend で絞り込んでいます。この絞り込みの中に、近い記事はありません。1 件を、近い順に並べています`,
+          ),
+        );
+      await answered("止めたくない");
 
-      await waitFor(() =>
-        expect(screen.getByRole("status")).toHaveTextContent(
-          "Frontend で絞り込んでいます。この絞り込みの中に、近い記事はありません。1 件を、近い順に並べています",
-        ),
-      );
+      move({ ...asked, category: "Frontend", q: "速くしたい" });
+      await answered("速くしたい");
     });
 
     it("絞り込んで 1 件もなくても、絞り込みを外すリンクは、答えのところだけに出す", async () => {
