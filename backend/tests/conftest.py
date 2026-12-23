@@ -45,16 +45,21 @@ def engine(settings: Settings) -> Iterator[Engine]:
 
 
 @pytest.fixture
-def session(engine: Engine) -> Iterator[Session]:
-    """記事が 1 件もないデータベースにつながるセッション。"""
+def empty_tables(engine: Engine) -> None:
     tables = ", ".join(table.name for table in Base.metadata.sorted_tables)
     with engine.begin() as connection:
         connection.execute(text(f"TRUNCATE {tables} RESTART IDENTITY"))
+
+
+@pytest.fixture
+def session(engine: Engine, empty_tables: None) -> Iterator[Session]:
+    """記事が 1 件もないデータベースにつながるセッション。"""
     with Session(engine) as session:
         yield session
 
 
 @pytest.fixture
-def client(settings: Settings) -> Iterator[TestClient]:
+def client(settings: Settings, empty_tables: None) -> Iterator[TestClient]:
+    """記事が 1 件もないデータベースを使う API。"""
     with TestClient(create_app(settings)) as client:
         yield client

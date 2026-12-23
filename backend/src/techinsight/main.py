@@ -3,14 +3,23 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from importlib.metadata import version
+from typing import Any
 
 from fastapi import FastAPI
 from sqlalchemy.orm import sessionmaker
 
 from techinsight import health, problems
+from techinsight.articles.router import router as articles
 from techinsight.config import Settings
 from techinsight.database import build_engine, build_probe
 from techinsight.logs import RequestLog
+
+
+class Api(FastAPI):
+    def openapi(self) -> dict[str, Any]:
+        if self.openapi_schema is None:
+            problems.correct_media_types(super().openapi())
+        return super().openapi()
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -24,10 +33,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         yield
         engine.dispose()
 
-    app = FastAPI(title="TechInsight API", version=version("techinsight"), lifespan=lifespan)
+    app = Api(title="TechInsight API", version=version("techinsight"), lifespan=lifespan)
     app.state.sessions = sessionmaker(engine)
     app.state.probe = build_probe(url)
     app.add_middleware(RequestLog)
     problems.install(app)
     app.include_router(health.router)
+    app.include_router(articles)
     return app

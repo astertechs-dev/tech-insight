@@ -3,10 +3,11 @@
 from typing import Any
 
 import pytest
-from sqlalchemy import ColumnElement, Select, select, text
+from sqlalchemy import Select, text
 from sqlalchemy.orm import Session
 
-from techinsight.articles.models import Article
+from techinsight.articles.queries import select_page_ids
+from techinsight.articles.schemas import ArticleListQuery
 
 
 @pytest.fixture
@@ -32,33 +33,31 @@ def plan_nodes(session: Session, statement: Select[Any]) -> list[str]:
     nodes, waiting = [], [root]
     while waiting:
         node = waiting.pop(0)
-        nodes.append(node["Node Type"])
+        table = node.get("Relation Name")
+        nodes.append(f"{node['Node Type']} on {table}" if table else node["Node Type"])
         waiting += node.get("Plans", [])
     return nodes
 
 
 @pytest.mark.usefixtures("ten_thousand_articles")
-@pytest.mark.parametrize("newest_first", [True, False])
+@pytest.mark.parametrize("sort", ["newest", "oldest"])
 @pytest.mark.parametrize(
-    "conditions",
+    "selected",
     [
-        pytest.param([], id="すべて"),
-        pytest.param([Article.category_id == 2], id="カテゴリ"),
-        pytest.param([Article.author == "著者 3"], id="著者"),
-        pytest.param([Article.category_id == 2, Article.author == "著者 1"], id="両方"),
+        pytest.param({}, id="すべて"),
+        pytest.param({"category": "カテゴリ 2"}, id="カテゴリ"),
+        pytest.param({"author": "著者 3"}, id="著者"),
+        pytest.param({"category": "カテゴリ 2", "author": "著者 1"}, id="両方"),
     ],
 )
 def test_listing_reads_only_the_index(
-    session: Session, conditions: list[ColumnElement[bool]], newest_first: bool
+    session: Session, selected: dict[str, str], sort: str
 ) -> None:
-    order = [Article.published_at, Article.id]
-    statement = (
-        select(Article.id)
-        .where(*conditions)
-        .order_by(*(column.desc() if newest_first else column for column in order))
-        .limit(20)
-    )
+    query = ArticleListQuery.model_validate(selected | {"sort": sort})
 
-    nodes = plan_nodes(session, statement)
+    nodes = plan_nodes(session, select_page_ids(query))
 
-    assert not {"Seq Scan", "Sort", "Incremental Sort"} & set(nodes), nodes
+    scans = {node for node in nodes if node.endswith(" on articles")}
+    assert scans, nodes
+    assert all(scan.startswith("Index") for scan in scans), nodes
+    assert not {"Sort", "Incremental Sort"} & set(nodes), nodes
