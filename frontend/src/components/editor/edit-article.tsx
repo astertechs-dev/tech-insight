@@ -3,7 +3,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { type ApiError, isConflict } from "@/lib/api/error";
 import { putArticle } from "@/lib/api/mutations";
 import { articleQuery } from "@/lib/api/queries";
@@ -31,6 +31,7 @@ export function EditArticle({ id }: { id: number }) {
   const notify = useNotify();
   const conditions = parseConditions(Object.fromEntries(useSearchParams()));
   const back = hrefWith(conditions, { article: id });
+  const heading = useRef<HTMLHeadingElement>(null);
 
   // 書いている途中で本文が変わると、カーソルの場所がずれる。
   // 書き始めてから、保存するか取り消すまでは、ほかの人の更新を受け取らず、届いても取り込まない
@@ -105,6 +106,7 @@ export function EditArticle({ id }: { id: number }) {
       <PageTitle name={article ? `「${article.title}」を編集` : "記事を編集"} />
       <EditorHead
         name="記事を編集"
+        heading={heading}
         note={
           changed
             ? "保存していない変更があります。このブラウザーに残っています。"
@@ -132,7 +134,7 @@ export function EditArticle({ id }: { id: number }) {
           記事に戻る
         </Link>
       </EditorHead>
-      <KeepPlace>
+      <KeepPlace to={heading}>
         {clashes.length > 0 && (
           <Clashes
             key={article?.version}

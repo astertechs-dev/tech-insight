@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import { createRef } from "react";
 import { describe, expect, it } from "vitest";
 import { KeepPlace } from "./keep-place";
 
@@ -53,6 +54,28 @@ describe("KeepPlace", () => {
     show(null);
 
     expect(frame("外側")).toHaveFocus();
+  });
+
+  it("枠の代わりに移るところがあれば、そこへ移す", () => {
+    const heading = createRef<HTMLHeadingElement>();
+    const page = (names: string[]) => (
+      <>
+        <h1 ref={heading} tabIndex={-1}>
+          見出し
+        </h1>
+        <KeepPlace to={heading}>
+          {names.map((name) => (
+            <button key={name}>{name}</button>
+          ))}
+        </KeepPlace>
+      </>
+    );
+    const { rerender } = render(page(["a"]));
+    button("a").focus();
+
+    rerender(page([]));
+
+    expect(screen.getByRole("heading")).toHaveFocus();
   });
 
   it("ほかのものが消えても、残っているものを操作している人の現在地は動かさない", () => {

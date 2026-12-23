@@ -1,9 +1,11 @@
 import { CircleAlert } from "lucide-react";
-import type { ReactNode } from "react";
+import type { ReactNode, RefObject } from "react";
 import { KeepPlace } from "../keep-place";
 
 type EditorHeadProps = {
   name: string;
+  /** 見出しへ現在地を移せるように、見出しを入れておくところ */
+  heading?: RefObject<HTMLHeadingElement | null>;
   /** 書きかけが、どうなるか */
   note: string;
   /** 書きかけをブラウザーに残せなければ、`note` の代わりに、そのことを伝える */
@@ -13,11 +15,13 @@ type EditorHeadProps = {
 };
 
 /** 書く画面の見出し。 */
-export function EditorHead({ name, note, saved, children }: EditorHeadProps) {
+export function EditorHead({ name, heading, note, saved, children }: EditorHeadProps) {
   return (
     <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
       <div>
-        <h1 className="text-head">{name}</h1>
+        <h1 ref={heading} tabIndex={-1} className="text-head">
+          {name}
+        </h1>
         {saved ? (
           <p className="mt-1 text-ui text-ink-faint">{note}</p>
         ) : (

@@ -380,7 +380,7 @@ describe("ほかの人が先に保存していたとき", () => {
     saveByOther({ content: article.content.replace("入れ替える", "差し替える") });
 
     await open();
-    expect(within(panel()!).getAllByRole("listitem")).toHaveLength(1);
+    expect(headings()).toEqual(["本文の 3 行目"]);
     expect(title()).toHaveValue("自分の題名");
     expect(body()).toHaveValue("はじめに\n\n支度をする。\n\n差し替える。");
   });
@@ -396,17 +396,20 @@ describe("ほかの人が先に保存していたとき", () => {
 
     await user.click(comparison("タイトル").getByRole("button", { name: "今の記事に合わせる" }));
     expect(title()).toHaveValue("ほかの人の題名");
-    expect(within(panel()!).getAllByRole("listitem")).toHaveLength(1);
+    expect(headings()).toEqual(["本文の 3 行目"]);
+    expect(screen.getByRole("heading", { name: "本文の 3 行目" })).toHaveFocus();
     await user.click(comparison("本文の 3 行目").getByRole("button", { name: "両方を残す" }));
     expect(body()).toHaveValue(both);
     expect(panel()).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "記事を編集" })).toHaveFocus();
 
     await user.click(button("合わせる前に戻す"));
     expect(title()).toHaveValue("自分の題名");
     expect(body()).toHaveValue(CONTENT.replace("準備", "支度"));
-    expect(within(panel()!).getAllByRole("listitem")).toHaveLength(2);
+    expect(headings()).toEqual(["タイトル", "本文の 3 行目"]);
 
     await user.click(comparison("本文の 3 行目").getByRole("button", { name: "両方を残す" }));
+    expect(screen.getByRole("heading", { name: "タイトル" })).toHaveFocus();
     await user.click(button("上書きして保存する"));
     await returned();
     expect(article).toMatchObject({ title: "自分の題名", content: both });

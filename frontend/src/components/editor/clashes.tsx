@@ -1,5 +1,5 @@
 import { CircleAlert } from "lucide-react";
-import { useEffect, useId, useRef } from "react";
+import { useId, useLayoutEffect, useRef } from "react";
 import type { TextPart } from "@/lib/api/schema";
 import { languageOf } from "@/lib/article";
 import type { Draft } from "@/lib/draft";
@@ -35,10 +35,19 @@ export function Clashes({ clashes, locked, onSettle }: ClashesProps) {
   const head = useRef<HTMLDivElement>(null);
 
   // 保存できなかったことに気づけるように、出たら、ここへ移る。画面より長くても、始めから見せる
-  useEffect(() => {
+  useLayoutEffect(() => {
     section.current?.focus({ preventScroll: true });
     head.current?.scrollIntoView({ block: "nearest" });
   }, []);
+
+  // 選び終えたところは消えるので、次のところの見出しへ移る
+  const next = useRef<number>(undefined);
+  useLayoutEffect(() => {
+    if (next.current === undefined) return;
+    const headings = section.current!.querySelectorAll("h3");
+    headings[Math.min(next.current, headings.length - 1)]?.focus();
+    next.current = undefined;
+  });
 
   return (
     <section
@@ -67,12 +76,15 @@ export function Clashes({ clashes, locked, onSettle }: ClashesProps) {
         )}
       </div>
       <ol>
-        {clashes.slice(0, SHOWN).map((clash) => (
+        {clashes.slice(0, SHOWN).map((clash, i) => (
           <Comparison
             key={`${clash.field}-${clash.line}`}
             clash={clash}
             locked={locked}
-            onSettle={(choose) => onSettle([clash], choose)}
+            onSettle={(choose) => {
+              next.current = i;
+              onSettle([clash], choose);
+            }}
           />
         ))}
       </ol>
@@ -101,7 +113,7 @@ function Comparison({ clash, locked, onSettle }: ComparisonProps) {
   return (
     <li className="@container mt-4.5 border-t border-line pt-4">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <h3 id={id} className="text-ui font-bold">
+        <h3 id={id} tabIndex={-1} className="text-ui font-bold">
           {NAMES[clash.field]}
           {inBody && `の ${(clash.line + 1).toLocaleString("ja-JP")} 行目`}
         </h3>
