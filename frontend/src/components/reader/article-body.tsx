@@ -1,13 +1,13 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { Component, memo, type ReactNode, useEffect, useState } from "react";
+import { Component, type ComponentType, type ReactNode, useEffect, useState } from "react";
 import { languageOf } from "@/lib/article";
 import { isHeavy } from "./heavy";
 
 /** 一覧だけを見る人には要らないので、記事を開いたときに読み込む。 */
 const loadMarkdown = () => import("../markdown/markdown");
-const Markdown = dynamic(
+const MarkdownOnDemand = dynamic(
   () =>
     loadMarkdown()
       .then(({ Markdown }) => Markdown)
@@ -15,17 +15,18 @@ const Markdown = dynamic(
   { loading: Loading },
 );
 
-type ArticleBodyProps = {
+export type WithMarkdown = {
+  /** 本文を表示する部品。渡さなければ、記事を開いたときに読み込む */
+  Markdown?: ComponentType<{ text: string }>;
+};
+
+type ArticleBodyProps = WithMarkdown & {
   /** まだ届いていなければ `undefined` */
   text: string | undefined;
 };
 
-/**
- * 記事の本文。Markdown として組み立てられなければ、書かれたままの文章を見せる。
- *
- * 表示する部品が届く前に描き直すと、サーバーが返した本文が消えてしまうので、同じ本文なら描き直さない（`memo`）。
- */
-export const ArticleBody = memo(function ArticleBody({ text }: ArticleBodyProps) {
+/** 記事の本文。Markdown として組み立てられなければ、書かれたままの文章を見せる。 */
+export function ArticleBody({ text, Markdown = MarkdownOnDemand }: ArticleBodyProps) {
   // 本文が届くのを待たずに、表示する部品も読み込み始める
   useEffect(() => void loadMarkdown().catch(() => {}), []);
 
@@ -42,7 +43,7 @@ export const ArticleBody = memo(function ArticleBody({ text }: ArticleBodyProps)
       )}
     </Fallback>
   );
-});
+}
 
 type InBrowserProps = {
   /** サーバーが見せるもの。ブラウザーでも、表示する部品を読み込むまでは、これを見せる */
