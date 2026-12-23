@@ -8,7 +8,15 @@ import { CategoryField } from "./category-field";
 import { DateField } from "./date-field";
 import { TitleField } from "./title-field";
 
+/** 送るボタンの文字と、返事を待つ間の文字 */
+const ACTIONS = {
+  publish: ["公開する", "公開しています…"],
+  save: ["保存する", "保存しています…"],
+} as const;
+
 type ArticleFormProps = {
+  /** 新しい記事を公開するか、公開した記事への変更を保存するか */
+  action: keyof typeof ACTIONS;
   draft: Draft;
   /** 書いたものを、画面に映せるようになったか。それまでに書くと消えるので、書けないようにする */
   ready: boolean;
@@ -21,6 +29,7 @@ type ArticleFormProps = {
 
 /** 記事の項目を書く欄。間違いは、API が返した理由を、その項目のすぐ下に出す。 */
 export function ArticleForm({
+  action,
   draft,
   ready,
   onChange,
@@ -46,12 +55,12 @@ export function ArticleForm({
     if (mistakeIn("content")) setSide("source");
   }
 
-  // 開いたら、すぐに題名から書けるようにする。もうほかのものを操作していたら、そのままにする
+  // 新しい記事なら、すぐに題名から書けるようにする。もうほかのものを操作していたら、そのままにする
   useEffect(() => {
-    if (ready && document.activeElement === document.body) {
+    if (action === "publish" && ready && document.activeElement === document.body) {
       form.current?.querySelector("textarea")?.focus({ preventScroll: true });
     }
-  }, [ready]);
+  }, [action, ready]);
 
   // 断られたら、また書けるようになったところで、最初の間違いへ移る
   useEffect(() => {
@@ -109,6 +118,7 @@ export function ArticleForm({
               error={mistakeIn("category")}
             />
             <DateField
+              optional={action === "publish"}
               value={draft.published_at}
               onChange={(published_at) => onChange({ published_at })}
               error={mistakeIn("published_at")}
@@ -122,7 +132,7 @@ export function ArticleForm({
             aria-disabled={locked}
             className="@3xl:min-w-50 @3xl:justify-self-end @editor:justify-self-stretch"
           >
-            {sending ? "公開しています…" : "公開する"}
+            {ACTIONS[action][sending ? 1 : 0]}
           </Button>
         </div>
       </div>

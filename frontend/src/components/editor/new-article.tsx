@@ -66,6 +66,7 @@ export function NewArticle() {
         </Link>
       </EditorHead>
       <ArticleForm
+        action="publish"
         draft={draft}
         ready={watched}
         onChange={(changes) => store.write({ draft: { ...draft, ...changes } })}
