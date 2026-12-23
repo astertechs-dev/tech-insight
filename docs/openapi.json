@@ -150,9 +150,11 @@
               "type": "integer",
               "maximum": 100000,
               "minimum": 1,
+              "description": "何ページ目か",
               "default": 1,
               "title": "Page"
-            }
+            },
+            "description": "何ページ目か"
           },
           {
             "name": "per_page",
@@ -162,9 +164,11 @@
               "type": "integer",
               "maximum": 100,
               "minimum": 1,
+              "description": "1 ページの件数",
               "default": 20,
               "title": "Per Page"
-            }
+            },
+            "description": "1 ページの件数"
           }
         ],
         "responses": {
@@ -581,6 +585,150 @@
           }
         }
       }
+    },
+    "/api/v1/search/keyword": {
+      "get": {
+        "tags": [
+          "検索"
+        ],
+        "summary": "語を含む記事を探す",
+        "operationId": "search_by_keyword_api_v1_search_keyword_get",
+        "parameters": [
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 50
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "カテゴリの名前",
+              "title": "Category"
+            },
+            "description": "カテゴリの名前"
+          },
+          {
+            "name": "author",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "著者の名前",
+              "title": "Author"
+            },
+            "description": "著者の名前"
+          },
+          {
+            "name": "year",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 2099,
+                  "minimum": 1970
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "公開した年。日本時間で数える",
+              "title": "Year"
+            },
+            "description": "公開した年。日本時間で数える"
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "探す語。空白で区切ると、すべての語を含む記事を探す",
+              "title": "Q"
+            },
+            "description": "探す語。空白で区切ると、すべての語を含む記事を探す"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100000,
+              "minimum": 1,
+              "description": "何ページ目か",
+              "default": 1,
+              "title": "Page"
+            },
+            "description": "何ページ目か"
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "1 ページの件数",
+              "default": 20,
+              "title": "Per Page"
+            },
+            "description": "1 ページの件数"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeywordResults"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "入力に間違いがある",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "データベースが応答しない",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -905,6 +1053,93 @@
         "type": "object",
         "title": "Health"
       },
+      "Highlight": {
+        "properties": {
+          "title": {
+            "items": {
+              "$ref": "#/components/schemas/TextPart"
+            },
+            "type": "array",
+            "title": "Title",
+            "description": "順につなげると、題名になる"
+          },
+          "excerpt": {
+            "items": {
+              "$ref": "#/components/schemas/TextPart"
+            },
+            "type": "array",
+            "title": "Excerpt",
+            "description": "本文のうち、最初に一致した箇所の前後。前を省いたときは「…」で始まる"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "excerpt"
+        ],
+        "title": "Highlight",
+        "description": "探した語に一致した部分と、それ以外の部分に区切った文章。"
+      },
+      "KeywordHit": {
+        "properties": {
+          "article": {
+            "$ref": "#/components/schemas/ArticleSummary"
+          },
+          "highlight": {
+            "$ref": "#/components/schemas/Highlight"
+          },
+          "same_content": {
+            "type": "integer",
+            "title": "Same Content",
+            "description": "題名も本文も同じ、ほかの記事の件数。絞り込みに関係なく数える"
+          }
+        },
+        "type": "object",
+        "required": [
+          "article",
+          "highlight",
+          "same_content"
+        ],
+        "title": "KeywordHit"
+      },
+      "KeywordResults": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/KeywordHit"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "まとめた後の、全部の件数"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "per_page": {
+            "type": "integer",
+            "title": "Per Page"
+          },
+          "facets": {
+            "$ref": "#/components/schemas/ArticleFacets",
+            "description": "件数は、どれも `total` と同じ数え方"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "page",
+          "per_page",
+          "facets"
+        ],
+        "title": "KeywordResults",
+        "description": "見つかった記事。題名も本文も同じ記事は、いちばん新しい 1 件にまとめる。"
+      },
       "Problem": {
         "properties": {
           "type": {
@@ -947,6 +1182,25 @@
         ],
         "title": "Problem",
         "description": "`title` と `detail` は、そのまま画面に出せる日本語で書く。"
+      },
+      "TextPart": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "matched": {
+            "type": "boolean",
+            "title": "Matched",
+            "description": "探した語に一致した部分か"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "matched"
+        ],
+        "title": "TextPart"
       }
     }
   }

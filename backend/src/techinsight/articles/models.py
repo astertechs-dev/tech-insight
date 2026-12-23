@@ -1,8 +1,19 @@
 """記事とカテゴリの表。"""
 
 from datetime import datetime
+from uuid import UUID
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, Identity, Index, String, Text, func
+from sqlalchemy import (
+    BigInteger,
+    Computed,
+    DateTime,
+    ForeignKey,
+    Identity,
+    Index,
+    String,
+    Text,
+    func,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship, validates
 
 from techinsight.articles.markdown import to_plain_text
@@ -24,6 +35,14 @@ class Article(Base):
         Index(None, "published_at", "id"),
         Index(None, "category_id", "published_at", "id"),
         Index(None, "author", "published_at", "id"),
+        Index(None, "content_key"),
+        Index(
+            None,
+            "search_text",
+            postgresql_using="gin",
+            postgresql_ops={"search_text": "gin_trgm_ops"},
+            postgresql_with={"fastupdate": "off"},
+        ),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
@@ -42,6 +61,18 @@ class Article(Base):
 
     version: Mapped[int] = mapped_column(
         server_default="1", comment="書き換えるたびに 1 増える。同時の更新に気づくために使う"
+    )
+
+    # 検索に使う 2 つの列。題名か本文が変わると、PostgreSQL が必ず一緒に作り直す
+    content_key: Mapped[UUID] = mapped_column(
+        Computed("md5(title || chr(10) || content)::uuid", persisted=True),
+        comment="題名と本文が同じ記事で、同じ値になる",
+    )
+    search_text: Mapped[str] = mapped_column(
+        Text,
+        Computed("lower(normalize(title || chr(10) || body_text, NFKC))", persisted=True),
+        deferred=True,  # 条件に使うだけなので、記事を読むたびに取り出さない
+        comment="題名と本文から、全角と半角、大文字と小文字の違いをなくしたもの",
     )
 
     category: Mapped[Category] = relationship()

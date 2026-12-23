@@ -31,6 +31,9 @@ _CONNECT_ARGS = {
         " -c idle_in_transaction_session_timeout=30s"  # 書きかけのままの放置
         # 日時は、データベースの設定によらず UTC で受け取る
         " -c timezone=UTC"
+        # 繰り返した問い合わせも、毎回、渡した値に合った手順で実行する。値を見ずに決めた手順を
+        # 使い回すと、多くの記事に含まれる語の検索が数倍遅くなる
+        " -c plan_cache_mode=force_custom_plan"
     ),
 }
 

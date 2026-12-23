@@ -14,6 +14,7 @@ from techinsight.articles.router import router as articles
 from techinsight.config import Settings
 from techinsight.database import build_engine, build_probe
 from techinsight.logs import RequestLog
+from techinsight.search.router import router as search
 
 
 class Api(FastAPI):
@@ -44,4 +45,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     problems.install(app)
     app.include_router(health.router)
     app.include_router(articles)
+    app.include_router(search)
     return app

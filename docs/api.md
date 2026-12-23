@@ -12,6 +12,7 @@ JSON でやり取りする REST API である。起動すると、http://localho
 | `PUT /api/v1/articles/{id}`             | 書き換え                   | 200                             |
 | `DELETE /api/v1/articles/{id}?version=` | 削除                       | 204                             |
 | `GET /api/v1/articles/facets`           | 絞り込みの選択肢と件数     | 200                             |
+| `GET /api/v1/search/keyword`            | 語を含む記事を探す         | 200                             |
 | `GET /healthz`                          | API が動いているか         | 200                             |
 | `GET /readyz`                           | データベースを使える状態か | 200。使えなければ 503           |
 
@@ -35,6 +36,34 @@ curl 'http://localhost:8000/api/v1/articles?category=Backend&author=Sato&sort=ol
 全文ではなく、本文の始めの 200 文字を `excerpt` として返す。`total` は、条件に合う記事の全部の件数である。最後より後ろのページは、エラーではなく空の一覧になる。
 
 `GET /api/v1/articles/facets` は、カテゴリ、著者、公開した年ごとの件数を返す。一覧と同じ絞り込みを付けると、件数に反映する。ただし、同じ種類の絞り込みは数に入れない。「Backend」を選んでいるときの「Frontend」の件数は、Frontend に切り替えたときに一覧に出る件数である。カテゴリのすべてと、選んでいる著者と年は、0 件でも返す。
+
+## キーワード検索
+
+```sh
+curl --get http://localhost:8000/api/v1/search/keyword --data-urlencode 'q=redis キャッシュ'
+```
+
+`q` を空白で区切り、すべての語を題名か本文に含む記事を探す。語の一部だけでも見つかる。大文字と小文字、全角と半角は区別しない。絞り込みとページの指定は、一覧と同じである。
+
+- 題名にすべての語がある記事を先に、その中では新しい順に並べる。
+- 題名も本文も同じ記事は、いちばん新しい 1 件にまとめる。`total` と `facets` の件数も、まとめた後の数である。
+- `same_content` は、同じ内容の記事がほかに何件あるかを、絞り込みに関係なく数えたものである。
+- `highlight` は、題名と、本文の最初に一致した箇所の前後を、一致した部分（`matched` が `true`）とそれ以外に区切ったものである。HTML を返さないので、画面では文字列のまま安全に表示できる。
+
+```json
+{
+  "highlight": {
+    "title": [
+      { "text": "Redis", "matched": true },
+      { "text": " の設計", "matched": false }
+    ],
+    "excerpt": [
+      { "text": "期限を付けて、古いデータを消す。", "matched": false }
+    ]
+  },
+  "same_content": 2
+}
+```
 
 ## 投稿
 
