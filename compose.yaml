@@ -1,0 +1,61 @@
+x-backend: &backend
+  image: tech-insight-backend
+  environment:
+    DATABASE_URL: postgresql+psycopg://techinsight@db/techinsight
+    # URL に含めると、記号の入ったパスワードを書き換えてから渡すことになる
+    PGPASSWORD: ${POSTGRES_PASSWORD:-techinsight}
+
+services:
+  db:
+    image: pgvector/pgvector:0.8.7-pg18
+    environment:
+      POSTGRES_USER: techinsight
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-techinsight}
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      # 初期化の途中だけ動く仮のサーバーは、TCP を受け付けない。それを起動済みと見誤らないようにする
+      test: pg_isready -h 127.0.0.1 -U techinsight
+      interval: 5s
+      start_period: 30s
+      start_interval: 1s
+    restart: on-failure
+
+  # データベースの形を最新にして、終わったら止まる
+  migrate:
+    <<: *backend
+    command: alembic upgrade head
+    depends_on:
+      db: { condition: service_healthy }
+
+  api:
+    <<: *backend
+    build: ./backend
+    ports:
+      - 127.0.0.1:${API_PORT:-8000}:8000
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request as r; r.urlopen('http://127.0.0.1:8000/healthz')"]
+      interval: 10s
+      start_period: 30s
+      start_interval: 1s
+    restart: on-failure
+
+  web:
+    build: ./frontend
+    environment:
+      API_ORIGIN: http://api:8000
+    ports:
+      - 127.0.0.1:${WEB_PORT:-3000}:3000
+    depends_on:
+      api: { condition: service_healthy }
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3000').then((r) => process.exit(r.ok ? 0 : 1))"]
+      interval: 10s
+      start_period: 30s
+      start_interval: 1s
+    restart: on-failure
+
+volumes:
+  db-data:

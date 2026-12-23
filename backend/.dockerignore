@@ -1,0 +1,7 @@
+# イメージに要るものだけを挙げる
+*
+!pyproject.toml
+!uv.lock
+!src
+!migrations
+**/__pycache__
