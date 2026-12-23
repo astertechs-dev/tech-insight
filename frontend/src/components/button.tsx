@@ -18,7 +18,7 @@ export function Button({ look = "plain", square, className = "", ...props }: But
   return (
     <button
       type="button"
-      className={`inline-flex min-h-control items-center justify-center gap-2 rounded-control text-ui font-bold whitespace-nowrap ${square ? "w-control" : "px-3.5"} ${LOOK_CLASSES[look]} ${className}`}
+      className={`inline-flex min-h-control items-center justify-center gap-2 rounded-control text-ui font-bold whitespace-nowrap ${square ? "w-control flex-none" : "px-3.5"} ${LOOK_CLASSES[look]} ${className}`}
       {...props}
     />
   );

@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 
+const width = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth);
 const heading = (page: Page) => page.getByRole("heading", { level: 1 });
 const titles = (page: Page) => page.getByRole("heading", { level: 3 });
 const link = (page: Page, name: string) => page.getByRole("link", { name, exact: true });
@@ -46,7 +47,36 @@ test("幅 320px の画面でも、横にはみ出さない", async ({ page }) =>
   await page.goto("/?page=25");
 
   await expect(page.getByText("25 / 50")).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  expect(await width(page)).toBe(320);
+});
+
+test("カテゴリや著者の名前が長くても、隣の列に重ならず、横にもはみ出さない", async ({ page }) => {
+  await page.route("**/api/v1/articles?*", async (route) => {
+    const response = await route.fetch();
+    const list = await response.json();
+    for (const article of list.items) {
+      article.category = "長いカテゴリ".repeat(8);
+      article.author = "長い著者の名前".repeat(14);
+    }
+    await route.fulfill({ response, json: list });
+  });
+  await page.goto("/");
+  await link(page, "次へ").click();
+  await expect(page.getByText("1,000 件のうち、新しい順に 21〜40 件目")).toBeVisible();
+
+  const row = page.getByRole("listitem").first();
+  const columns = [
+    row.getByText(/^長いカテゴリ/),
+    row.getByText(/^長い著者/),
+    row.getByRole("time"),
+  ];
+  const boxes = await Promise.all(columns.map((column) => column.boundingBox()));
+  const edges = boxes.flatMap((box) => (box ? [box.x, box.x + box.width] : []));
+  expect(edges).toHaveLength(6);
+  expect(edges).toEqual([...edges].sort((a, b) => a - b));
+
+  await page.setViewportSize({ width: 320, height: 640 });
+  expect(await width(page)).toBe(320);
 });
 
 test.describe("JavaScript が動く前", () => {

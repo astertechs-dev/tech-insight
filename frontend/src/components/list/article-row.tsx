@@ -22,7 +22,7 @@ export function ArticleRow({ article }: { article: ArticleSummary }) {
         )}
       </h3>
       <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-data text-ink-faint @3xl:contents">
-        <span>
+        <span className="flex min-w-0">
           <CategoryTag name={article.category} />
         </span>
         <Author name={article.author} />

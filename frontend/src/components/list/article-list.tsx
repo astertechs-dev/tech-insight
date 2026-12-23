@@ -51,7 +51,7 @@ export function ArticleList({ conditions }: { conditions: Conditions }) {
               <SwitchLink
                 href={toHref({ ...conditions, page: lastPageOf(list) })}
                 onClick={returnToTop}
-                className="mt-2 inline-block font-bold underline underline-offset-3"
+                className="inline-flex min-h-control items-center font-bold underline underline-offset-3"
               >
                 最後のページへ
               </SwitchLink>

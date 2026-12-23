@@ -14,9 +14,9 @@ export function Grain({ category, className = "" }: { category: string; classNam
 
 export function CategoryTag({ name }: { name: string }) {
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full py-px pr-2.25 pl-1.75 whitespace-nowrap inset-ring inset-ring-line">
+    <span className="inline-flex max-w-full items-center gap-1.5 rounded-full py-px pr-2.25 pl-1.75 inset-ring inset-ring-line">
       <Grain category={name} className="size-2.25" />
-      {name}
+      <span className="truncate">{name}</span>
     </span>
   );
 }
