@@ -10,24 +10,28 @@ export type Tool = (selected: Selected) => Edit;
 export const heading = prefixWith("## ", /^#{1,6} /);
 export const list = prefixWith("- ", /^[-*+] /);
 export const quote = prefixWith("> ", /^> ?/);
-export const bold = wrapWith("**");
+export const bold: Tool = (selected) => toggle(trim(selected), "**");
 
 /** 1 行の中なら「`」で挟み、改行まで選んでいるか、何もない行なら「```」の行で挟む。 */
 export const code: Tool = (selected) => {
   const { text, start, end } = selected;
   const lines = wholeLines(selected);
   const fence = ["```\n", "\n```"] as const;
+  // 前にある「```」の行が偶数なら、すぐ前のものは、別のコードの終わり
+  const opened = (text.slice(0, lines.start).match(/^```/gm) ?? []).length % 2 === 1;
+  if (opened && isWrapped(lines, ...fence)) return unwrap(lines, ...fence);
   const fenced =
-    text.slice(start, end).includes("\n") ||
-    text.slice(lines.start, lines.end).trim() === "" ||
-    isWrapped(lines, ...fence);
-  return fenced ? wrap(lines, ...fence) : wrap(selected, "`");
+    text.slice(start, end).includes("\n") || text.slice(lines.start, lines.end).trim() === "";
+  return fenced ? wrap(lines, ...fence) : toggle(selected, "`");
 };
+
+/** 画像ではないリンク。行き先の中に、`Go_(言語)` のようなかっこがあってもよい */
+const LINK = /(?<!!)\[([^[\]\n]*)\]\((?:[^()\n]|\([^()\n]*\))*\)/g;
 
 /** 続けて行き先を貼り付けられるように、「url」を選んでおく。文字を選んでいなければ、先に文字を書く。 */
 export const link: Tool = (selected) => {
   const { text, start, end } = trim(selected);
-  const around = [...text.matchAll(/\[([^[\]\n]*)\]\([^()\n]*\)/g)].find(
+  const around = [...text.matchAll(LINK)].find(
     ({ index, 0: linked }) => index < start && end < index + linked.length,
   );
   if (around) {
@@ -45,10 +49,6 @@ export const link: Tool = (selected) => {
   };
 };
 
-function wrapWith(mark: string): Tool {
-  return (selected) => wrap(trim(selected), mark);
-}
-
 /** 両端の空白と改行を除く。印の内側にあると、印として読まれない。 */
 function trim({ text, start, end }: Selected): Selected {
   const rest = text.slice(start, end).trimStart();
@@ -56,20 +56,30 @@ function trim({ text, start, end }: Selected): Selected {
   return { text, start: from, end: from + rest.trimEnd().length };
 }
 
-/** 選んでいるところを、`open` と `close` で挟む。もう挟まれていれば、外す。 */
-function wrap(selected: Selected, open: string, close = open): Edit {
-  const { text, start, end } = selected;
-  const inner = text.slice(start, end);
-  const [from, to] = [start - open.length, end + close.length];
-  return isWrapped(selected, open, close)
-    ? { from, to, insert: inner, start: from, end: from + inner.length }
-    : {
-        from: start,
-        to: end,
-        insert: open + inner + close,
-        start: start + open.length,
-        end: end + open.length,
-      };
+/** 選んでいるところを `mark` で挟む。もう挟まれていれば、外す。 */
+function toggle(selected: Selected, mark: string): Edit {
+  const change = isWrapped(selected, mark, mark) ? unwrap : wrap;
+  return change(selected, mark, mark);
+}
+
+function wrap({ text, start, end }: Selected, open: string, close: string): Edit {
+  return {
+    from: start,
+    to: end,
+    insert: open + text.slice(start, end) + close,
+    start: start + open.length,
+    end: end + open.length,
+  };
+}
+
+function unwrap({ text, start, end }: Selected, open: string, close: string): Edit {
+  return {
+    from: start - open.length,
+    to: end + close.length,
+    insert: text.slice(start, end),
+    start: start - open.length,
+    end: end - open.length,
+  };
 }
 
 function isWrapped({ text, start, end }: Selected, open: string, close: string): boolean {
