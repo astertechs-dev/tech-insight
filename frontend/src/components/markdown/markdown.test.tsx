@@ -144,6 +144,26 @@ test("目次から、本文の見出しへ移れる。URL は変えない", asyn
   expect(window.location.href).toBe(before);
 });
 
+test("「#」と「#top」のリンクでは、記事の先頭へ移る。top という見出しがあれば、そちらへ移る", async () => {
+  const user = userEvent.setup();
+  const article = (heading = "") => (
+    <article>
+      <Markdown text={`[先頭へ](#) [上へ](#top)\n\n${heading}`} />
+    </article>
+  );
+  const { rerender } = render(article());
+
+  await user.click(screen.getByRole("link", { name: "先頭へ" }));
+  expect(screen.getByRole("article")).toHaveFocus();
+  await user.click(document.body);
+  await user.click(screen.getByRole("link", { name: "上へ" }));
+  expect(screen.getByRole("article")).toHaveFocus();
+
+  rerender(article("## Top"));
+  await user.click(screen.getByRole("link", { name: "上へ" }));
+  expect(screen.getByRole("heading", { name: "Top" })).toHaveFocus();
+});
+
 test("見出しの id は、画面の部品の id と重ならない", () => {
   show("## reader");
 

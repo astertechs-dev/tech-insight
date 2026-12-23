@@ -7,12 +7,9 @@ import rehypeSlug from "rehype-slug";
 import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
 import { languageOf } from "@/lib/article";
-import { jump } from "@/lib/jump";
+import { ID_PREFIX, jump } from "@/lib/jump";
 import { CodeBlock } from "./code-block";
 import { startHeadingsFromH2 } from "./headings";
-
-/** 本文の中の id の前に付ける。画面のほかの部品の id と重ならないようにする。脚注には、はじめから付いている */
-const ID_PREFIX = "user-content-";
 
 /** 部品の呼び名は、本文が英語でも日本語なので、本文とは別に `lang` を付ける。 */
 const optionsFor = (language: string): Options => ({
