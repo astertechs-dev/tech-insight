@@ -1,4 +1,4 @@
-import { test as base, type Locator, type Page } from "@playwright/test";
+import { expect, test as base, type Locator, type Page } from "@playwright/test";
 
 type Fixtures = {
   /** 記事を投稿し、その URL を答える。ほかのテストは 1,000 件を前提にしているので、終わったら消す */
@@ -57,3 +57,11 @@ export async function tabTo(page: Page, target: Locator | string) {
   }
   throw new Error(`Tab キーで ${target} まで進めない`);
 }
+
+/** React がその部品を受け持つまで待つ。受け持った要素には、印が付く。 */
+export const untilAlive = (target: Locator) =>
+  expect
+    .poll(() =>
+      target.evaluate((node) => Object.keys(node).some((key) => key.startsWith("__reactProps"))),
+    )
+    .toBe(true);

@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import { deferred } from "@/test/deferred";
 import { expectAccessible } from "./accessibility";
-import { box, link, mode, pathTo, results, tabTo, test, width } from "./support";
+import { box, link, mode, pathTo, results, tabTo, test, untilAlive, width } from "./support";
 
 const reader = (page: Page) => page.getByRole("article");
 const heading = (page: Page) => reader(page).getByRole("heading", { level: 1 });
@@ -214,6 +215,39 @@ test("本文を表示する部品を読み込めなくても、書かれたま�
 
   await expect(reader(page).getByText("In this article")).toBeVisible();
   expect(blocked).toBeGreaterThan(0);
+});
+
+test.describe("サーバーが返した本文は、画面が動き出しても消えない", () => {
+  const text = (page: Page) => reader(page).getByText("In this article");
+  /** 動き出す前に見えていた要素。描き直すと、別の要素に置き換わる */
+  async function firstShown(page: Page, path: string) {
+    await page.goto(path, { waitUntil: "commit" });
+    return (await text(page).elementHandle())!;
+  }
+
+  test("表示する部品が、すぐに届くとき", async ({ page }) => {
+    const first = await firstShown(page, "/articles/940");
+    await untilAlive(text(page));
+    expect(await first.evaluate((node) => node.isConnected)).toBe(true);
+  });
+
+  test("表示する部品が届く前に、隣のページの記事が届くとき", async ({ page }) => {
+    await page.goto("/");
+    const lastOfPage = (await rows(page).last().getAttribute("href"))!;
+    const part = deferred<void>();
+    await page.route("**/*.js", async (route) => {
+      const response = await route.fetch();
+      if ((await response.text()).includes("footnoteBackLabel")) await part.promise;
+      await route.fulfill({ response });
+    });
+
+    const first = await firstShown(page, lastOfPage);
+    await expect(link(page, "次の記事")).toHaveAttribute("href");
+    await expect(text(page)).toBeVisible();
+    part.resolve();
+    await untilAlive(text(page));
+    expect(await first.evaluate((node) => node.isConnected)).toBe(true);
+  });
 });
 
 test.describe("Markdown で書いた記事", () => {

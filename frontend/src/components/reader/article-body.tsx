@@ -1,13 +1,17 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { Component, type ReactNode, useEffect, useState } from "react";
+import { Component, memo, type ReactNode, useEffect, useState } from "react";
 import { languageOf } from "@/lib/article";
 import { isHeavy } from "./heavy";
 
 /** 一覧だけを見る人には要らないので、記事を開いたときに読み込む。 */
+const loadMarkdown = () => import("../markdown/markdown");
 const Markdown = dynamic(
-  () => import("../markdown/markdown").then(({ Markdown }) => Markdown).catch(() => PlainText),
+  () =>
+    loadMarkdown()
+      .then(({ Markdown }) => Markdown)
+      .catch(() => PlainText),
   { loading: Loading },
 );
 
@@ -16,23 +20,43 @@ type ArticleBodyProps = {
   text: string | undefined;
 };
 
-/** 記事の本文。Markdown として組み立てられなければ、書かれたままの文章を見せる。 */
-export function ArticleBody({ text }: ArticleBodyProps) {
-  // サーバーでは、いつまでも `false` のままになる
-  const [loaded, setLoaded] = useState(false);
+/**
+ * 記事の本文。Markdown として組み立てられなければ、書かれたままの文章を見せる。
+ *
+ * 表示する部品が届く前に描き直すと、サーバーが返した本文が消えてしまうので、同じ本文なら描き直さない（`memo`）。
+ */
+export const ArticleBody = memo(function ArticleBody({ text }: ArticleBodyProps) {
   // 本文が届くのを待たずに、表示する部品も読み込み始める
-  useEffect(() => {
-    const done = () => setLoaded(true);
-    import("../markdown/markdown").then(done, done);
-  }, []);
+  useEffect(() => void loadMarkdown().catch(() => {}), []);
 
   if (text === undefined) return <Loading />;
-  if (!loaded && isHeavy(text)) return <PlainText text={text} />;
+  const asWritten = <PlainText text={text} />;
   return (
-    <Fallback key={text} instead={<PlainText text={text} />}>
-      <Markdown text={text} />
+    <Fallback key={text} instead={asWritten}>
+      {isHeavy(text) ? (
+        <InBrowser before={asWritten}>
+          <Markdown text={text} />
+        </InBrowser>
+      ) : (
+        <Markdown text={text} />
+      )}
     </Fallback>
   );
+});
+
+type InBrowserProps = {
+  /** サーバーが見せるもの。ブラウザーでも、表示する部品を読み込むまでは、これを見せる */
+  before: ReactNode;
+  children: ReactNode;
+};
+
+function InBrowser({ before, children }: InBrowserProps) {
+  const [loaded, setLoaded] = useState(false); // サーバーでは、いつまでも `false` のままになる
+  useEffect(() => {
+    const done = () => setLoaded(true);
+    loadMarkdown().then(done, done);
+  }, []);
+  return loaded ? children : before;
 }
 
 function Loading() {
