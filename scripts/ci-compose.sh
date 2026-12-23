@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# まっさらな状態から全サービスを起動し、ブラウザーで画面を開いて確かめる。
+# 開発に使っているデータとポートには触れないように、別の名前とポートで動かす。
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+export COMPOSE_PROJECT_NAME=tech-insight-ci
+export WEB_PORT=13000 API_PORT=18000
+export WEB_ORIGIN=http://localhost:$WEB_PORT
+
+finish() {
+  local status=$?
+  set +e # 記録を取れなくても、片付けは最後までする
+  if ((status != 0)); then
+    docker compose ps --all
+    docker compose logs --no-color >artifacts/compose.log
+    echo "失敗した。記録は artifacts/ にある"
+  fi
+  docker compose down --volumes --timeout 5
+  exit "$status"
+}
+
+# 前回の記録と、途中で止めたときの残りを片付ける
+rm -rf artifacts
+mkdir artifacts
+docker compose down --volumes
+trap finish EXIT
+
+docker compose up --build --wait
+
+(
+  cd frontend
+  npm ci
+  if [[ -z ${CHROMIUM_PATH:-} ]]; then
+    npx playwright install --only-shell chromium
+  fi
+  npx playwright test
+)

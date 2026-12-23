@@ -21,8 +21,11 @@ docker compose up
 Docker のほかに、[uv](https://docs.astral.sh/uv/) と Node.js 26 を使う。
 
 ```sh
-make setup   # 依存パッケージを入れる
-make check   # 静的検査とテストをすべて実行する
+make setup       # 依存パッケージを入れる
+make check       # 静的検査とテストをすべて実行する
+make ci-compose  # 空の状態から全サービスを起動し、ブラウザーで画面を確かめる
 ```
+
+PR を出すと、同じ検査が [CI](.github/workflows/ci.yml) でも動く。
 
 ほかのコマンドは `make` だけで一覧できる。Issue からマージまでの進め方は [CONTRIBUTING.md](CONTRIBUTING.md) にまとめている。

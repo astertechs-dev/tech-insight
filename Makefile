@@ -34,6 +34,20 @@ check-frontend: ## 画面の静的検査とテスト
 	cd frontend && npm run typecheck
 	cd frontend && npm test
 
+.PHONY: ci-backend
+ci-backend: ## CI の backend と同じ検査をする
+	cd backend && uv sync --locked
+	$(MAKE) check-backend
+
+.PHONY: ci-frontend
+ci-frontend: ## CI の frontend と同じ検査をする
+	cd frontend && npm ci
+	$(MAKE) check-frontend
+
+.PHONY: ci-compose
+ci-compose: ## CI の compose と同じく、まっさらな状態から起動して画面を確かめる
+	./scripts/ci-compose.sh
+
 .PHONY: format
 format: ## コードの書き方をそろえる
 	cd backend && uv run ruff check --fix . && uv run ruff format .
