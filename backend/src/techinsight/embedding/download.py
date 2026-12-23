@@ -39,16 +39,14 @@ def download(url: str, path: Path, sha256: str) -> None:
         try:
             with urlopen(url, timeout=TIMEOUT) as response, path.open("wb") as file:  # noqa: S310
                 shutil.copyfileobj(response, file)
+            if _sha256(path) == sha256:
+                return
+            problem = "届いた中身が、取得したいものと違う"
         except (OSError, HTTPException) as error:
-            print(f"取得できなかった: {error}", flush=True)
-            continue
-        if _sha256(path) == sha256:
-            return
-        print("届いた中身が、取得したいものと違う", flush=True)
+            problem = str(error)
+        print(f"取得できなかった: {problem}", flush=True)
 
-    sys.exit(
-        f"{TIMES} 回試したが、{url} を取得できなかった。時間をおいて、もう一度実行してください。"
-    )
+    sys.exit(f"{TIMES} 回試したが、{url} を取得できなかった。最後の原因: {problem}")
 
 
 def _sha256(path: Path) -> str:

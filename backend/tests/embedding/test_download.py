@@ -63,10 +63,10 @@ def test_model_is_downloaded_again_until_it_arrives_intact(source: Source, tmp_p
     assert (tmp_path / "model.onnx").read_bytes() == MODEL
 
 
-def test_model_that_never_arrives_is_named_when_giving_up(source: Source, tmp_path: Path) -> None:
+def test_url_and_cause_are_told_when_giving_up(source: Source, tmp_path: Path) -> None:
     source.answers = [BROKEN] * TIMES
 
-    with pytest.raises(SystemExit, match=source.url):
+    with pytest.raises(SystemExit, match=f"{source.url}.*届いた中身が、取得したいものと違う"):
         download(source.url, tmp_path / "model.onnx", SHA256)
 
     assert source.answers == []
