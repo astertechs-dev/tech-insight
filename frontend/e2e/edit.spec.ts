@@ -1,0 +1,189 @@
+import { type APIRequestContext, expect, type Page } from "@playwright/test";
+import { expectAccessible } from "./accessibility";
+import { heading, link, reader, rows, tabTo, test, top, width } from "./support";
+
+const CONTENT = "新しい版を先に起動する。\n\n30 秒だけ待つ。\n\n古い版を止める。";
+
+const title = (page: Page) => page.getByRole("textbox", { name: "タイトル" });
+const body = (page: Page) => page.getByRole("textbox", { name: "本文" });
+const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+/** ほかの人と同じところを直したことを伝える枠 */
+const panel = (page: Page) => page.getByRole("region", { name: /同じところ/ });
+
+/** ほかの人が、先に保存する。 */
+async function saveByOther(
+  request: APIRequestContext,
+  path: string,
+  changes: { title?: string; content?: string },
+) {
+  const saved = await (await request.get(`/api/v1${path}`)).json();
+  const { title, content, author, category, published_at, version } = saved;
+  const data = { title, content, author, category, published_at, version, ...changes };
+  expect((await request.put(`/api/v1${path}`, { data })).status()).toBe(200);
+}
+
+test("読んでいる記事を直して保存すると、同じ一覧の横に、直した記事が開く", async ({
+  page,
+  post,
+}) => {
+  const path = await post("止めずにリリースする", CONTENT);
+  await page.goto("/?sort=oldest");
+  await link(page, "止めずにリリースする").click();
+  await link(page, "編集").click();
+  await expect(page).toHaveURL(`${path}/edit?sort=oldest`);
+  await expect(page).toHaveTitle("「止めずにリリースする」を編集 | TechInsight");
+  await expect(title(page)).toHaveValue("止めずにリリースする");
+  await expect(body(page)).toHaveValue(CONTENT);
+  await expect(page.getByRole("combobox", { name: "著者" })).toHaveValue("Tanaka");
+  await expect(page.getByRole("radio", { name: "DevOps" })).toBeChecked();
+  await expect(page.getByLabel("公開日時")).toHaveValue("2020-01-01T09:00");
+
+  await title(page).fill("止めずにリリースする: 改訂版");
+  await body(page).fill(CONTENT.replace("30 秒", "**60 秒**"));
+  await button(page, "保存する").click();
+
+  await expect(page).toHaveURL(`${path}?sort=oldest`);
+  await expect(heading(page)).toHaveText("止めずにリリースする: 改訂版");
+  await expect(reader(page).locator("strong")).toHaveText("60 秒");
+  await expect(rows(page).first()).toHaveText("止めずにリリースする: 改訂版");
+});
+
+test("変更は、再読み込みしても残る。取り消しても、元に戻せる", async ({ page, post }) => {
+  const path = await post("題名", CONTENT);
+  await page.goto(`${path}/edit`);
+  await title(page).fill("新しい題名");
+  await page.reload();
+  await expect(title(page)).toHaveValue("新しい題名");
+  await expect(body(page)).toHaveValue(CONTENT);
+
+  await button(page, "変更を取り消す").press("Enter");
+  await expect(title(page)).toHaveValue("題名");
+  await expect(button(page, "取り消した変更を元に戻す")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(title(page)).toHaveValue("新しい題名");
+
+  // 書きかけは、記事ごとに残す
+  const other = await post("ほかの記事", CONTENT);
+  await page.goto(`${other}/edit`);
+  await expect(title(page)).toHaveValue("ほかの記事");
+  await page.goto("/articles/new");
+  await expect(title(page)).toHaveValue("");
+});
+
+test("ほかの人が、違うところを先に直していたら、どちらの変更も残して保存する", async ({
+  page,
+  request,
+  post,
+}) => {
+  const path = await post("題名", CONTENT);
+  await page.goto(`${path}/edit`);
+  await body(page).fill(CONTENT.replace("30 秒", "60 秒"));
+  await saveByOther(request, path, {
+    title: "ほかの人の題名",
+    content: CONTENT.replace("古い版", "前の版"),
+  });
+  await button(page, "保存する").click();
+
+  await expect(heading(page)).toHaveText("ほかの人の題名");
+  await expect(reader(page)).toContainText("60 秒だけ待つ。 前の版を止める。");
+});
+
+test("ほかの人が、同じところを先に直していたら、両方の内容を見て、どうするかを選べる", async ({
+  page,
+  request,
+  post,
+}) => {
+  const path = await post("題名", CONTENT);
+  await page.goto(`${path}/edit`);
+  await title(page).fill("自分の題名");
+  await body(page).fill(CONTENT.replace("30 秒", "60 秒"));
+  await saveByOther(request, path, {
+    title: "ほかの人の題名",
+    content: CONTENT.replace("30 秒だけ", "ログが出てから"),
+  });
+  await button(page, "保存する").press("Enter");
+
+  // まだ保存せずに、違うところを目立たせて見せる。保存のボタンが下にあっても、枠の始めから見える
+  await expect(panel(page)).toBeFocused();
+  await expect(panel(page).getByRole("heading", { level: 2 })).toBeInViewport({ ratio: 1 });
+  await expect(panel(page).getByRole("heading", { level: 3 })).toHaveText([
+    "タイトル",
+    "本文の 3 行目",
+  ]);
+  const theirs = panel(page).getByRole("group", { name: "今の記事" });
+  const mine = panel(page).getByRole("group", { name: "あなたの変更" });
+  await expect(theirs).toHaveText(["ほかの人の題名", "ログが出てから待つ。"]);
+  await expect(mine).toHaveText(["自分の題名", "60 秒だけ待つ。"]);
+  await expect(theirs.nth(1).locator("mark")).toHaveText(["ログが出てから"]);
+  await expect(mine.nth(1).locator("mark")).toHaveText(["60 秒だけ"]);
+  expect((await (await request.get(`/api/v1${path}`)).json()).version).toBe(2);
+
+  // キーボードだけで選べる。選んだものは、欄に入る
+  await tabTo(page, panel(page).getByRole("button", { name: "今の記事に合わせる" }).nth(1));
+  await page.keyboard.press("Enter");
+  await expect(title(page)).toHaveValue("ほかの人の題名");
+  await tabTo(page, button(page, "両方を残す"));
+  await page.keyboard.press("Enter");
+  await expect(panel(page)).toHaveCount(0);
+  await expect(body(page)).toHaveValue(
+    CONTENT.replace("30 秒だけ待つ。", "ログが出てから待つ。\n60 秒だけ待つ。"),
+  );
+
+  await button(page, "保存する").click();
+  await expect(heading(page)).toHaveText("ほかの人の題名");
+  await expect(reader(page)).toContainText("ログが出てから待つ。 60 秒だけ待つ。");
+});
+
+test("狭い画面でも、横にはみ出さずに、編集して、両方の内容を見比べられる", async ({
+  page,
+  request,
+  post,
+}) => {
+  const path = await post("題名", CONTENT);
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto(path);
+  expect(await width(page)).toBe(320);
+  await link(page, "編集").click();
+  await body(page).fill(CONTENT.replace("30 秒だけ待つ。", "a".repeat(100)));
+  await saveByOther(request, path, { content: CONTENT.replace("30 秒", "60 秒") });
+  await button(page, "保存する").click();
+
+  await expect(panel(page)).toBeFocused();
+  await expect(panel(page).getByRole("heading", { level: 2 })).toBeInViewport({ ratio: 1 });
+  const theirs = panel(page).getByRole("group", { name: "今の記事" });
+  const mine = panel(page).getByRole("group", { name: "あなたの変更" });
+  expect(await top(theirs)).toBeLessThan(await top(mine)); // 上下に並ぶ
+  expect(await width(page)).toBe(320);
+  await expectAccessible(page);
+
+  // 文字を 2 倍に拡大しても、はみ出さない
+  await page.addStyleTag({ content: "html { font-size: 200% }" });
+  expect(await width(page)).toBe(320);
+  await button(page, "上書きして保存する").click();
+  await expect(reader(page)).toContainText("a".repeat(100));
+  expect(await width(page)).toBe(320);
+});
+
+test("キーボードだけで、記事から編集の画面へ移り、保存して戻れる", async ({ page, post }) => {
+  await page.goto(await post("題名", CONTENT));
+  await tabTo(page, link(page, "編集"));
+  await page.keyboard.press("Enter");
+  await expect(title(page)).toBeEditable();
+  await tabTo(page, title(page));
+  await page.keyboard.press("End");
+  await page.keyboard.type("の続き");
+  await page.keyboard.press("Enter"); // ここでは、まだ保存しない
+  await tabTo(page, button(page, "保存する"));
+  await page.keyboard.press("Enter");
+
+  await expect(heading(page)).toHaveText("題名の続き");
+});
+
+for (const id of ["999999999", "abc"]) {
+  test(`記事のない URL（/articles/${id}/edit）を開くと、404 で伝える`, async ({ page }) => {
+    const response = await page.goto(`/articles/${id}/edit`);
+
+    expect(response?.status()).toBe(404);
+    await expect(page.getByRole("heading", { name: "このページはありません" })).toBeVisible();
+  });
+}

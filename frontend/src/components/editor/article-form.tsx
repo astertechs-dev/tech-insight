@@ -12,10 +12,11 @@ import { TitleField } from "./title-field";
 const ACTIONS = {
   publish: ["公開する", "公開しています…"],
   save: ["保存する", "保存しています…"],
+  overwrite: ["上書きして保存する", "保存しています…"],
 } as const;
 
 type ArticleFormProps = {
-  /** 新しい記事を公開するか、公開した記事への変更を保存するか */
+  /** 新しい記事を公開するか、公開した記事への変更を保存するか。`overwrite` は、ほかの人の変更を上書きする */
   action: keyof typeof ACTIONS;
   draft: Draft;
   /** 書いたものを、画面に映せるようになったか。それまでに書くと消えるので、書けないようにする */

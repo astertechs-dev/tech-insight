@@ -1,5 +1,6 @@
 import { CircleAlert } from "lucide-react";
 import type { ReactNode } from "react";
+import { KeepPlace } from "../keep-place";
 
 type EditorHeadProps = {
   name: string;
@@ -26,7 +27,7 @@ export function EditorHead({ name, note, saved, children }: EditorHeadProps) {
           </p>
         )}
       </div>
-      <div className="flex flex-wrap gap-2">{children}</div>
+      <KeepPlace className="flex flex-wrap gap-2">{children}</KeepPlace>
     </div>
   );
 }

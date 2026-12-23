@@ -1,0 +1,380 @@
+import { focusManager } from "@tanstack/react-query";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { articleQuery } from "@/lib/api/queries";
+import type { ArticleDetail, ArticleUpdate } from "@/lib/api/schema";
+import { DraftStore } from "@/lib/draft";
+import { deferred } from "@/test/deferred";
+import { renderInApp } from "@/test/render";
+import { EditArticle } from "./edit-article";
+
+const router = vi.hoisted(() => ({ replace: vi.fn() }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => router,
+  useSearchParams: () => new URLSearchParams("category=DevOps"),
+}));
+
+const CONTENT = "はじめに\n\n準備をする。\n\n切り替える。";
+const WRITTEN = {
+  title: "題名",
+  content: CONTENT,
+  author: "Sato",
+  category: "DevOps",
+  published_at: "2026-01-31T00:00:30Z",
+};
+
+/** API の先にある記事 */
+let article: ArticleDetail;
+
+const get = vi.fn<() => Response | Promise<Response>>();
+const put = vi.fn<(update: ArticleUpdate) => Response | Promise<Response>>();
+
+/** ほかの人が、先に保存する。 */
+function saveByOther(changes: Partial<ArticleDetail>) {
+  article = { ...article, ...changes, version: article.version + 1 };
+}
+
+/** 本物の API と同じように、読み込んだ後に更新されていれば断る。 */
+function save({ version, ...changes }: ArticleUpdate): Response {
+  if (version !== article.version) {
+    return refuse(409, "article-conflict", "読み込んだ後に、この記事が更新されています");
+  }
+  saveByOther(changes);
+  return Response.json(article);
+}
+
+function refuse(status: number, type: string, title: string, errors: object[] = []) {
+  return Response.json({ type: `/problems/${type}`, title, detail: "", errors }, { status });
+}
+
+beforeEach(() => {
+  localStorage.clear();
+  router.replace.mockClear();
+  article = {
+    ...WRITTEN,
+    id: 7,
+    created_at: "2026-01-31T00:00:30Z",
+    updated_at: "2026-01-31T00:00:30Z",
+    version: 1,
+  };
+  get.mockReset().mockImplementation(() => Response.json(article));
+  put.mockReset().mockImplementation(save);
+  vi.stubGlobal("fetch", async (request: Request) => {
+    if (request.method === "PUT") return put(await request.json());
+    if (new URL(request.url).pathname === "/api/v1/articles/7") return get();
+    const categories = ["Backend", "DevOps"].map((name) => ({ name, count: 1 }));
+    return Response.json({ categories, authors: [], years: [] });
+  });
+});
+afterEach(() => focusManager.setFocused(undefined));
+
+const title = () => screen.getByRole("textbox", { name: "タイトル" });
+const body = () => screen.getByRole("textbox", { name: "本文" });
+const button = (name: string | RegExp) => screen.getByRole("button", { name });
+const write = (field: HTMLElement, value: string) => fireEvent.change(field, { target: { value } });
+
+/** ほかの人と同じところを直したことを伝える枠 */
+const panel = () => screen.queryByRole("region", { name: /同じところ/ });
+const comparison = (name: string) =>
+  within(within(panel()!).getByRole("heading", { name }).closest("li")!);
+
+const current = (name: string) => comparison(name).getByRole("group", { name: "今の記事" });
+const mine = (name: string) => comparison(name).getByRole("group", { name: "あなたの変更" });
+
+/** ブラウザーに残っている変更 */
+const kept = () => new DraftStore("7").read().written?.draft;
+
+async function open() {
+  const rendered = renderInApp(<EditArticle id={7} />);
+  await waitFor(() => expect(title()).toBeEnabled());
+  return { user: userEvent.setup(), ...rendered };
+}
+
+const returned = () =>
+  waitFor(() =>
+    expect(router.replace).toHaveBeenCalledExactlyOnceWith("/articles/7?category=DevOps"),
+  );
+
+describe("EditArticle", () => {
+  it("今の内容から書き始め、変えたところだけを変えて保存し、同じ一覧の記事に戻る", async () => {
+    const { user, client } = await open();
+    expect(title()).toHaveValue("題名");
+    expect(body()).toHaveValue(CONTENT);
+    expect(screen.getByRole("combobox", { name: "著者" })).toHaveValue("Sato");
+    expect(await screen.findByRole("radio", { name: "DevOps" })).toBeChecked();
+    expect(screen.getByLabelText("公開日時")).toHaveValue("2026-01-31T09:00");
+    expect(document.body).toHaveFocus(); // どこから直すかは分からないので、移らない
+
+    write(title(), "新しい題名");
+    expect(kept()).toMatchObject({ title: "新しい題名" });
+    get.mockReturnValue(new Promise(() => {}));
+    await user.click(button("保存する"));
+    await returned();
+    expect(put).toHaveBeenCalledExactlyOnceWith({ ...WRITTEN, title: "新しい題名", version: 1 });
+    expect(client.getQueryData(articleQuery(7).queryKey)).toEqual(article); // 受け取り直さなくても見える
+    expect(localStorage).toHaveLength(0);
+  });
+
+  it("変えたところがなければ、送らずに記事へ戻る", async () => {
+    const { user } = await open();
+    write(title(), "新しい題名");
+    write(title(), "題名");
+    expect(kept()).toBeUndefined();
+
+    await user.click(button("保存する"));
+    await returned();
+    expect(put).not.toHaveBeenCalled();
+  });
+
+  it("変更を取り消すと、今の記事の内容に戻る。取り消した後でも、元に戻せる", async () => {
+    const { user } = await open();
+    expect(screen.queryByRole("button", { name: /取り消/ })).not.toBeInTheDocument();
+
+    write(title(), "新しい題名");
+    await user.click(button("変更を取り消す"));
+    expect(title()).toHaveValue("題名");
+    await user.click(button("取り消した変更を元に戻す"));
+    expect(title()).toHaveValue("新しい題名");
+    expect(button("変更を取り消す")).toHaveFocus();
+  });
+
+  it("記事を受け取れなければ、理由を伝え、やり直せる。書きかけは、消えずに待つ", async () => {
+    get.mockImplementationOnce(() =>
+      refuse(503, "database-unavailable", "データベースが応答しません"),
+    );
+    const draft = { ...WRITTEN, published_at: "2026-01-31T09:00" };
+    new DraftStore("7").write({ draft: { ...draft, title: "書きかけの題名" }, base: draft });
+    renderInApp(<EditArticle id={7} />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("データベースが応答しません");
+    expect(panel()).not.toBeInTheDocument();
+    fireEvent.click(button("もう一度試す"));
+    expect(await screen.findByRole("textbox", { name: "タイトル" })).toHaveValue("書きかけの題名");
+  });
+
+  it("断られたら、理由を伝え、書いたものを残す", async () => {
+    put.mockImplementation(() =>
+      refuse(422, "invalid-input", "だめです", [{ field: "title", message: "長すぎます" }]),
+    );
+    const { user } = await open();
+    write(title(), "長い題名");
+    await user.click(button("保存する"));
+
+    await waitFor(() => expect(title()).toHaveFocus());
+    expect(title()).toHaveAccessibleDescription("長すぎます");
+    expect(kept()).toMatchObject({ title: "長い題名" });
+  });
+
+  it("返事だけが失われていたら、もう一度押したときに、送り直さずに記事へ戻る", async () => {
+    put.mockImplementation((update) => {
+      save(update);
+      throw new TypeError("Failed to fetch");
+    });
+    const { user } = await open();
+    write(title(), "新しい題名");
+    await user.click(button("保存する"));
+    await screen.findByRole("alert");
+    await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
+
+    await user.click(button("保存する"));
+    await returned();
+    expect(put).toHaveBeenCalledTimes(1);
+  });
+
+  it("書いている間は、画面に戻ってきても、記事を受け取り直さない", async () => {
+    const { client } = await open();
+    const comeBack = async () => {
+      await client.invalidateQueries({ refetchType: "none" });
+      await act(async () => {
+        focusManager.setFocused(false);
+        focusManager.setFocused(true);
+      });
+    };
+    await comeBack();
+    await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
+
+    write(title(), "新しい題名");
+    await comeBack();
+    expect(get).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("ほかの人が先に保存していたとき", () => {
+  /** 本文の「準備をする。」を、`mine` に書き換えてある画面 */
+  async function openEdited(mine = "支度をする。") {
+    const opened = await open();
+    write(body(), CONTENT.replace("準備をする。", mine));
+    return opened;
+  }
+
+  it("違うところの変更なら、どちらも残して保存する", async () => {
+    const { user } = await openEdited();
+    saveByOther({ title: "ほかの人の題名", content: CONTENT.replace("切り替える", "入れ替える") });
+    const answer = deferred<void>();
+    put.mockImplementationOnce(save).mockImplementationOnce(async (update) => {
+      await answer.promise;
+      return save(update);
+    });
+    await user.click(button("保存する"));
+
+    await waitFor(() => expect(put).toHaveBeenCalledTimes(2));
+    expect(title()).toHaveValue("題名"); // 記事が開くまでは、見えているものを変えない
+    answer.resolve();
+    await returned();
+    expect(article).toMatchObject({
+      title: "ほかの人の題名",
+      content: "はじめに\n\n支度をする。\n\n入れ替える。",
+      published_at: WRITTEN.published_at,
+    });
+  });
+
+  it("同じところなら、保存せずに、両方の内容を見せる。上書きして保存することもできる", async () => {
+    const { user } = await openEdited();
+    saveByOther({ content: CONTENT.replace("準備をする。", "用意をする。") });
+    await user.click(button("保存する"));
+
+    await waitFor(() => expect(panel()).toHaveFocus());
+    expect(put).toHaveBeenCalledTimes(1);
+    expect(current("本文の 3 行目")).toHaveTextContent("用意をする。");
+    expect(mine("本文の 3 行目")).toHaveTextContent("支度をする。");
+    expect(body()).toHaveValue(CONTENT.replace("準備", "支度"));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    await user.click(button("上書きして保存する"));
+    await returned();
+    expect(article.content).toBe(CONTENT.replace("準備", "支度"));
+  });
+
+  it("上書きするのは、見せた内容だけにする", async () => {
+    const { user } = await openEdited();
+    saveByOther({ content: CONTENT.replace("準備", "用意") });
+    await user.click(button("保存する"));
+    await waitFor(() => expect(panel()).toHaveFocus());
+
+    // 見せた後で、また同じところと、違うところが変わった
+    saveByOther({ content: CONTENT.replace("準備", "段取り").replace("切り替える", "入れ替える") });
+    await user.click(button("上書きして保存する"));
+    await waitFor(() => expect(current("本文の 3 行目")).toHaveTextContent("段取りをする。"));
+    expect(panel()).toHaveFocus();
+    expect(put).toHaveBeenCalledTimes(2);
+
+    saveByOther({ title: "ほかの人の題名" });
+    await user.click(button("上書きして保存する"));
+    await returned();
+    expect(article).toMatchObject({
+      title: "ほかの人の題名",
+      content: "はじめに\n\n支度をする。\n\n入れ替える。",
+    });
+  });
+
+  it("合わせた後に続きを書いて、離れても、ほかの人の変更は、自分が直したことにはならない", async () => {
+    const { user, unmount } = await openEdited();
+    saveByOther({ content: CONTENT.replace("準備", "用意").replace("切り替える", "入れ替える") });
+    await user.click(button("保存する"));
+    await waitFor(() => expect(panel()).toHaveFocus());
+    write(title(), "自分の題名");
+    unmount();
+    saveByOther({ content: article.content.replace("入れ替える", "差し替える") });
+
+    await open();
+    expect(within(panel()!).getAllByRole("listitem")).toHaveLength(1);
+    expect(title()).toHaveValue("自分の題名");
+    expect(body()).toHaveValue("はじめに\n\n支度をする。\n\n差し替える。");
+  });
+
+  it("1 か所ずつ、今の記事に合わせるか、両方を残すかを選べる。選ぶ前にも戻せる", async () => {
+    const { user } = await openEdited();
+    write(title(), "自分の題名");
+    saveByOther({ title: "ほかの人の題名", content: CONTENT.replace("準備", "用意") });
+    await user.click(button("保存する"));
+    await waitFor(() => expect(panel()).toHaveFocus());
+
+    await user.click(comparison("タイトル").getByRole("button", { name: "今の記事に合わせる" }));
+    expect(title()).toHaveValue("ほかの人の題名");
+    expect(panel()!.parentElement).toHaveFocus();
+    expect(mine("本文の 3 行目")).toBeVisible();
+    expect(within(panel()!).queryByRole("heading", { name: "タイトル" })).not.toBeInTheDocument();
+
+    await user.click(button("合わせる前に戻す"));
+    expect(title()).toHaveValue("自分の題名");
+    expect(button("変更を取り消す").parentElement).toHaveFocus();
+
+    await user.click(comparison("本文の 3 行目").getByRole("button", { name: "両方を残す" }));
+    expect(body()).toHaveValue(CONTENT.replace("準備をする。", "用意をする。\n支度をする。"));
+    expect(comparison("タイトル").queryByRole("button", { name: "両方を残す" })).toBeNull();
+
+    await user.click(button("上書きして保存する"));
+    await returned();
+    expect(article).toMatchObject({
+      title: "自分の題名",
+      content: CONTENT.replace("準備をする。", "用意をする。\n支度をする。"),
+    });
+  });
+
+  it("すべて今の記事に合わせると、変更がなくなる。元に戻すと、また選べる", async () => {
+    const { user } = await openEdited();
+    write(title(), "自分の題名");
+    saveByOther({ title: "ほかの人の題名", content: CONTENT.replace("準備", "用意") });
+    await user.click(button("保存する"));
+    await waitFor(() => expect(panel()).toHaveFocus());
+
+    await user.click(button("すべて今の記事に合わせる"));
+    expect(panel()).not.toBeInTheDocument();
+    expect(title()).toHaveValue("ほかの人の題名");
+    expect(body()).toHaveValue(article.content);
+    expect(button("保存する")).toBeEnabled();
+
+    await user.click(button("取り消した変更を元に戻す"));
+    expect(mine("タイトル")).toHaveTextContent("自分の題名");
+    expect(title()).toHaveValue("自分の題名");
+  });
+
+  it("書きかけを残して離れている間に変わっていたら、開いたときに両方の内容を見せる", async () => {
+    const { unmount } = await openEdited();
+    unmount();
+    saveByOther({ content: CONTENT.replace("準備", "用意").replace("切り替える", "入れ替える") });
+
+    await open();
+    expect(current("本文の 3 行目")).toHaveTextContent("用意をする。");
+    expect(body()).toHaveValue("はじめに\n\n支度をする。\n\n入れ替える。");
+  });
+
+  it("ほかの人が消したところは、「（なし）」と見せる", async () => {
+    const { user } = await openEdited();
+    saveByOther({ content: CONTENT.replace("準備をする。\n\n", "") });
+    await user.click(button("保存する"));
+    await waitFor(() => expect(panel()).toHaveFocus());
+
+    expect(current("本文の 3 行目")).toHaveTextContent(/^（なし）$/);
+    expect(mine("本文の 3 行目")).toHaveTextContent(/^支度をする。$/);
+  });
+
+  it("ぶつかったところが多ければ、始めの 20 か所を並べ、残りは数で伝える", async () => {
+    const paragraphs = (name: string) =>
+      Array.from({ length: 25 }, (_, i) => `${name} ${i}`).join("\n\n");
+    article.content = paragraphs("段落");
+    const { user } = await open();
+    write(body(), paragraphs("自分の段落"));
+    saveByOther({ content: paragraphs("ほかの人の段落") });
+    await user.click(button("保存する"));
+    await waitFor(() => expect(panel()).toHaveFocus());
+
+    expect(panel()).toHaveTextContent("下の 25 か所を、あなたの変更で上書きします");
+    expect(within(panel()!).getAllByRole("listitem")).toHaveLength(20);
+    expect(panel()).toHaveTextContent("このほかに 5 か所");
+    await user.click(button("すべて今の記事に合わせる"));
+    expect(body()).toHaveValue(article.content);
+  });
+
+  it("日時は、読みやすい形で見せる", async () => {
+    const { user } = await open();
+    write(screen.getByLabelText("公開日時"), "2026-02-01T10:00");
+    saveByOther({ published_at: "2026-02-02T03:30:00Z" });
+    await user.click(button("保存する"));
+    await waitFor(() => expect(panel()).toHaveFocus());
+
+    expect(current("公開日時")).toHaveTextContent(/^2026-02-02 12:30$/);
+    expect(mine("公開日時")).toHaveTextContent(/^2026-02-01 10:00$/);
+  });
+});

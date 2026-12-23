@@ -1,0 +1,141 @@
+"use client";
+
+import { useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useState } from "react";
+import { type ApiError, isConflict } from "@/lib/api/error";
+import { putArticle } from "@/lib/api/mutations";
+import { articleQuery } from "@/lib/api/queries";
+import type { ArticleDetail } from "@/lib/api/schema";
+import { hrefWith, parseConditions } from "@/lib/conditions";
+import { type Draft, draftOf, EMPTY_DRAFT, isSame, toUpdate } from "@/lib/draft";
+import { merge, settle } from "@/lib/merge";
+import { Answer, useAnswer } from "../answer";
+import { Button, BUTTON_CLASSES, LOOK_CLASSES } from "../button";
+import { useDraft } from "../draft-provider";
+import { KeepPlace } from "../keep-place";
+import { Main } from "../main";
+import { PageTitle } from "../page-title";
+import { ArticleForm } from "./article-form";
+import { Clashes } from "./clashes";
+import { EditorHead } from "./editor-head";
+
+/** 公開した記事を編集する画面。 */
+export function EditArticle({ id }: { id: number }) {
+  const { store, writing } = useDraft(String(id));
+  const { written, replaced, saved, sending, refusal, published, watched } = writing;
+  const router = useRouter();
+  const client = useQueryClient();
+  const conditions = parseConditions(Object.fromEntries(useSearchParams()));
+  const back = hrefWith(conditions, { article: id });
+
+  // ほかの人の更新は、保存するときに確かめる。書いている間に取り込むと、カーソルの場所が変わってしまう
+  const query = {
+    ...articleQuery(id),
+    refetchOnWindowFocus: !written,
+    refetchOnReconnect: !written,
+  };
+  const { data: latest } = useAnswer(query);
+  // 送ってから記事が開くまでは、受け取り直しても、画面に出ているものを変えない
+  const [article, setArticle] = useState(latest);
+  if (article !== latest && !sending) setArticle(latest);
+
+  // 記事が届くまでは、書き始めたときから変わっていないものとする
+  const current = article ? draftOf(article) : (written?.base ?? EMPTY_DRAFT);
+  const merged = merge(written?.draft ?? current, written?.base ?? current, current);
+  const { draft, clashes } = merged;
+  const changed = !isSame(draft, current);
+
+  useEffect(() => {
+    if (published) router.replace(back);
+  }, [published, router, back]);
+
+  function change(changes: Partial<Draft>) {
+    const next = { ...draft, ...changes };
+    store.write(isSame(next, current) ? undefined : { draft: next, base: merged.base });
+  }
+
+  function save() {
+    // 見せたところは、上書きすると決めて押している。同じ内容とは、もうぶつからないものとする
+    const { draft, base } = settle(merged, clashes, ({ mine }) => mine);
+    void store.publish(draft, async () => {
+      try {
+        await send(draft, article!);
+      } catch (error) {
+        if (!isConflict(error as ApiError)) throw error;
+        const latest = await client.fetchQuery({ ...articleQuery(id), staleTime: 0 });
+        const again = merge(draft, base, draftOf(latest));
+        if (again.clashes.length) return undefined;
+        await send(again.draft, latest);
+      } finally {
+        void client.invalidateQueries();
+      }
+      return id;
+    });
+  }
+
+  async function send(draft: Draft, article: ArticleDetail) {
+    if (isSame(draft, draftOf(article))) return;
+    const saved = await putArticle(id, toUpdate(draft, article));
+    client.setQueryData(articleQuery(id).queryKey, saved);
+  }
+
+  return (
+    <Main shape="writing">
+      <PageTitle name={article ? `「${article.title}」を編集` : "記事を編集"} />
+      <EditorHead
+        name="記事を編集"
+        note={
+          changed
+            ? "保存していない変更があります。このブラウザーに残っています。"
+            : "書きかけは、このブラウザーに自動で残ります。"
+        }
+        saved={saved}
+      >
+        {changed && replaced && (
+          <Button onClick={() => store.write(replaced)} aria-disabled={sending}>
+            合わせる前に戻す
+          </Button>
+        )}
+        {changed ? (
+          <Button onClick={() => store.replace()} aria-disabled={sending}>
+            変更を取り消す
+          </Button>
+        ) : (
+          replaced && (
+            <Button onClick={() => store.write(replaced)} aria-disabled={sending}>
+              取り消した変更を元に戻す
+            </Button>
+          )
+        )}
+        <Link href={back} className={`${BUTTON_CLASSES} ${LOOK_CLASSES.plain} px-3.5`}>
+          記事に戻る
+        </Link>
+      </EditorHead>
+      <KeepPlace>
+        {clashes.length > 0 && (
+          <Clashes
+            key={article?.version}
+            clashes={clashes}
+            locked={sending}
+            onSettle={(settled, choose) => store.replace(settle(merged, settled, choose))}
+          />
+        )}
+      </KeepPlace>
+      <Answer query={query}>
+        {() => (
+          <ArticleForm
+            action={clashes.length ? "overwrite" : "save"}
+            draft={draft}
+            ready={watched && article !== undefined}
+            onChange={change}
+            refusal={refusal}
+            sending={sending}
+            onSubmit={save}
+          />
+        )}
+      </Answer>
+    </Main>
+  );
+}
