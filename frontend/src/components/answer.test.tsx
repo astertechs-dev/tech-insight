@@ -131,20 +131,22 @@ describe("Answer", () => {
     expect(screen.queryByText("前のもの")).not.toBeInTheDocument();
   });
 
-  it("受け取れなかったあとで、ほかのことを尋ねても、それより前のものには戻さない", async () => {
+  it("受け取れなかったあとで、ほかのことを尋ねたら、それより前のものにも、失敗にも戻さない", async () => {
     ask
       .mockResolvedValueOnce("前のもの")
       .mockRejectedValueOnce(unreachable)
+      .mockReturnValueOnce(deferred<string>().promise)
       .mockReturnValueOnce(deferred<string>().promise);
     const { move } = renderPage();
     await screen.findByText("前のもの");
     move(2);
     await screen.findByRole("alert");
 
-    move(3);
-
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    expect(screen.getByText("読み込み中")).toBeVisible();
+    for (const number of [3, 2]) {
+      move(number);
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      expect(screen.getByText("読み込み中")).toBeVisible();
+    }
   });
 
   it("一度受け取れなかったものをもう一度尋ねると、結果が出るまで、前の失敗は見せない", async () => {

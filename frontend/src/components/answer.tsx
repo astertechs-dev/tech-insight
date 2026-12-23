@@ -18,20 +18,23 @@ type Query<T, K extends QueryKey> = UseQueryOptions<T, ApiError, T, K>;
 export function useAnswer<T, K extends QueryKey>(query: Query<T, K>) {
   const { data, error, isFetching, refetch } = useQuery(query);
 
-  // React Query の keepPreviousData に任せると、失敗を見せたあとで、それより前のものに戻ってしまう
-  const received = data !== undefined;
-  const latest = { asked: hashKey(query.queryKey), data, failure: received ? null : error };
+  const failure = data === undefined ? error : null;
+  const latest = { asked: hashKey(query.queryKey), data, failure };
   const [shown, setShown] = useState(latest);
-  const waiting = latest.asked !== shown.asked;
-  if (received ? waiting || data !== shown.data : error && error !== shown.failure) {
-    setShown(latest);
-  }
+  const moved = latest.asked !== shown.asked;
+
+  // 待つ間は、前に見せたものを残す。ただし、失敗を見せたあとで、ほかのことを尋ねたら残さない。
+  // React Query の keepPreviousData に任せると、失敗より前のものに戻ってしまう
+  const waiting = data === undefined && !failure;
+  const keep = waiting && !(moved && shown.failure);
+  const same = !moved && data === shown.data && failure === shown.failure;
+  if (!keep && !same) setShown(latest);
 
   return {
     data: shown.data,
     /** 次のものが届くまで、前のものを見せているか */
-    outdated: waiting && shown.data !== undefined,
-    failure: waiting ? null : shown.failure,
+    outdated: moved && shown.data !== undefined,
+    failure: shown.failure,
     asking: isFetching,
     askAgain: () => void refetch(),
   };
