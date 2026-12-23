@@ -1,14 +1,15 @@
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { Ranking } from "@/lib/api/queries";
 import { parseConditions } from "@/lib/conditions";
+import { renderInApp } from "@/test/render";
 import { semanticResults } from "@/test/semantic-results";
 import { Verdict } from "./verdict";
 
 function renderVerdict(results: Parameters<typeof semanticResults>[0], params = {}) {
   const conditions = parseConditions({ q: "止めたくない", ...params });
   const ranking: Ranking = { kind: "ranking", conditions, ...semanticResults(results) };
-  render(<Verdict ranking={ranking} conditions={conditions} />);
+  renderInApp(<Verdict ranking={ranking} conditions={conditions} />);
 }
 
 describe("Verdict", () => {

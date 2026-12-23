@@ -1,6 +1,7 @@
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { renderInApp } from "@/test/render";
 import { FilterMenu } from "./filter-menu";
 import type { Option } from "./options";
 
@@ -16,7 +17,7 @@ afterEach(() => window.history.replaceState(null, "", "/"));
 
 describe("開いた FilterMenu", () => {
   beforeEach(async () => {
-    render(
+    renderInApp(
       <div tabIndex={-1}>
         <FilterMenu label="著者" options={options} />
         <button>外側</button>
@@ -73,7 +74,7 @@ describe("件数を表す棒", () => {
     const options = counts.map((count, i) => {
       return { name: `${i}`, count, chosen: false, href: `/?author=${i}` };
     });
-    const { container } = render(<FilterMenu label="著者" options={options} />);
+    const { container } = renderInApp(<FilterMenu label="著者" options={options} />);
     const bars = container.querySelectorAll<HTMLElement>("[style]");
     return [...bars].map((bar) => bar.style.width);
   };

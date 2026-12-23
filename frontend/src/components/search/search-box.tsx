@@ -4,7 +4,7 @@ import { Search, X } from "lucide-react";
 import { type FormEvent, useEffect, useRef } from "react";
 import { type Conditions, hrefWith, QUESTION_MAX_LENGTH } from "@/lib/conditions";
 import { Button } from "../button";
-import { SwitchLink, switchTo } from "../switch-link";
+import { SwitchLink, useSwitchTo } from "../switch-link";
 
 type SearchBoxProps = {
   conditions: Conditions;
@@ -16,6 +16,7 @@ type SearchBoxProps = {
 
 /** 質問を文章で書く欄。JavaScript が動く前でも、普通のフォームとして送れる。 */
 export function SearchBox({ conditions, compact, onAsk }: SearchBoxProps) {
+  const switchTo = useSwitchTo();
   const input = useRef<HTMLInputElement>(null);
   const { q = "", category, author, year } = conditions;
 

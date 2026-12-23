@@ -1,8 +1,9 @@
-import { render, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ArticleFacets } from "@/lib/api/schema";
 import { type Conditions, parseConditions } from "@/lib/conditions";
+import { renderInApp } from "@/test/render";
 import { CategoryStrip } from "./category-strip";
 import { FilterBar } from "./filter-bar";
 
@@ -34,7 +35,7 @@ function filters(facets: ArticleFacets, conditions: Conditions) {
 }
 
 function renderFilters(chosen: Partial<Conditions> = {}, shown = facets) {
-  const { rerender } = render(filters(shown, { sort: "newest", page: 1, ...chosen }));
+  const { rerender } = renderInApp(filters(shown, { sort: "newest", page: 1, ...chosen }));
 
   /** 変わった URL の条件と、新しく受け取った件数で描き直す。 */
   function redraw(shown = facets) {

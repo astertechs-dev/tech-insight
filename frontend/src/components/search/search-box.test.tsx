@@ -1,7 +1,8 @@
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { parseConditions } from "@/lib/conditions";
+import { renderInApp } from "@/test/render";
 import { SearchBox } from "./search-box";
 
 afterEach(() => window.history.replaceState(null, "", "/"));
@@ -18,7 +19,7 @@ function renderBox(url: string) {
     />
   );
   window.history.replaceState(null, "", url);
-  const { rerender } = render(box());
+  const { rerender } = renderInApp(box());
 
   /** URL を変えて、実際の画面と同じように描き直す。 */
   function open(url: string) {
