@@ -1,9 +1,8 @@
 import { expect, type Page, test } from "@playwright/test";
+import { link, tabTo, width } from "./support";
 
-const width = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth);
 const heading = (page: Page) => page.getByRole("heading", { level: 1 });
 const titles = (page: Page) => page.getByRole("heading", { level: 3 });
-const link = (page: Page, name: string) => page.getByRole("link", { name, exact: true });
 
 test("並べ替えとページは URL に残り、再読み込みでも「戻る」でも同じ一覧になる", async ({
   page,
@@ -64,7 +63,10 @@ test("カテゴリや著者の名前が長くても、隣の列に重ならず�
   await link(page, "次へ").click();
   await expect(page.getByText("1,000 件のうち、新しい順に 21〜40 件目")).toBeVisible();
 
-  const row = page.getByRole("listitem").first();
+  const row = page
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("heading") })
+    .first();
   const columns = [
     row.getByText(/^長いカテゴリ/),
     row.getByText(/^長い著者/),
@@ -110,12 +112,3 @@ test.describe("JavaScript が動く前", () => {
     await expect(page.getByText("1,000 件のうち、古い順に 21〜40 件目")).toBeVisible();
   });
 });
-
-/** Tab キーだけで、その名前のところまで進む。 */
-async function tabTo(page: Page, name: string) {
-  for (let i = 0; i < 20; i++) {
-    await page.keyboard.press("Tab");
-    if ((await page.locator(":focus").textContent()) === name) return;
-  }
-  throw new Error(`Tab キーで「${name}」まで進めない`);
-}
