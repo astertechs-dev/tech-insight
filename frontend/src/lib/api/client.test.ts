@@ -55,6 +55,7 @@ describe("callApi", () => {
 
   it("API の場所の設定が間違っているときも、ほかの失敗と同じように伝える", async () => {
     vi.stubEnv("API_ORIGIN", "api:8000");
+    fetch.mockResolvedValue(Response.json({ id: 7, title: "題名" }));
 
     expect(await reasonOf(getArticle())).toMatchObject({ title: "API から返事がありません" });
   });
