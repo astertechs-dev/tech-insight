@@ -19,7 +19,6 @@ services:
       interval: 5s
       start_period: 30s
       start_interval: 1s
-    restart: on-failure
 
   # データベースの形を最新にして、終わったら止まる
   migrate:
@@ -39,7 +38,6 @@ services:
       interval: 10s
       start_period: 30s
       start_interval: 1s
-    restart: on-failure
 
   web:
     build: ./frontend
@@ -54,7 +52,6 @@ services:
       interval: 10s
       start_period: 30s
       start_interval: 1s
-    restart: on-failure
 
 volumes:
   db-data:
