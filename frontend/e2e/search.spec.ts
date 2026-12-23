@@ -200,6 +200,29 @@ test.describe("粒の図", () => {
     await expect.poll(() => picture(page)).toBe(wide);
   });
 
+  test("画面を拡大すると、図の幅は同じでも、にじまないように描き直す", async ({ page }) => {
+    const devtools = await page.context().newCDPSession(page);
+    /** ブラウザーの拡大と同じように、画面を狭く、細かくする。 */
+    const zoom = (scale: number) =>
+      devtools.send("Emulation.setDeviceMetricsOverride", {
+        width: 1920 / scale,
+        height: 1080 / scale,
+        deviceScaleFactor: scale,
+        mobile: false,
+      });
+    const canvas = page.locator("canvas");
+    const size = () =>
+      canvas.evaluate(({ width, clientWidth }: HTMLCanvasElement) => [width, clientWidth]);
+    await zoom(1);
+    await page.goto(pathTo({ q: DEPLOY }));
+    const [width] = await size();
+
+    for (const scale of [1.25, 1]) {
+      await zoom(scale);
+      await expect.poll(size).toEqual([Math.round(width! * scale), width]);
+    }
+  });
+
   test("配色を変えると、粒の色も変わる", async ({ page }) => {
     await page.goto("/");
     const before = await picture(page);

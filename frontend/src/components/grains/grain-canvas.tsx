@@ -100,7 +100,7 @@ function paint(context: CanvasRenderingContext2D, grains: Grain[]) {
   }
 }
 
-/** 幅か配色が変わったら知らせる。 */
+/** 幅、細かさ、配色のどれかが変わったら知らせる。 */
 function watchLook(canvas: HTMLCanvasElement, onChange: () => void): () => void {
   let width = canvas.clientWidth;
   const resized = new ResizeObserver(() => {
@@ -114,9 +114,23 @@ function watchLook(canvas: HTMLCanvasElement, onChange: () => void): () => void 
   themed.observe(document.documentElement, { attributeFilter: ["data-theme"] });
   const dark = window.matchMedia("(prefers-color-scheme: dark)");
   dark.addEventListener("change", onChange);
+
+  // 拡大したときや、細かさの違う画面に移したときは、幅が同じでも、描き直さないとにじむ
+  let density: MediaQueryList;
+  const watchDensity = () => {
+    density = window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
+    density.addEventListener("change", refine, { once: true });
+  };
+  const refine = () => {
+    onChange();
+    watchDensity();
+  };
+  watchDensity();
+
   return () => {
     resized.disconnect();
     themed.disconnect();
     dark.removeEventListener("change", onChange);
+    density.removeEventListener("change", refine);
   };
 }
