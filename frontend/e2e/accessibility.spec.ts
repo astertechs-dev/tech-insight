@@ -1,10 +1,15 @@
-import { test } from "@playwright/test";
+import { type Page, test } from "@playwright/test";
 import { expectAccessible } from "./accessibility";
 
-const PAGES = [
+const PAGES: [name: string, path: string, prepare?: (page: Page) => Promise<void>][] = [
   ["最初の画面", "/"],
+  [
+    "絞り込んで、著者の一覧を開いた画面",
+    "/?category=Backend&author=Sato",
+    (page) => page.locator("summary", { hasText: "著者" }).click(),
+  ],
   ["ない URL を開いた画面", "/nothing"],
-] as const;
+];
 
 for (const [scheme, colorScheme] of [
   ["明るい配色", "light"],
@@ -13,9 +18,10 @@ for (const [scheme, colorScheme] of [
   test.describe(scheme, () => {
     test.use({ colorScheme });
 
-    for (const [name, path] of PAGES) {
+    for (const [name, path, prepare] of PAGES) {
       test(`${name}に、機械で見つけられる使いにくさがない`, async ({ page }) => {
         await page.goto(path);
+        await prepare?.(page);
         await expectAccessible(page);
       });
     }

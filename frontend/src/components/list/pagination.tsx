@@ -1,4 +1,4 @@
-import { type Conditions, toHref } from "@/lib/conditions";
+import { type Conditions, hrefWith } from "@/lib/conditions";
 import { SwitchLink } from "../switch-link";
 import { pagesToShow } from "./pages";
 
@@ -15,7 +15,7 @@ export function Pagination({ conditions, lastPage, onMove }: PaginationProps) {
   if (lastPage === 1) return null;
 
   const { page } = conditions;
-  const linkTo = (page: number) => ({ href: toHref({ ...conditions, page }), onClick: onMove });
+  const linkTo = (page: number) => ({ href: hrefWith(conditions, { page }), onClick: onMove });
 
   return (
     <nav

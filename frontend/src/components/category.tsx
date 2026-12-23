@@ -6,10 +6,18 @@ const CATEGORY_CLASSES: Record<string, string> = {
   Frontend: "text-frontend",
 };
 
+export function categoryColor(category: string): string {
+  return CATEGORY_CLASSES[category] ?? "text-ink-faint";
+}
+
 /** 記事 1 件を表す粒。カテゴリの色で塗る。 */
 export function Grain({ category, className = "" }: { category: string; className?: string }) {
-  const color = CATEGORY_CLASSES[category] ?? "text-ink-faint";
-  return <span aria-hidden className={`flex-none rounded-full bg-current ${color} ${className}`} />;
+  return (
+    <span
+      aria-hidden
+      className={`flex-none rounded-full bg-current ${categoryColor(category)} ${className}`}
+    />
+  );
 }
 
 export function CategoryTag({ name }: { name: string }) {

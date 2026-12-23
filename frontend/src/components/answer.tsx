@@ -10,6 +10,7 @@ import {
 import { type ReactNode, useState } from "react";
 import type { ApiError } from "@/lib/api/error";
 import { Failure } from "./failure";
+import { KeepPlace } from "./keep-place";
 
 type AnswerProps<T, K extends QueryKey> = {
   /** API への尋ね方。`lib/api/queries.ts` に置く */
@@ -38,10 +39,9 @@ export function Answer<T, K extends QueryKey>({ query, children }: AnswerProps<T
   const failure = received ? null : last.error;
 
   return (
-    <div
-      tabIndex={-1}
+    <KeepPlace
       aria-busy={isPlaceholderData && !failure}
-      className="transition-opacity outline-none aria-busy:opacity-60 aria-busy:delay-150"
+      className="transition-opacity aria-busy:opacity-60 aria-busy:delay-150"
     >
       {failure ? (
         <Failure
@@ -53,6 +53,6 @@ export function Answer<T, K extends QueryKey>({ query, children }: AnswerProps<T
       ) : (
         children(data)
       )}
-    </div>
+    </KeepPlace>
   );
 }

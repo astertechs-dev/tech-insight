@@ -16,9 +16,16 @@ Next.js（App Router）と TypeScript で作る。対応するブラウザーは
 
 ## 条件と URL
 
-並べ替えやページの番号は URL に持つ。再読み込みをしても、URL を人に渡しても、「戻る」を押しても、同じ一覧になる。条件と URL の対応は、[conditions.ts](../frontend/src/lib/conditions.ts) だけで決める。
+絞り込み、並べ替え、ページの番号は URL に持つ。再読み込みをしても、URL を人に渡しても、「戻る」を押しても、同じ一覧になる。条件と URL の対応は、[conditions.ts](../frontend/src/lib/conditions.ts) だけで決める。
 
 条件を変える操作は、行き先の URL を持つリンク（[SwitchLink](../frontend/src/components/switch-link.tsx)）にする。押すと、画面を開き直さずに URL と一覧だけを変える。リンクなので、新しいタブでも開けるし、JavaScript が動く前に押しても働く。
+
+絞り込みの選択肢には、選ぶと何件になるかを付ける。件数は、一覧と同時に API から受け取る。同じ種類の絞り込みは数に入らないので、「Backend」を選んだままでも、「DevOps」にすると何件になるかが分かる。選んでいるものは並べて見せ、1 つずつ外せるようにする。
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/filter-dark.webp">
+  <img src="images/filter-light.webp" alt="4 つのカテゴリの件数が横に並び、Backend が選ばれている。その下で著者の一覧が開き、著者ごとの件数が、数字と棒の長さで示されている。選んでいる Backend と 2025 年には、外すための印が付いている" width="800">
+</picture>
 
 ## データの受け取り方
 
@@ -40,12 +47,18 @@ flowchart LR
 
 - **次のものを待つ間は、前のものを薄くして残す。** 説明の文も、届くまでは、見せているものに合わせておく。
 - **失敗したら、理由と次にすることを伝える。** API が返した理由（`title` と `detail`）を、そのまま出す。API から返事がないときは、画面の側で決めた理由を出す。
-- **「もう一度試す」を押すと、開き直さずに続けられる。** 試している間も理由は消さない。受け取れたら、キーボードで操作している人の現在地を、押したボタンから受け取ったものへ移す。
+- **「もう一度試す」を押すと、開き直さずに続けられる。** 試している間も理由は消さない。
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/failure-dark.webp">
   <img src="images/failure-light.webp" alt="「API から返事がありません」という見出しの下に、少し待ってから試すように書かれている。右に「もう一度試す」ボタンがある" width="800">
 </picture>
+
+## キーボードでの操作
+
+すべての操作を、キーボードだけでできるようにする。
+
+絞り込みを外したときや、「もう一度試す」で受け取れたときは、押したものが画面から消える。何もしないと、現在地はページ全体に戻り、どこを操作していたのかが分からなくなる。中身の入れ替わるところを [KeepPlace](../frontend/src/components/keep-place.tsx) で囲み、中のどれが消えても、現在地を近くに残す。
 
 ## ファイルの置き場所
 
