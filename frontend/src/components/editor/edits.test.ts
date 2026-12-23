@@ -1,0 +1,63 @@
+import { describe, expect, it } from "vitest";
+import { bold, code, heading, link, list, quote, type Tool } from "./edits";
+
+/** 選んでいるところを [ ] で示した文章に、ボタンを `times` 回押したときの様子を、同じ形で答える */
+function press(tool: Tool, marked: string, times = 1) {
+  let selected = {
+    text: marked.replace(/[[\]]/g, ""),
+    start: marked.indexOf("["),
+    end: marked.indexOf("]") - 1,
+  };
+  for (let i = 0; i < times; i++) {
+    const { from, to, insert, start, end } = tool(selected);
+    const text = selected.text.slice(0, from) + insert + selected.text.slice(to);
+    selected = { text, start, end };
+  }
+  const { text, start, end } = selected;
+  return `${text.slice(0, start)}[${text.slice(start, end)}]${text.slice(end)}`;
+}
+
+describe("押すと印が付き、選んでいた文字は、選んだままになる", () => {
+  it.each([
+    ["太字", bold, "新しい版を[先に]起動", "新しい版を**[先に]**起動"],
+    ["太字（何も選んでいない）", bold, "先に[]起動", "先に**[]**起動"],
+    ["太字（端の空白は、挟むと印にならないので、外に残す）", bold, "a[ b ]c", "a **[b]** c"],
+    ["見出し", heading, "前\n手[順]\n後", "前\n## 手[順]\n後"],
+    ["箇条書き（何行でも）", list, "前\n1 [行目\n2 行]目", "前\n- 1 [行目\n- 2 行]目"],
+    ["引用（空の行も、つなげる）", quote, "[a\n\nb]", "> [a\n> \n> b]"],
+    ["コード（1 行の中）", code, "[npm ci] を使う", "`[npm ci]` を使う"],
+    ["コード（何行か）", code, "前\na[b\nc]d\n後", "前\n```\n[ab\ncd]\n```\n後"],
+    ["コード（何もない行）", code, "前\n[]\n後", "前\n```\n[]\n```\n後"],
+  ] satisfies [string, Tool, string, string][])("%s", (_, tool, before, after) => {
+    expect(press(tool, before)).toBe(after);
+  });
+});
+
+it.each([
+  ["太字", bold, "新しい版を[先に]起動"],
+  ["太字（何も選んでいない）", bold, "先に[]起動"],
+  ["太字（文章の始めから終わりまで）", bold, "[先に]"],
+  ["見出し", heading, "前\n手[順]\n後"],
+  ["箇条書き", list, "1 [行目\n2 行]目"],
+  ["引用", quote, "[a\n\nb]"],
+  ["コード（1 行の中）", code, "[npm ci] を使う"],
+  ["コード（何行か）", code, "前\n[a\nb]\n後"],
+] satisfies [string, Tool, string][])("%sは、2 回押すと元に戻る", (_, tool, before) => {
+  expect(press(tool, before, 2)).toBe(before);
+});
+
+describe("もう付いている印は、重ねない", () => {
+  it.each([
+    ["ほかの深さの見出しは、外す", heading, "### 手[順]", "手[順]"],
+    ["別の印の箇条書きも、外す", list, "* a[]\n1", "a[]\n1"],
+    ["付いていない行があれば、どの行にも 1 つずつ付ける", list, "[- a\nb]", "[- a\n- b]"],
+    ["行の始めにいても、前の行へは動かない", heading, "前\n[]## 手順", "前\n[]手順"],
+  ] satisfies [string, Tool, string, string][])("%s", (_, tool, before, after) => {
+    expect(press(tool, before)).toBe(after);
+  });
+});
+
+it("リンクは、続けて行き先を貼り付けられるように、行き先を選ぶ。文字がなければ、先に文字を書く", () => {
+  expect(press(link, "この[手順]を見る")).toBe("この[手順]([url])を見る");
+  expect(press(link, "この[]を見る")).toBe("この[[]](url)を見る");
+});

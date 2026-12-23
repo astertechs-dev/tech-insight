@@ -1,10 +1,11 @@
 import { ExternalLink } from "lucide-react";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Choice } from "../choice";
 import { SEGMENTS_CLASSES } from "../segments";
 import { Mistake } from "./field";
 import { lineAt } from "./follow";
 import { Preview } from "./preview";
+import { Toolbar } from "./toolbar";
 
 const GUIDE_URL =
   "https://docs.github.com/ja/get-started/writing-on-github/getting-started-with-writing-and-formatting-on-github/basic-writing-and-formatting-syntax";
@@ -28,6 +29,7 @@ type BodyFieldProps = {
 /** 本文を Markdown で書く欄。読む人からの見え方を、横に並べる。幅がなければ、切り替えて見る。 */
 export function BodyField({ value, onChange, error, side, onTurn }: BodyFieldProps) {
   const id = useId();
+  const source = useRef<HTMLTextAreaElement>(null);
   /** 書いているところの行。書き始めるまでは、先頭 */
   const [line, setLine] = useState(1);
   const locate = ({ value, selectionEnd }: HTMLTextAreaElement) =>
@@ -57,6 +59,10 @@ export function BodyField({ value, onChange, error, side, onTurn }: BodyFieldPro
               </Choice>
             ))}
           </fieldset>
+          <Toolbar
+            source={source}
+            className={`-ml-2.5 flex-wrap @3xl:ml-0 @3xl:flex ${side === "source" ? "flex" : "hidden"}`}
+          />
         </div>
         <p
           aria-hidden
@@ -67,6 +73,7 @@ export function BodyField({ value, onChange, error, side, onTurn }: BodyFieldPro
       </div>
       <div className="grid grid-cols-1 @3xl:grid-cols-2">
         <textarea
+          ref={source}
           id={id}
           required
           aria-invalid={Boolean(error)}

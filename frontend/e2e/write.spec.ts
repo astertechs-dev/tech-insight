@@ -175,6 +175,33 @@ test("長い本文でも、書いているところが、仕上がりの中で�
   expect(await top(preview(page).getByRole("heading", { name: "節 20を書き足した" }))).toBe(height);
 });
 
+test("書式のボタンで印を付け、「元に戻す」で戻せる", async ({ page }) => {
+  await page.goto("/articles/new");
+  await body(page).fill("新しい版を先に起動する");
+  await body(page).evaluate((field: HTMLTextAreaElement) => field.setSelectionRange(5, 7));
+  await button(page, "太字").click();
+  await expect(body(page)).toHaveValue("新しい版を**先に**起動する");
+  await expect(body(page)).toBeFocused();
+  await expect(preview(page).locator("strong")).toHaveText("先に");
+
+  await button(page, "太字").click(); // もう一度押すと、外れる
+  await expect(body(page)).toHaveValue("新しい版を先に起動する");
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(body(page)).toHaveValue("新しい版を**先に**起動する");
+
+  // キーボードだけでも使える。Tab キーで止まるのは 1 か所で、その中は矢印キーで選ぶ
+  await page.keyboard.press("Shift+Tab");
+  await expect(button(page, "太字")).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(button(page, "コード")).toBeFocused();
+  await page.keyboard.press("End");
+  await expect(button(page, "リンク")).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(button(page, "見出し")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(body(page)).toHaveValue("## 新しい版を**先に**起動する");
+});
+
 test("左右に並ばない画面では、書くことと、見え方を見ることを切り替える", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto("/articles/new");
