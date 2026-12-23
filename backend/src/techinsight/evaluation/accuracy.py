@@ -93,7 +93,7 @@ def measure_accuracy(session: Session, embedder: Embedder, questions: Questions)
             ],
             at_least=0.62,
         ),
-        judge("記事のある話題", covered, near=True, at_most=2),
+        judge("記事のある話題", covered, near=True, at_most=1),
         judge("関係のない話題", questions.unrelated, near=False, at_most=4),
         judge("記事のない技術の話題", questions.uncovered, near=False, at_most=7),
     ]
