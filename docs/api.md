@@ -30,7 +30,7 @@ curl 'http://localhost:8000/api/v1/articles?category=Backend&author=Sato&sort=ol
 
 全文ではなく、本文の始めの 200 文字を `excerpt` として返す。`total` は、条件に合う記事の全部の件数である。最後より後ろのページは、エラーではなく空の一覧になる。
 
-`GET /api/v1/articles/facets` は、カテゴリ、著者、公開した年ごとの件数を返す。一覧と同じ絞り込みを付けると、件数に反映する。ただし、同じ種類の絞り込みは数に入れない。「Backend」を選んでいるときの「Frontend」の件数は、Frontend に切り替えたときに一覧に出る件数である。
+`GET /api/v1/articles/facets` は、カテゴリ、著者、公開した年ごとの件数を返す。一覧と同じ絞り込みを付けると、件数に反映する。ただし、同じ種類の絞り込みは数に入れない。「Backend」を選んでいるときの「Frontend」の件数は、Frontend に切り替えたときに一覧に出る件数である。カテゴリのすべてと、選んでいる著者と年は、0 件でも返す。
 
 ## エラー
 

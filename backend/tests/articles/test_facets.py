@@ -45,3 +45,16 @@ def test_counts_match_the_list_after_switching(client: TestClient, add_article: 
         for name, count in options.items():
             listed = client.get(ARTICLES, params=selected | {kind: name}).json()
             assert listed["total"] == count, (kind, name)
+
+
+def test_selected_options_remain_even_when_nothing_matches(
+    client: TestClient, add_article: AddArticle
+) -> None:
+    add_article(category="Backend", author="Sato")
+    add_article(category="Frontend", author="Ito")
+
+    assert facets(client, category="Frontend", author="Sato", year=2023) == {
+        "categories": {"Backend": 0, "Frontend": 0},
+        "authors": {"Sato": 0},
+        "years": {"2023": 0},
+    }

@@ -88,12 +88,12 @@ export interface components {
             categories: components["schemas"]["Facet"][];
             /**
              * Authors
-             * @description 名前の順
+             * @description 名前の順。選んでいる著者は 0 件でも含む
              */
             authors: components["schemas"]["Facet"][];
             /**
              * Years
-             * @description 古い順
+             * @description 古い順。選んでいる年は 0 件でも含む
              */
             years: components["schemas"]["Facet"][];
         };
