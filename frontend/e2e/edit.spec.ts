@@ -263,6 +263,7 @@ test("画面が小さく、文字が大きくても、移った先で、保存�
     answer = () => void route.continue();
   });
   await page.setViewportSize({ width: 320, height: 568 });
+  await page.emulateMedia({ reducedMotion: "reduce" }); // 動いている途中の場所を測らない
   await page.goto(`${path}/edit`);
   await title(page).fill("新しい題名");
   await page.addStyleTag({ content: "html { font-size: 200% }" });
