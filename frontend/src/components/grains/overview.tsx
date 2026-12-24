@@ -45,14 +45,13 @@ function GrainFigure({ articles }: { articles: Listing | Ranking }) {
   );
 
   return (
-    <figure>
-      <figcaption className="px-4.5 pt-3.5 pb-1 text-data text-ink-faint">
-        1 粒が記事 {unit} 件です。
-        {asked
-          ? `${articles.near.count > 0 ? "濃い粒が、質問に近い記事です。" : ""}同じ内容の記事は、1 件にまとめています。`
-          : "カテゴリで絞り込めます。"}
-      </figcaption>
-      <div className="px-4.5">
+    <figure className="text-data text-ink-faint">
+      {!asked && (
+        <figcaption className="px-4.5 pt-3.5 pb-1">
+          1 粒が記事 {unit} 件です。カテゴリで絞り込めます。
+        </figcaption>
+      )}
+      <div className={`px-4.5 ${asked ? "pt-3.5" : ""}`}>
         <GrainCanvas
           layout={layout}
           categories={articles.facets.categories.map(({ name }) => name)}
@@ -64,14 +63,23 @@ function GrainFigure({ articles }: { articles: Listing | Ranking }) {
         />
       </div>
       {asked && (
-        <p
-          aria-hidden
-          className="flex justify-between border-t border-line px-4.5 py-2 text-data text-ink-faint"
-        >
-          <span>遠い</span>
-          <span>{articles.near.threshold === null ? "この中では近い" : "質問に近い"}</span>
-        </p>
+        <figcaption className="flex flex-wrap justify-between gap-x-3 border-t border-line px-4.5 py-2 whitespace-nowrap">
+          <span aria-hidden>遠い</span>
+          <span>
+            1 粒が記事 {unit} 件
+            <span className="hidden @lg:inline">
+              です。同じ内容の記事は、1 件にまとめています。
+            </span>
+          </span>
+          <span>{nearEnd(articles)}</span>
+        </figcaption>
       )}
     </figure>
   );
+}
+
+/** 図の右の端が、何を表すか。 */
+function nearEnd({ near }: Ranking): string {
+  if (near.count > 0) return "濃い粒が、質問に近い記事";
+  return near.threshold === null ? "この中では近い" : "質問に近い";
 }
