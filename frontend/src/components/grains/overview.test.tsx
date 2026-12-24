@@ -12,7 +12,7 @@ const asked = parseConditions({ q: "止めたくない" });
 
 /** 図の読み上げの言葉。図の横軸は、0.2 から 0.6 まで */
 function labelOf(
-  near: Ranking["near"],
+  near: Partial<Ranking["near"]>,
   counts: Record<string, number>,
   conditions: Conditions = asked,
   others: Partial<Ranking> = {},
