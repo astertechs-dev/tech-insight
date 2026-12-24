@@ -1,4 +1,4 @@
-import type { ApiError, Reason } from "./api/error";
+import { type ApiError, isUnanswered, type Reason } from "./api/error";
 import type { ArticleInput, ArticleUpdate } from "./api/schema";
 import { forDateField } from "./article";
 import type { Lines } from "./lines";
@@ -31,7 +31,7 @@ export type Base = {
   article: ArticleUpdate;
   /** ほかの人が同じところを違うように直していて、まだどちらにするかを選んでいないところ */
   unsettled: Place[];
-  /** この記事に送ったが、返事がなかったもの。保存されたかは、分からない */
+  /** この記事に送ったが、返事がなかったもの。保存できたかは、分からない。このとき `unsettled` は空 */
   sent?: Draft;
 };
 
@@ -149,7 +149,9 @@ export class DraftStore {
       this.update({ published: answer });
       return true;
     } catch (error) {
-      const kept = revised && save({ written: revised, replaced });
+      // 返事がなければ、前の内容には戻せないようにする。戻すと、何を送ったのかが分からなくなる
+      const undo = isUnanswered(error as ApiError) ? undefined : replaced;
+      const kept = revised && save({ written: revised, replaced: undo });
       const refusal = { sent: revised?.draft ?? sent, reason: (error as ApiError).reason };
       this.update({ ...kept, sending: false, refusal });
       return false;

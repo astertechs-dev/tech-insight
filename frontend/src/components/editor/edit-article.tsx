@@ -110,14 +110,16 @@ function Editor({ id }: { id: number }) {
     });
   }
 
-  /** 変えたところがあれば送る。返事がなければ、保存されたか分からないので、送ったものを覚えておく。 */
+  /** 変えたところがあれば送る。返事がなければ、保存できたか分からないので、送ったものを覚えておく。 */
   async function send({ draft, base }: Edited, revise: (written: Written) => void) {
     const update = toUpdate(draft, base);
     if (!update) return;
     try {
       client.setQueryData(query.queryKey, await putArticle(id, update));
     } catch (error) {
-      if (isUnanswered(error as ApiError)) revise({ draft, base: { ...base, sent: draft } });
+      if (isUnanswered(error as ApiError)) {
+        revise({ draft, base: { article: base.article, unsettled: [], sent: draft } });
+      }
       throw error;
     }
   }

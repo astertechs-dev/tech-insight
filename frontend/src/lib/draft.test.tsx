@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { deferred } from "@/test/deferred";
-import { ApiError } from "./api/error";
+import { ApiError, NO_ANSWER } from "./api/error";
 import type { ArticleDetail } from "./api/schema";
 import {
   type Base,
@@ -226,17 +226,20 @@ describe("公開する", () => {
     expect(store.read()).toEqual({ ...reopened(), watched: true });
   });
 
-  it("書いたものを直してから送り、断られたら、直したものから続きを書けるようにする", async () => {
+  it.each([
+    ["断られたら、置き換える前のものにも戻せる", REFUSED, { draft: DRAFT }],
+    ["返事がなければ、置き換える前のものには戻せない", NO_ANSWER, undefined],
+  ])("直してから送ったものを残す。%s", async (_, reason, replaced) => {
     const { store } = open();
     store.replace(written({ title: "置き換えた題名" }));
     const merged = { draft: { ...DRAFT, content: "合わせた本文" }, base: BASE };
     await store.publish(DRAFT, async (revise) => {
       revise(merged);
-      throw new ApiError(REFUSED);
+      throw new ApiError(reason);
     });
 
     expect(store.read().refusal?.sent).toEqual(merged.draft);
-    expect(reopened()).toEqual({ ...UNREAD, written: merged, replaced: { draft: DRAFT } });
+    expect(reopened()).toEqual({ ...UNREAD, written: merged, replaced });
   });
 
   it("返事が届く前に画面を移っていたら、すぐに次の記事を書ける", async () => {

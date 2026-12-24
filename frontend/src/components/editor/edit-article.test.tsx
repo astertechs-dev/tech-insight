@@ -205,6 +205,9 @@ describe("EditArticle", () => {
     expect(title()).toHaveAccessibleDescription("長すぎます");
     expect(kept()).toMatchObject({ title: "長い題名" });
     expect(notice()).toHaveTextContent(/^$/);
+
+    write(title(), "題名");
+    expect(kept()).toBeUndefined(); // 保存できていないと分かっているので、何も書いていないのと同じになる
   });
 
   it.each([
@@ -372,19 +375,46 @@ describe("保存しようとして、返事がなかったとき", () => {
     await saveAsShown(user);
   });
 
-  it("上書きしようとしたのなら、選び直してから保存しても、選んだとおりになる", async () => {
+  it("上書きしようとしたのなら、また保存すると、見えているとおりになる", async () => {
     const { user, client } = await open();
     write(body(), mine);
     saveByOther({ content: CONTENT.replace("準備", "用意") });
     await user.click(button("保存する"));
     await waitFor(() => expect(panel()).toHaveFocus());
+
     await sendUnanswered(user);
     await receive(client);
-    expect(headings()).toEqual(["本文の 3 行目"]);
-
-    await user.click(button("今の記事に合わせる"));
-    expect(body()).toHaveValue(CONTENT.replace("準備", "用意"));
+    expect(panel()).not.toBeInTheDocument();
     await saveAsShown(user);
+  });
+
+  it("どちらにするかを選んでから保存したのなら、選ぶ前には戻せない", async () => {
+    const { user } = await open();
+    write(title(), "新しい題名");
+    write(body(), mine);
+    saveByOther({ content: CONTENT.replace("準備", "用意") });
+    await user.click(button("保存する"));
+    await waitFor(() => expect(panel()).toHaveFocus());
+    await user.click(button("今の記事に合わせる"));
+    expect(button("合わせる前に戻す")).toBeInTheDocument();
+
+    await sendUnanswered(user);
+    expect(screen.queryByRole("button", { name: "合わせる前に戻す" })).not.toBeInTheDocument();
+    write(body(), mine);
+    await saveAsShown(user);
+  });
+
+  it("保存できた変更を、ほかの人が元に戻していたら、書いた続きを保存する前に、選んでもらう", async () => {
+    const { user } = await open();
+    write(body(), mine);
+    await sendUnanswered(user);
+    saveByOther({ content: CONTENT });
+
+    write(title(), "新しい題名");
+    await user.click(button("保存する"));
+    await waitFor(() => expect(panel()).toHaveFocus());
+    expect(headings()).toEqual(["本文の 3 行目"]);
+    expect(article).toMatchObject({ title: "題名", content: CONTENT });
   });
 });
 
