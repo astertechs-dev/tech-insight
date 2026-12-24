@@ -55,9 +55,16 @@ export function SearchBox({ conditions, compact, onAsk, onReturn }: SearchBoxPro
     return { q, mode };
   }
 
+  /** 欄を、これから開く条件に、先に合わせておく。画面が変わるまでの間に、続けて書いたものを消さない。 */
+  function show({ q = "", mode }: Pick<Conditions, "q" | "mode">) {
+    input.current!.value = q;
+    shown.current = { q, mode };
+  }
+
   function submit(event: FormEvent) {
     event.preventDefault();
     const asked = read();
+    show(asked);
     switchTo(hrefWith(conditions, asked));
     if (asked.q) onAsk();
     else startOver();
@@ -66,6 +73,7 @@ export function SearchBox({ conditions, compact, onAsk, onReturn }: SearchBoxPro
   /** 探し方を選ぶと、すぐに探し直す。続けて選び直せるように、現在地は動かさない。 */
   function searchAgain() {
     const asked = read();
+    show(asked);
     if (asked.q || q) {
       switchTo(hrefWith(conditions, asked));
       onReturn();
@@ -118,7 +126,10 @@ export function SearchBox({ conditions, compact, onAsk, onReturn }: SearchBoxPro
         {conditions.q && (
           <SwitchLink
             href={hrefWith(conditions, { q: undefined })}
-            onClick={startOver}
+            onClick={() => {
+              show({ mode });
+              startOver();
+            }}
             aria-label="質問を消して、一覧に戻る"
             className="grid size-control flex-none place-items-center rounded-control text-ink-faint hover:bg-hover hover:text-ink"
           >
