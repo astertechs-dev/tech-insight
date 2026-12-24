@@ -1,0 +1,152 @@
+import { expect, type Page } from "@playwright/test";
+import { heading, link, reader, rows, tabTo, test, top, width } from "./support";
+
+const start = (page: Page) => page.getByRole("button", { name: "この記事を削除" });
+const dialog = (page: Page) => page.getByRole("dialog", { name: "この記事を削除しますか？" });
+const choice = (page: Page, name: string) => dialog(page).getByRole("button", { name });
+const notice = (page: Page) => page.getByRole("region", { name: "お知らせ" });
+/** 本文が届くのを待つ */
+const read = (page: Page, text: string) => expect(reader(page).getByText(text)).toBeVisible();
+
+for (const [screen, viewport] of [
+  ["一覧の横に記事が並ぶ画面", { width: 1440, height: 900 }],
+  ["記事だけが見える狭い画面", { width: 390, height: 700 }],
+] as const) {
+  test.describe(screen, () => {
+    test.use({ viewport });
+
+    test("どの記事なのかを確かめて消すと、一覧の同じところに戻り、その記事だけがなくなっている", async ({
+      page,
+      post,
+    }) => {
+      const path = await post("消す記事: 副題", "消す記事の本文");
+      const list = "/?category=DevOps&author=Tanaka&sort=oldest";
+      await page.goto(list);
+      const row = link(page, /^消す記事/);
+      const next = rows(page).nth(1);
+      const following = await next.getAttribute("href");
+      await row.scrollIntoViewIfNeeded();
+      const before = await top(row);
+      await row.click();
+      await read(page, "消す記事の本文");
+      const height = (await row.isVisible()) ? await top(row) : before;
+
+      await start(page).click();
+      await expect(dialog(page)).toHaveAccessibleDescription(
+        /^消す記事 ?: 副題 DevOps Tanaka 2020\/1\/1 削除すると、元には戻せません。$/,
+      );
+      await expect(dialog(page)).toBeInViewport({ ratio: 1 });
+      await choice(page, "削除する").click();
+
+      await expect(page).toHaveURL(list);
+      await expect(notice(page)).toContainText("削除しました");
+      await expect(row).toHaveCount(0);
+      // 消した行のあったところに、次の記事が上がってくる。月の見出しの分だけは、ずれる
+      await expect(rows(page).first()).toHaveAttribute("href", following!);
+      await expect(rows(page).first()).toBeFocused();
+      expect(Math.abs((await top(rows(page).first())) - height)).toBeLessThan(50);
+      expect((await page.request.get(`/api/v1${path}`)).status()).toBe(404);
+    });
+  });
+}
+
+test("続けて押しても、確かめる前には消えない", async ({ page, post }) => {
+  const path = await post("押し間違えた記事", "残る本文");
+  await page.goto(path);
+  await read(page, "残る本文");
+
+  await start(page).dblclick();
+  await expect(dialog(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog(page)).toBeHidden();
+  await expect(start(page)).toBeFocused();
+
+  await page.keyboard.press("Enter");
+  await expect(choice(page, "キャンセル")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(dialog(page)).toBeHidden();
+  await expect(start(page)).toBeFocused();
+  expect((await page.request.get(`/api/v1${path}`)).status()).toBe(200);
+});
+
+test("枠が画面に入りきらなくても、どの記事なのかから見せる", async ({ page, post }) => {
+  await page.setViewportSize({ width: 320, height: 480 });
+  await page.goto(await post("長い題名".repeat(50), "長い題名の本文"));
+  await start(page).click();
+
+  await expect(dialog(page).getByRole("heading")).toBeInViewport({ ratio: 1 });
+  await expect(choice(page, "削除する")).not.toBeInViewport();
+  await page.keyboard.press("Tab");
+  await expect(choice(page, "削除する")).toBeInViewport({ ratio: 1 });
+  expect(await width(page)).toBe(320);
+});
+
+test("キーボードだけで消せる。確かめている間は、後ろの画面へ移らない", async ({ page, post }) => {
+  await page.goto(await post("キーボードで消す記事", "消える本文"));
+  await read(page, "消える本文");
+  await reader(page).focus();
+  await tabTo(page, start(page));
+  await page.keyboard.press("Enter");
+
+  await page.keyboard.press("Tab");
+  await expect(choice(page, "削除する")).toBeFocused();
+  for (let i = 0; i < 4; i++) {
+    await page.keyboard.press("Tab");
+    const outside = page.locator("body :focus:not(dialog, dialog *)");
+    await expect(outside).toHaveCount(0);
+  }
+  await choice(page, "削除する").focus();
+  await page.keyboard.press("Enter");
+
+  await expect(page).toHaveURL("/");
+  await expect(notice(page)).toContainText("削除しました");
+  await expect(page.locator(":focus")).toHaveId("results"); // 一覧にない記事だったので、一覧の始めに移る
+});
+
+test("読んだ後にほかの人が更新していたら、消さずに、最新の内容を見せる", async ({ page, post }) => {
+  const path = await post("更新される記事", "前の本文");
+  await page.setViewportSize({ width: 390, height: 700 });
+  await page.goto(path);
+  await read(page, "前の本文");
+  const others = { author: "Tanaka", category: "DevOps", published_at: "2020-01-01T09:00" };
+  const data = { title: "更新された記事", content: "新しい本文", ...others, version: 1 };
+  expect((await page.request.put(`/api/v1${path}`, { data })).status()).toBe(200);
+
+  await start(page).click();
+  await choice(page, "削除する").click();
+  await expect(dialog(page).getByRole("alert")).toContainText("この記事が更新されています");
+  await choice(page, "最新の内容を確かめる").click();
+
+  await expect(dialog(page)).toBeHidden();
+  await read(page, "新しい本文");
+  await expect(heading(page)).toBeInViewport({ ratio: 1 });
+  await expect(reader(page)).toBeFocused();
+
+  await start(page).click();
+  await expect(dialog(page)).toContainText("更新された記事");
+  await choice(page, "削除する").click();
+  await expect(notice(page)).toContainText("削除しました");
+});
+
+test("消した記事を開いた履歴へ戻っても、前に受け取った内容を見せない", async ({ page, post }) => {
+  const path = await post("履歴に残る記事", "消した本文");
+  await page.goto("/?sort=oldest");
+  await link(page, "履歴に残る記事").click();
+  await read(page, "消した本文");
+  await link(page, "次の記事").click();
+  await expect(heading(page)).not.toHaveText("履歴に残る記事");
+  await link(page, "前の記事").click();
+  await read(page, "消した本文");
+  await start(page).click();
+  await choice(page, "削除する").click();
+  await expect(page).toHaveURL("/?sort=oldest");
+  await expect(link(page, "履歴に残る記事")).toHaveCount(0);
+
+  await page.goBack();
+  await expect(page).toHaveURL(/\/articles\/\d+\?sort=oldest$/);
+  await page.goBack();
+  await expect(page).toHaveURL(`${path}?sort=oldest`);
+  await expect(reader(page).getByRole("alert")).toContainText("記事が見つかりません");
+  await expect(page.getByText("消した本文")).toHaveCount(0);
+  await expect(start(page)).toHaveCount(0);
+});
