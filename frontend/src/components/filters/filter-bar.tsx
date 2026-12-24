@@ -18,8 +18,9 @@ type FilterBarProps = {
 /** 著者と公開した年を選ぶ一覧と、選んでいる絞り込みを、横に並べる。 */
 export function FilterBar({ facets, conditions, withCategories, onChoose }: FilterBarProps) {
   const chosen = chosenFilters(conditions);
-  // 選んであるカテゴリは、並べたカテゴリの中で外せる
-  const others = chosen.filter(({ filter }) => !(withCategories && filter === "category"));
+  // 選んであるカテゴリが、並べたカテゴリの中にあれば、そこで外せる
+  const inChips = withCategories && facets.categories.some((c) => c.name === conditions.category);
+  const others = chosen.filter(({ filter }) => !(inChips && filter === "category"));
 
   return (
     <KeepPlace

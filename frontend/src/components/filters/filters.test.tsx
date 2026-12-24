@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { cleanup, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ArticleFacets } from "@/lib/api/schema";
@@ -228,10 +228,20 @@ describe("探した結果の絞り込み", () => {
     expect(screen.queryByRole("group", { name: "選んでいる絞り込み" })).not.toBeInTheDocument();
   });
 
-  it("どのカテゴリも 0 件なら、並べない", () => {
-    renderBar({}, { ...facets, categories: [{ name: "Backend", count: 0 }] });
-
+  it("どのカテゴリも 0 件なら、並べない。ただし、選んであるカテゴリは、外せるように残す", () => {
+    const none = { ...facets, categories: facets.categories.map((c) => ({ ...c, count: 0 })) };
+    renderBar({}, none);
     expect(screen.queryByRole("group", { name: "カテゴリ" })).not.toBeInTheDocument();
+
+    cleanup();
+    renderBar({ category: "Backend" }, none);
+    expect(categories().getByRole("link", { name: /^Backend/ })).toHaveAttribute("href", "/");
+  });
+
+  it("並べるカテゴリにない名前で絞り込んでいても、外せる", () => {
+    renderBar({ category: "Mobile" });
+
+    expect(chosen().getByRole("link", { name: "Mobile を外す" })).toHaveAttribute("href", "/");
   });
 
   it("外したカテゴリが、0 件で選べなくなっても、現在地を近くに残す", async () => {

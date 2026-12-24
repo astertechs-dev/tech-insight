@@ -16,12 +16,13 @@ type CategoryChipsProps = {
 
 /** 見つかった記事のカテゴリを、件数を添えて並べる。押すと絞り込む。図の粒の色の説明を兼ねる。 */
 export function CategoryChips({ categories, conditions, onChoose }: CategoryChipsProps) {
-  // どれも 0 件なら、選べるものがない
-  if (!categories.some(({ count }) => count > 0)) return null;
+  const options = optionsOf("category", categories, conditions);
+  // どれも 0 件なら、選べるものがない。ただし、選んであるものは、外せるように残す
+  if (!options.some(({ count, chosen }) => count > 0 || chosen)) return null;
 
   return (
     <div role="group" aria-label="カテゴリ" className="contents">
-      {optionsOf("category", categories, conditions).map((option) => (
+      {options.map((option) => (
         <Chip key={option.name} {...option} onChoose={onChoose} />
       ))}
     </div>
