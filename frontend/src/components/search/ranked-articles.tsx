@@ -58,14 +58,13 @@ export function RankedArticles({ ranking, children }: RankedArticlesProps) {
 }
 
 /** 1 件を並べるのに要るもの。近さは、図の横の位置と同じ物差しにして、読み上げで伝える。 */
-function rowOf(hit: SemanticHit, { items, page, per_page, distribution, conditions }: Ranking) {
-  const rank = (page - 1) * per_page + items.indexOf(hit) + 1;
+function rowOf(hit: SemanticHit, ranking: Ranking) {
+  const { items, page, per_page, near, distribution, conditions } = ranking;
+  const rank = `近い順に ${((page - 1) * per_page + items.indexOf(hit) + 1).toLocaleString("ja-JP")} 番目`;
   const closeness = Math.round(positionOf(hit.similarity, distribution) * 100);
-  return {
-    hit,
-    conditions,
-    spoken: `近い順に ${rank.toLocaleString("ja-JP")} 番目、近さ ${closeness}`,
-  };
+  // 近いと言える記事がなければ、いちばん右でも近くない。数を言うと、近いと取り違える
+  const spoken = near.count === 0 ? rank : `${rank}、近さ ${closeness}`;
+  return { hit, conditions, spoken };
 }
 
 type NearArticlesProps = {

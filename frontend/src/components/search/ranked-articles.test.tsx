@@ -152,6 +152,12 @@ describe("RankedArticles", () => {
       expect(screen.getByText("続きのページ")).toBeVisible();
     });
 
+    it("何番目かだけを読み上げで伝え、近いと取り違える数は言わない", () => {
+      renderInApp(articles(none));
+      const spoken = screen.getAllByText(/^近い順に \d/).map(({ textContent }) => textContent);
+      expect(spoken).toEqual(["近い順に 1 番目", "近い順に 2 番目", "近い順に 3 番目"]);
+    });
+
     it("続きのページは開いておき、最初のページに戻っても畳まない", () => {
       const { rerender } = renderInApp(articles({ ...none, page: 2 }));
       expect(screen.getByText("一番")).toBeVisible();
