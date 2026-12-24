@@ -445,7 +445,9 @@ describe("ほかの人が先に保存していたとき", () => {
     await user.click(button("保存する"));
     await waitFor(() => expect(panel()).toHaveFocus());
 
+    const shown = current("本文の 3 行目");
     write(body(), CONTENT.replace("準備", "支度").replace("はじめに", "前置き\n\nはじめに"));
+    expect(current("本文の 5 行目")).toBe(shown); // 作り直すと、読んでいた位置が、始めに戻る
     await user.click(
       comparison("本文の 5 行目").getByRole("button", { name: "今の記事に合わせる" }),
     );
@@ -500,9 +502,11 @@ describe("ほかの人が先に保存していたとき", () => {
     const both = CONTENT.replace("準備をする。", "用意をする。\n支度をする。");
     expect(comparison("タイトル").queryByRole("button", { name: "両方を残す" })).toBeNull();
 
+    const shown = current("本文の 3 行目");
     await user.click(comparison("タイトル").getByRole("button", { name: "今の記事に合わせる" }));
     expect(title()).toHaveValue("ほかの人の題名");
     expect(headings()).toEqual(["本文の 3 行目"]);
+    expect(current("本文の 3 行目")).toBe(shown);
     expect(screen.getByRole("heading", { name: "本文の 3 行目" })).toHaveFocus();
     await user.click(comparison("本文の 3 行目").getByRole("button", { name: "両方を残す" }));
     expect(body()).toHaveValue(both);
@@ -577,6 +581,31 @@ describe("ほかの人が先に保存していたとき", () => {
 
     expect(current("本文の 3 行目")).toHaveTextContent(/^（なし）$/);
     expect(mine("本文の 3 行目")).toHaveTextContent(/^支度をする。$/);
+  });
+
+  it("ほかの人が続けて消した段落が、同じ場所に並んでも、選んだところだけが枠から消える", async () => {
+    article.content = `${CONTENT}\n\nおわりに`;
+    const { user, unmount } = await open();
+    write(title(), "自分の題名");
+    write(body(), article.content.replace("準備", "支度"));
+    saveByOther({ title: "ほかの人の題名", content: "はじめに\n\n切り替える。\n\nおわりに" });
+    await user.click(button("保存する"));
+    await waitFor(() => expect(panel()).toHaveFocus());
+    write(body(), "はじめに\n\n支度をする。\n\n入れ替える。\n\nおわりに");
+    unmount();
+    saveByOther({ content: "はじめに\n\nおわりに" });
+
+    await open();
+    expect(headings()).toEqual(["タイトル", "本文の 3 行目", "本文の 5 行目"]);
+    const choose = (name: string) =>
+      user.click(comparison(name).getByRole("button", { name: "今の記事に合わせる" }));
+    await choose("タイトル");
+    expect(headings()).toEqual(["本文の 3 行目", "本文の 5 行目"]);
+    await choose("本文の 3 行目");
+    expect(headings()).toEqual(["本文の 3 行目"]);
+    expect(mine("本文の 3 行目")).toHaveTextContent(/^入れ替える。$/);
+    expect(title()).toHaveValue("ほかの人の題名");
+    expect(body()).toHaveValue("はじめに\n\n入れ替える。\n\nおわりに");
   });
 
   it("ぶつかったところが多ければ、始めの 20 か所を並べる。続きも見られる", async () => {

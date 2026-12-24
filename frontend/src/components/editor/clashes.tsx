@@ -33,6 +33,7 @@ type ClashesProps = {
 /** ほかの人と同じところを直していたときに、両方の内容を見せて、どうするかを選んでもらう。 */
 export function Clashes({ clashes, locked, onSettle }: ClashesProps) {
   const [shown, setShown] = useState(FIRST);
+  const keys = keysOf(clashes);
   const list = useRef<HTMLOListElement>(null);
 
   // 選び終えたところは消えるので、次のところの見出しへ移る。続きを並べたら、その始めへ移る
@@ -59,7 +60,7 @@ export function Clashes({ clashes, locked, onSettle }: ClashesProps) {
       <ol ref={list}>
         {clashes.slice(0, shown).map((clash, i) => (
           <Comparison
-            key={`${clash.place.field}-${clash.place.theirs.start}-${clash.place.theirs.end}`}
+            key={keys[i]}
             clash={clash}
             locked={locked}
             onSettle={(choose) => {
@@ -86,6 +87,21 @@ export function Clashes({ clashes, locked, onSettle }: ClashesProps) {
       )}
     </Stopped>
   );
+}
+
+/**
+ * それぞれを見分ける名前を答える。続きを書くと行がずれるので、今の記事の、どこに当たるかで見分ける。
+ *
+ * 今の記事で消えているところは、同じ場所にいくつも並ぶことがある。その中では、並ぶ順で見分ける。
+ */
+function keysOf(clashes: Clash[]): string[] {
+  const counts = new Map<string, number>();
+  return clashes.map(({ place: { field, theirs } }) => {
+    const at = `${field}-${theirs.start}-${theirs.end}`;
+    const count = counts.get(at) ?? 0;
+    counts.set(at, count + 1);
+    return `${at}-${count}`;
+  });
 }
 
 type ComparisonProps = {
