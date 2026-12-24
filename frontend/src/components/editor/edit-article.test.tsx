@@ -81,8 +81,8 @@ const button = (name: string | RegExp) => screen.getByRole("button", { name });
 const write = (field: HTMLElement, value: string) => fireEvent.change(field, { target: { value } });
 const notice = () => screen.getByRole("region", { name: "お知らせ" });
 
-/** ほかの人と同じところを直したことを伝える枠 */
-const panel = () => screen.queryByRole("region", { name: /同じところ/ });
+/** ほかの人が先に保存した内容と、違うところを見せる枠 */
+const panel = () => screen.queryByRole("region", { name: /違うところがあります/ });
 const comparison = (name: string) =>
   within(within(panel()!).getByRole("heading", { name }).closest("li")!);
 

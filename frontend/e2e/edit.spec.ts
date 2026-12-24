@@ -8,8 +8,8 @@ const title = (page: Page) => page.getByRole("textbox", { name: "タイトル" }
 const body = (page: Page) => page.getByRole("textbox", { name: "本文" });
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const notice = (page: Page) => page.getByRole("region", { name: "お知らせ" });
-/** ほかの人と同じところを直したことを伝える枠 */
-const panel = (page: Page) => page.getByRole("region", { name: /同じところ/ });
+/** ほかの人が先に保存した内容と、違うところを見せる枠 */
+const panel = (page: Page) => page.getByRole("region", { name: /違うところがあります/ });
 
 /** ほかの人が、先に保存する。 */
 async function saveByOther(
