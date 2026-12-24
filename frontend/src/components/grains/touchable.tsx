@@ -40,6 +40,8 @@ type Pointed = Pick<TouchableProps, "layout"> & {
   side: "above" | "below";
 };
 
+type Point = { clientX: number; clientY: number };
+
 /**
  * 粒の図に触れると、触れた粒が何かを、吹き出しで伝える。
  *
@@ -51,6 +53,8 @@ export function Touchable({ layout, standIn, describe, children }: TouchableProp
   /** 図に置いた粒。触れるたびに置き直すと重いので、置き方と幅が同じなら、使い回す */
   const placed = useRef<{ layout: unknown; width: number; grains: Grain[] }>(null);
   const byFinger = useRef(false);
+  /** 押し終えたところ。続けて届く `click` の位置は、端数が切り捨てられている */
+  const released = useRef<Point>(null);
   const resting = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [last, setPointed] = useState<Pointed>();
   // 粒が並び直したら、前に触れた粒は、もうそこにない
@@ -72,15 +76,15 @@ export function Touchable({ layout, standIn, describe, children }: TouchableProp
   }, [shown]);
 
   /** 触れているところの粒と、それを指す吹き出しの置き場所を答える。 */
-  function find(event: MouseEvent, reach: number): Pointed | undefined {
-    const frame = event.currentTarget.getBoundingClientRect();
+  function find(box: Element, at: Point, reach: number): Pointed | undefined {
+    const frame = box.getBoundingClientRect();
     // 図と同じ測り方をしないと、端数の分だけ、粒の置き方がずれる
-    const { clientWidth: width, clientHeight: height } = event.currentTarget;
+    const { clientWidth: width, clientHeight: height } = box;
     if (placed.current?.layout !== layout || placed.current.width !== width) {
       placed.current = { layout, width, grains: layout({ width, height }) };
     }
     const { grains } = placed.current;
-    const point = { x: event.clientX - frame.left, y: event.clientY - frame.top };
+    const point = { x: at.clientX - frame.left, y: at.clientY - frame.top };
     const touched = grainAt(grains, point, reach);
     if (!touched) return;
 
@@ -98,7 +102,7 @@ export function Touchable({ layout, standIn, describe, children }: TouchableProp
   function hover(event: PointerEvent<HTMLDivElement>) {
     clearTimeout(resting.current);
     if (event.pointerType === "touch" || inTip(event)) return;
-    const found = find(event, REACH.mouse);
+    const found = find(event.currentTarget, event, REACH.mouse);
     event.currentTarget.style.cursor = found ? "pointer" : "";
     // 粒のないところで止まっても残し、吹き出しまでたどれるようにする
     if (found) resting.current = setTimeout(() => setPointed(found), REST_MS);
@@ -110,10 +114,13 @@ export function Touchable({ layout, standIn, describe, children }: TouchableProp
   }
 
   function press(event: MouseEvent<HTMLDivElement>) {
+    // 端数のない位置で探すと、画面を拡大しているときに、指していた粒の隣に当たることがある
+    const at = released.current ?? event;
+    released.current = null;
     if (inTip(event)) return;
     clearTimeout(resting.current);
-    if (byFinger.current) return setPointed(find(event, REACH.finger));
-    const found = find(event, REACH.mouse);
+    if (byFinger.current) return setPointed(find(event.currentTarget, at, REACH.finger));
+    const found = find(event.currentTarget, at, REACH.mouse);
     if (!found) return;
     // 止まる前に押しても、前に止まった粒ではなく、押した粒のリンクへ移る
     flushSync(() => setPointed(found));
@@ -127,6 +134,7 @@ export function Touchable({ layout, standIn, describe, children }: TouchableProp
   return (
     <div
       onPointerDown={(event) => void (byFinger.current = event.pointerType === "touch")}
+      onPointerUp={({ clientX, clientY }) => void (released.current = { clientX, clientY })}
       onPointerMove={hover}
       onPointerLeave={leave}
       onClick={press}
