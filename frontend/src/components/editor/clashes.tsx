@@ -59,7 +59,7 @@ export function Clashes({ clashes, locked, onSettle }: ClashesProps) {
       <ol ref={list}>
         {clashes.slice(0, shown).map((clash, i) => (
           <Comparison
-            key={`${clash.field}-${clash.line}`}
+            key={`${clash.place.field}-${clash.place.theirs.start}-${clash.place.theirs.end}`}
             clash={clash}
             locked={locked}
             onSettle={(choose) => {
@@ -96,17 +96,15 @@ type ComparisonProps = {
 
 function Comparison({ clash, locked, onSettle }: ComparisonProps) {
   const id = useId();
-  const inBody = clash.field === "content";
-  const [mine, current] = contrast(
-    textOf(clash.field, clash.mine),
-    textOf(clash.field, clash.theirs),
-  );
+  const { field, mine: at } = clash.place;
+  const inBody = field === "content";
+  const [mine, current] = contrast(textOf(field, clash.mine), textOf(field, clash.theirs));
   return (
     <li className="@container mt-4.5 border-t border-line pt-4">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <h3 id={id} tabIndex={-1} className="text-ui font-bold">
-          {NAMES[clash.field]}
-          {inBody && `の ${(clash.line + 1).toLocaleString("ja-JP")} 行目`}
+          {NAMES[field]}
+          {inBody && `の ${(at.start + 1).toLocaleString("ja-JP")} 行目`}
         </h3>
         <div className="flex flex-wrap gap-2">
           <Button onClick={() => onSettle(theirs)} aria-disabled={locked} aria-describedby={id}>

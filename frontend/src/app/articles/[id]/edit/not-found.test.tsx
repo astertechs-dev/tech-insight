@@ -16,8 +16,7 @@ beforeEach(() => {
 });
 
 it("消された記事の書きかけが残っていれば、取り出せる", () => {
-  const draft = { ...EMPTY_DRAFT, title: "書きかけの題名" };
-  new DraftStore("7").write({ draft, base: { version: 1, draft: EMPTY_DRAFT } });
+  new DraftStore("7").write({ draft: { ...EMPTY_DRAFT, title: "書きかけの題名" } });
   renderInApp(<EditArticleNotFound />);
 
   expect(screen.getByRole("textbox", { name: "タイトル" })).toHaveValue("書きかけの題名");

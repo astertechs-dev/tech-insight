@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { articleQuery } from "@/lib/api/queries";
 import type { ArticleDetail, ArticleInput, ArticleUpdate } from "@/lib/api/schema";
-import { DraftStore } from "@/lib/draft";
+import { draftOf, DraftStore } from "@/lib/draft";
 import { deferred } from "@/test/deferred";
 import { renderInApp } from "@/test/render";
 import { EditArticle } from "./edit-article";
@@ -158,10 +158,9 @@ describe("EditArticle", () => {
     get.mockImplementationOnce(() =>
       refuse(503, "database-unavailable", "データベースが応答しません"),
     );
-    const draft = { ...WRITTEN, published_at: "2026-01-31T09:00" };
     new DraftStore("7").write({
-      draft: { ...draft, title: "書きかけの題名" },
-      base: { version: 1, draft },
+      draft: { ...draftOf(article), title: "書きかけの題名" },
+      base: { article, unsettled: [] },
     });
     renderInApp(<EditArticle id={7} />);
 
@@ -358,7 +357,7 @@ describe("ほかの人が先に保存していたとき", () => {
   });
 
   it("枠が出た後で、直す前の文に書き戻しても、欄をほかの人の内容に変えない", async () => {
-    const { user } = await openEdited();
+    const { user, unmount } = await openEdited();
     write(title(), "題名の案");
     saveByOther({ title: "ほかの人の題名", content: CONTENT.replace("準備", "用意") });
     await user.click(button("保存する"));
@@ -371,6 +370,14 @@ describe("ほかの人が先に保存していたとき", () => {
     expect(mine("タイトル")).toHaveTextContent(/^題名$/);
     expect(mine("本文の 3 行目")).toHaveTextContent(/^準備をする。$/);
 
+    // ほかの人がまた保存した後で、開き直しても、変わらない
+    unmount();
+    saveByOther({ author: "Mori" });
+    await open();
+    expect(title()).toHaveValue("題名");
+    expect(body()).toHaveValue(CONTENT);
+    expect(headings()).toEqual(["タイトル", "本文の 3 行目"]);
+
     // 上書きしようとしたときに、また同じところが変わっていたら、見せる
     saveByOther({ title: "また変わった題名" });
     await user.click(button("上書きして保存する"));
@@ -379,7 +386,7 @@ describe("ほかの人が先に保存していたとき", () => {
 
     await user.click(button("上書きして保存する"));
     await returned();
-    expect(article).toMatchObject({ title: "題名", content: CONTENT });
+    expect(article).toMatchObject({ title: "題名", content: CONTENT, author: "Mori" });
   });
 
   it("書いている間に記事を受け取り直しても、欄を変えない。保存するときに合わせる", async () => {
@@ -416,6 +423,21 @@ describe("ほかの人が先に保存していたとき", () => {
     await user.click(button("変更を取り消す"));
     expect(title()).toHaveValue("ほかの人の題名");
     expect(body()).toHaveValue(CONTENT);
+  });
+
+  it("両方の内容を見せた後で、上に書き足しても、選んだところだけが変わる", async () => {
+    const { user } = await openEdited();
+    saveByOther({ content: CONTENT.replace("準備", "用意") });
+    await user.click(button("保存する"));
+    await waitFor(() => expect(panel()).toHaveFocus());
+
+    write(body(), CONTENT.replace("準備", "支度").replace("はじめに", "前置き\n\nはじめに"));
+    await user.click(
+      comparison("本文の 5 行目").getByRole("button", { name: "今の記事に合わせる" }),
+    );
+    expect(body()).toHaveValue(
+      CONTENT.replace("準備", "用意").replace("はじめに", "前置き\n\nはじめに"),
+    );
   });
 
   it("上書きするのは、見せた内容だけにする", async () => {

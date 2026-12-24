@@ -1,6 +1,7 @@
 import type { ApiError, Reason } from "./api/error";
-import type { ArticleDetail, ArticleInput, ArticleUpdate } from "./api/schema";
+import type { ArticleInput, ArticleUpdate } from "./api/schema";
 import { forDateField } from "./article";
+import type { Lines } from "./lines";
 
 /** 書きかけの記事。どの項目も、欄に書いたままの文字で持つ */
 export type Draft = Omit<ArticleInput, "published_at"> & {
@@ -27,11 +28,13 @@ export type Written = {
 
 /** もとにした記事 */
 export type Base = {
-  /** 記事が更新されるたびに増える番号 */
-  version: number;
-  /** ほかの人の変更とぶつかり、まだどちらにするかを選んでいないところだけは、直す前の内容を持つ */
-  draft: Draft;
+  article: ArticleUpdate;
+  /** ほかの人が同じところを違うように直していて、まだどちらにするかを選んでいないところ */
+  unsettled: Place[];
 };
+
+/** ぶつかったところ。書いたものの `mine` の行が、記事の `theirs` の行に当たる */
+export type Place = { field: keyof Draft; mine: Lines; theirs: Lines };
 
 /** ブラウザーに残すもの。書いたものがなければ、何も残さない */
 type Kept = {
@@ -201,13 +204,7 @@ type Stored<T> = { [part in keyof T]?: unknown } | null | undefined;
 function toWritten(value: Stored<Written>): Written | undefined {
   if (!value?.draft) return undefined;
   const base = value.base as Stored<Base>;
-  return {
-    draft: toDraft(value.draft),
-    base:
-      typeof base?.version === "number"
-        ? { version: base.version, draft: toDraft(base.draft) }
-        : undefined,
-  };
+  return { draft: toDraft(value.draft), base: isBase(base) ? base : undefined };
 }
 
 /** 知らない項目や、文字ではない値は、書かれていないものとする。 */
@@ -217,6 +214,26 @@ function toDraft(value: unknown): Draft {
   );
   return { ...EMPTY_DRAFT, ...Object.fromEntries(written) };
 }
+
+/** 欠けたところがあると、ほかの人の変更を消しかねないので、すべてそろっているときだけ使う。 */
+function isBase(base: Stored<Base>): base is Base {
+  const article = base?.article as Stored<ArticleUpdate>;
+  const unsettled = base?.unsettled;
+  return (
+    typeof article?.version === "number" &&
+    FIELDS.every((field) => typeof article[field] === "string") &&
+    Array.isArray(unsettled) &&
+    unsettled.every(
+      (place: Stored<Place>) =>
+        FIELDS.some((field) => field === place?.field) &&
+        isLines(place?.mine as Stored<Lines>) &&
+        isLines(place?.theirs as Stored<Lines>),
+    )
+  );
+}
+
+const isLines = (lines: Stored<Lines>) =>
+  Number.isInteger(lines?.start) && Number.isInteger(lines?.end);
 
 /** 新しい記事を、API に送る形にする。 */
 export function toInput({ published_at, ...draft }: Draft): ArticleInput {
@@ -235,7 +252,7 @@ export function draftOf({ title, content, author, category, published_at }: Arti
 }
 
 /** 編集した記事を、API に送る形にする。変えたところがなければ、`undefined` を答える。 */
-export function toUpdate(draft: Draft, article: ArticleDetail): ArticleUpdate | undefined {
+export function toUpdate(draft: Draft, article: ArticleUpdate): ArticleUpdate | undefined {
   const { title, content, author, category, published_at, version } = article;
   // 欄に入れると、日時の秒や、改行の形が失われる。変えていない項目は、記事のものをそのまま送る
   const before = draftOf(article);

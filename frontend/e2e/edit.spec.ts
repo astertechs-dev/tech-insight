@@ -15,7 +15,7 @@ const panel = (page: Page) => page.getByRole("region", { name: /同じところ/
 async function saveByOther(
   request: APIRequestContext,
   path: string,
-  changes: { title?: string; content?: string },
+  changes: { title?: string; content?: string; author?: string },
 ) {
   const saved = await (await request.get(`/api/v1${path}`)).json();
   const { title, content, author, category, published_at, version } = saved;
@@ -175,6 +175,16 @@ test("両方の内容を見せた後に、書き戻しても、ダブルクリ�
     await page.keyboard.press(key);
   }
   await expect(body(page)).toHaveValue(CONTENT.replace("30 秒", "300 秒"));
+
+  // ほかの人がまた保存した後で開き直しても、選んでいないところは、書いたままにする
+  await title(page).fill("切り替え");
+  await saveByOther(request, path, { author: "Mori" });
+  await page.reload();
+  await expect(panel(page).getByRole("heading", { level: 3 })).toHaveText([
+    "タイトル",
+    "本文の 3 行目",
+  ]);
+  await expect(title(page)).toHaveValue("切り替え");
 
   // 1 回目で選んだものが消え、2 回目は、同じ場所に来た次のボタンに当たる
   await panel(page).getByRole("button", { name: "今の記事に合わせる" }).nth(1).dblclick();

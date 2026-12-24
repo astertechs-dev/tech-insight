@@ -7,10 +7,10 @@ import { useEffect, useRef, useState } from "react";
 import { type ApiError, isConflict, isNotFound } from "@/lib/api/error";
 import { putArticle } from "@/lib/api/mutations";
 import { articleQuery } from "@/lib/api/queries";
-import type { ArticleDetail } from "@/lib/api/schema";
+import type { ArticleUpdate } from "@/lib/api/schema";
 import { editHref, hrefWith, parseConditions } from "@/lib/conditions";
 import { type Draft, draftOf, EMPTY_DRAFT, isSame, toUpdate, type Written } from "@/lib/draft";
-import { compare, merge, type Merged, settle } from "@/lib/merge";
+import { clashesIn, type Edited, merge, rewrite, settle } from "@/lib/merge";
 import { Answer, useAnswer } from "../answer";
 import { Button, BUTTON_CLASSES, LOOK_CLASSES } from "../button";
 import { useDraft } from "../draft-provider";
@@ -52,25 +52,23 @@ function Editor({ id }: { id: number }) {
   };
   const { data: latest } = useAnswer(query);
   // 送ってから記事が開くまでも、画面に出ているものを変えない
-  const [article, setArticle] = useState(latest);
-  if (article !== latest && !sending && !writingNow) setArticle(latest);
+  const [opened, setOpened] = useState(latest);
+  if (opened !== latest && !sending && !writingNow) setOpened(latest);
 
-  // 記事が届くまでは、書き始めたときから変わっていないものとする
-  const current = article ? draftOf(article) : (written?.base?.draft ?? EMPTY_DRAFT);
-  const base = written?.base ?? { version: article?.version, draft: current };
-  const review = base.version === article?.version ? compare : merge;
-  const merged = review(written?.draft ?? current, base.draft, current);
-  const { draft, clashes } = merged;
-  const changed = !isSame(draft, current);
+  const edited = resume(written, opened);
+  const article = edited?.base.article;
+  const draft = edited?.draft ?? EMPTY_DRAFT;
+  const clashes = edited ? clashesIn(edited) : [];
+  const changed = article !== undefined && !isSame(draft, draftOf(article));
 
   useEffect(() => {
     if (published) router.replace(back);
   }, [published, router, back]);
 
   function change(changes: Partial<Draft>) {
-    const next = { ...draft, ...changes };
+    const next = rewrite(edited!, { ...draft, ...changes });
     setWritingNow(true);
-    store.write(isSame(next, current) ? undefined : basedOn(article!, { ...merged, draft: next }));
+    store.write(isSame(next.draft, draftOf(article!)) ? undefined : next);
   }
 
   function cancel() {
@@ -87,9 +85,9 @@ function Editor({ id }: { id: number }) {
       } catch (error) {
         if (!isConflict(error as ApiError)) throw error;
         const latest = await client.fetchQuery({ ...articleQuery(id), staleTime: 0 });
-        // 見せたところは、上書きすると決めて押している。見せた記事をもとにして、合わせ直す
-        const again = merge(draft, current, draftOf(latest));
-        if (again.clashes.length) return basedOn(latest, again);
+        // 見せたところは、上書きすると決めて押している。見せた後の変更とだけ合わせる
+        const again = merge({ draft, base: { article: article!, unsettled: [] } }, latest);
+        if (again.base.unsettled.length) return again;
         revise(again.draft);
         await send(again.draft, latest);
         notice = "保存しました。ほかの人が先に保存した変更も、残しています。";
@@ -111,7 +109,7 @@ function Editor({ id }: { id: number }) {
     });
   }
 
-  async function send(draft: Draft, article: ArticleDetail) {
+  async function send(draft: Draft, article: ArticleUpdate) {
     const update = toUpdate(draft, article);
     if (!update) return;
     const saved = await putArticle(id, update);
@@ -157,9 +155,7 @@ function Editor({ id }: { id: number }) {
             key={article?.version}
             clashes={clashes}
             locked={sending}
-            onSettle={(settled, choose) =>
-              store.replace(basedOn(article!, settle(merged, settled, choose)))
-            }
+            onSettle={(settled, choose) => store.replace(settle(edited!, settled, choose))}
           />
         )}
       </KeepPlace>
@@ -168,7 +164,7 @@ function Editor({ id }: { id: number }) {
           <ArticleForm
             action={clashes.length ? "overwrite" : "save"}
             draft={draft}
-            ready={watched && article !== undefined}
+            ready={watched && opened !== undefined}
             onChange={change}
             refusal={refusal}
             sending={sending}
@@ -180,7 +176,14 @@ function Editor({ id }: { id: number }) {
   );
 }
 
-/** 記事と合わせたものを、残す形にする。 */
-function basedOn({ version }: ArticleDetail, { draft, base }: Omit<Merged, "clashes">): Written {
-  return { draft, base: { version, draft: base } };
+/**
+ * 書きかけの続きを開く。書き始めた後で記事が変わっていたら、合わせる。書きかけがなければ、今の記事を開く。
+ *
+ * @param article 今の記事。届くまでは、変わっていないものとする
+ */
+function resume(written?: Written, article?: ArticleUpdate): Edited | undefined {
+  const base = written?.base ?? (article && { article, unsettled: [] });
+  if (!base) return undefined;
+  const edited = { draft: written?.draft ?? draftOf(base.article), base };
+  return article && article.version > base.article.version ? merge(edited, article) : edited;
 }

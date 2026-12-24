@@ -2,7 +2,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { deferred } from "@/test/deferred";
 import { ApiError } from "./api/error";
 import type { ArticleDetail } from "./api/schema";
-import { type Draft, draftOf, DraftStore, EMPTY_DRAFT, toInput, toUpdate, UNREAD } from "./draft";
+import {
+  type Base,
+  type Draft,
+  draftOf,
+  DraftStore,
+  EMPTY_DRAFT,
+  toInput,
+  toUpdate,
+  UNREAD,
+} from "./draft";
 
 const DRAFT = {
   title: "題名",
@@ -10,6 +19,11 @@ const DRAFT = {
   author: "Mori",
   category: "Backend",
   published_at: "2026-01-31T09:00",
+};
+/** 題名がぶつかっている、公開した記事 */
+const BASE: Base = {
+  article: { ...DRAFT, title: "ほかの人の題名", version: 3 },
+  unsettled: [{ field: "title", mine: { start: 0, end: 1 }, theirs: { start: 0, end: 1 } }],
 };
 const REFUSED = { type: "/problems/invalid-input", title: "だめです", detail: "", errors: [] };
 
@@ -40,9 +54,8 @@ describe("書きかけを残す", () => {
     const store = new DraftStore("new");
     expect(store.read()).toEqual(UNREAD);
 
-    const base = { version: 3, draft: { ...DRAFT, title: "書き始めたときの題名" } };
-    store.write({ draft: DRAFT, base });
-    expect(reopened()).toEqual({ ...UNREAD, written: { draft: DRAFT, base } });
+    store.write({ draft: DRAFT, base: BASE });
+    expect(reopened()).toEqual({ ...UNREAD, written: { draft: DRAFT, base: BASE } });
     expect(new DraftStore("7").read().written).toBeUndefined(); // ほかの記事とは、混ざらない
 
     store.write(undefined);
@@ -137,14 +150,28 @@ describe("書きかけを残す", () => {
   );
 
   it("残っていた項目のうち、文字ではないものと、知らないものは捨てる", () => {
-    const broken = { ...DRAFT, content: null, category: 3, slug: "x" };
-    const kept = { draft: broken, base: { version: 3, draft: broken } };
+    const kept = { draft: { ...DRAFT, content: null, category: 3, slug: "x" }, base: BASE };
     localStorage.setItem("draft:new", JSON.stringify({ written: kept, replaced: kept }));
 
-    const draft = { ...DRAFT, content: "", category: "" };
-    const read = { draft, base: { version: 3, draft } };
-    expect(reopened()).toMatchObject({ written: read, replaced: read });
-    expect(reopened().written?.draft).not.toHaveProperty("slug");
+    const read = { draft: { ...DRAFT, content: "", category: "" }, base: BASE };
+    expect(reopened()).toEqual({ ...UNREAD, written: read, replaced: read });
+  });
+
+  const [place] = BASE.unsettled;
+  it.each([
+    null,
+    { version: 3, draft: DRAFT },
+    { ...BASE, article: { ...BASE.article, version: "3" } },
+    { ...BASE, article: { ...BASE.article, title: undefined } },
+    { ...BASE, unsettled: undefined },
+    { ...BASE, unsettled: [null] },
+    { ...BASE, unsettled: [{ ...place, field: "slug" }] },
+    { ...BASE, unsettled: [{ ...place, mine: undefined }] },
+    { ...BASE, unsettled: [{ ...place, theirs: { start: 0, end: "1" } }] },
+  ])("もとにした記事に欠けたところがあれば、使わない: %j", (base) => {
+    localStorage.setItem("draft:new", JSON.stringify({ written: { draft: DRAFT, base } }));
+
+    expect(reopened().written).toEqual({ draft: DRAFT, base: undefined });
   });
 });
 
