@@ -137,7 +137,7 @@ function FarArticles({ ranking: { items, page, conditions }, children }: RankedA
   }, [needed, page, reading]);
 
   return (
-    <details ref={details} open={initially} className="group mt-6">
+    <details ref={details} open={initially} className="group/details mt-6">
       <SummaryButton>それでも、近い順に見る</SummaryButton>
       <ol className="mt-3">
         {items.map((hit) => (

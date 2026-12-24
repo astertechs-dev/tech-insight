@@ -11,7 +11,7 @@ const PATH = "/articles/new";
 export function WriteLink() {
   if (usePathname() === PATH) return null;
   return (
-    <Link href={PATH} className={`${BUTTON_CLASSES} ${LOOK_CLASSES.primary} px-3.5`}>
+    <Link href={PATH} className={`${BUTTON_CLASSES} ${LOOK_CLASSES.plain} px-3.5`}>
       <Pencil size={15} aria-hidden />
       記事を書く
     </Link>

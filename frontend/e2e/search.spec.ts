@@ -7,6 +7,7 @@ import {
   near,
   pathTo,
   results,
+  rows,
   tabTo,
   titles,
   untilAlive,
@@ -101,6 +102,26 @@ test("答えを受け取れなくても、質問した画面のまま、やり�
   await expect(near(page)).toBeVisible();
 });
 
+test("答えが届くのが遅いと、一覧が見えていない低い画面でも、探していることを伝える", async ({
+  page,
+}) => {
+  const answer = deferred<void>();
+  await page.route("**/api/v1/search/semantic?*", async (route) => {
+    await answer.promise;
+    await route.continue();
+  });
+  await page.setViewportSize({ width: 640, height: 400 }); // 1280×800 を 2 倍に拡大した広さ
+  await page.goto("/");
+
+  await link(page, DEPLOY).click();
+  const waiting = page.getByText("探しています…");
+  await expect(waiting).toBeInViewport({ ratio: 1 });
+
+  answer.resolve();
+  await expect(near(page)).toBeVisible();
+  await expect(waiting).toBeHidden();
+});
+
 test("近い記事がなければそう伝え、頼まれたときだけ、近い順に見せる", async ({ page }) => {
   await page.goto(pathTo({ q: DINNER }));
 
@@ -108,12 +129,32 @@ test("近い記事がなければそう伝え、頼まれたときだけ、近�
     page.getByRole("heading", { name: "この質問に近い記事は、見当たりません" }),
   ).toBeVisible();
   await expect(titles(page)).toHaveCount(0);
+  await expect(page.getByRole("group", { name: "カテゴリ" })).toHaveCount(0);
 
-  await page.getByText("それでも、近い順に見る").click();
+  const more = page.getByText("それでも、近い順に見る");
+  await more.click();
   await expect(titles(page)).toHaveCount(20);
+  await more.hover(); // 触れている記事だけに、下線を引く
+  const lines = rows(page).locator("span").first();
+  await expect(lines).toHaveCSS("text-decoration-line", "none");
+  await rows(page).first().hover();
+  await expect(lines).toHaveCSS("text-decoration-line", "underline");
   await link(page, "次へ").click();
   await expect(page).toHaveURL(pathTo({ q: DINNER, page: "2" }));
   await expect(titles(page)).toHaveCount(20);
+});
+
+test("近い記事がなければ、質問の例か、キーワードで探し直せる", async ({ page }) => {
+  await page.goto(pathTo({ q: DINNER }));
+  await results(page).getByRole("link", { name: "データベースの検索が遅い" }).click();
+  await expect(page).toHaveURL(pathTo({ q: "データベースの検索が遅い" }));
+  await expect(near(page)).toBeVisible();
+  await expect(box(page)).toHaveValue("データベースの検索が遅い");
+
+  await page.goBack();
+  await link(page, "キーワードで探す").click();
+  await expect(page).toHaveURL(pathTo({ q: DINNER, mode: "keyword" }));
+  await expect(page.getByRole("heading", { name: "この語を含む記事はありません" })).toBeVisible();
 });
 
 test("質問を残したまま、絞り込みと解除ができる", async ({ page }) => {

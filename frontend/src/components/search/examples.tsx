@@ -1,4 +1,4 @@
-import { type Conditions, hrefWith } from "@/lib/conditions";
+import { type Conditions, hrefWith, NO_FILTERS } from "@/lib/conditions";
 import { SwitchLink } from "../switch-link";
 
 const EXAMPLES = {
@@ -23,21 +23,22 @@ type ExamplesProps = {
   onAsk: () => void;
 };
 
-/** 押すだけで試せる例。意味で探すなら文章、キーワードで探すなら単語で書けばよいことを伝える。 */
+/** 押すだけで試せる例。 */
 export function Examples({ conditions, onAsk }: ExamplesProps) {
   const { name, examples } = EXAMPLES[conditions.mode];
   return (
     <ul
       aria-label={name}
       // 幅が狭いときは、記事を早く見せるために、横に送れる 1 行にする
-      className="mt-3 flex gap-2 py-1 max-sm:-mx-gutter max-sm:scrollbar-none max-sm:overflow-x-auto max-sm:px-gutter sm:flex-wrap"
+      className="flex gap-2 py-1 max-sm:-mx-gutter max-sm:scrollbar-none max-sm:overflow-x-auto max-sm:px-gutter sm:flex-wrap"
     >
       {examples.map((q) => (
         <li key={q} className="flex-none">
           <SwitchLink
-            href={hrefWith(conditions, { q })}
+            // 絞り込んだままだと、近い記事がないことがある
+            href={hrefWith(conditions, { ...NO_FILTERS, q })}
             onClick={onAsk}
-            className="flex min-h-8 items-center rounded-control bg-focus/13 px-3 text-ui hover:bg-focus/24 pointer-coarse:min-h-control"
+            className="flex min-h-8 items-center rounded-control bg-control px-3 text-ui inset-ring inset-ring-transparent hover:inset-ring-line-strong pointer-coarse:min-h-control"
           >
             {q}
           </SwitchLink>

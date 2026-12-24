@@ -5,6 +5,7 @@ import { type ReactNode, useState } from "react";
 import { type ApiError, isNotFound } from "@/lib/api/error";
 import { Failure } from "./failure";
 import { KeepPlace } from "./keep-place";
+import { Waiting } from "./waiting";
 
 /** API への尋ね方。`lib/api/queries.ts` に置く */
 type Query<T, K extends QueryKey> = UseQueryOptions<T, ApiError, T, K>;
@@ -42,30 +43,35 @@ export function useAnswer<T, K extends QueryKey>(query: Query<T, K>) {
 
 type AnswerProps<T, K extends QueryKey> = {
   query: Query<T, K>;
+  /** 次のものが届くまでに時間がかかるときに伝えること。省くと、前のものを薄くするだけにする */
+  waiting?: string;
   /** 受け取ったものを見せる。はじめて受け取るまでは `undefined` を渡す */
   children: (data: T | undefined) => ReactNode;
 };
 
 /** API から受け取ったものを見せる。受け取れなかったときは、理由を伝えてやり直せるようにする。 */
-export function Answer<T, K extends QueryKey>({ query, children }: AnswerProps<T, K>) {
+export function Answer<T, K extends QueryKey>({ query, waiting, children }: AnswerProps<T, K>) {
   const { data, outdated, failure, asking, askAgain } = useAnswer(query);
 
   return (
-    <KeepPlace
-      aria-busy={outdated}
-      className="transition-opacity aria-busy:opacity-60 aria-busy:delay-150"
-    >
-      {failure ? (
-        <Failure
-          reason={failure.reason}
-          // ない記事は、何度尋ねてもない
-          onRetry={isNotFound(failure) ? undefined : askAgain}
-          retrying={asking}
-          className="mt-4"
-        />
-      ) : (
-        children(data)
-      )}
-    </KeepPlace>
+    <>
+      {waiting && <Waiting active={outdated}>{waiting}</Waiting>}
+      <KeepPlace
+        aria-busy={outdated}
+        className="transition-opacity aria-busy:opacity-60 aria-busy:delay-150"
+      >
+        {failure ? (
+          <Failure
+            reason={failure.reason}
+            // ない記事は、何度尋ねてもない
+            onRetry={isNotFound(failure) ? undefined : askAgain}
+            retrying={asking}
+            className="mt-4"
+          />
+        ) : (
+          children(data)
+        )}
+      </KeepPlace>
+    </>
   );
 }

@@ -1,9 +1,9 @@
 import type { Matches, Ranking } from "@/lib/api/queries";
 import { chosenFilters, type Conditions, hrefWith, NO_FILTERS } from "@/lib/conditions";
+import { ignoreSecondClick } from "@/lib/double-click";
 import { categoryColor } from "../category";
 import { SwitchLink } from "../switch-link";
-
-const LINK_CLASSES = "font-bold text-ink underline underline-offset-3";
+import { Examples } from "./examples";
 
 /** 見つかった記事が何件あるかを、1 文で答える。 */
 export function verdictOn(articles: Ranking | Matches): string {
@@ -28,60 +28,83 @@ function verdictOnMatches({ total, conditions }: Matches): string {
   return `${place}${words}を含む記事はありません`;
 }
 
-type VerdictProps<T = Ranking | Matches> = { articles: T; conditions: Conditions };
+type VerdictProps<T = Ranking | Matches> = {
+  articles: T;
+  conditions: Conditions;
+  /** 質問の例を押したあとに呼ぶ */
+  onAsk: () => void;
+};
 
 /** 探した結果の答え。並べた記事よりも先に見せる。 */
-export function Verdict({ articles, conditions }: VerdictProps) {
+export function Verdict({ articles, conditions, onAsk }: VerdictProps) {
   const ranked = articles.kind === "ranking";
   const found = ranked ? articles.near.count : articles.total;
   // 件数だけを大きくする
   const [before, count, after] = verdictOn(articles).split(/(\d[\d,]*)/);
 
   return (
-    <div className="flex items-center gap-4">
-      <Mark category={found > 0 ? articles.items[0]?.article.category : undefined} />
-      <div className="min-w-0">
-        <h2 className="text-verdict">
-          {before}
-          {count && <span className="text-numeral">{count}</span>}
-          {after}
-        </h2>
-        <p className="mt-0.5 text-ui text-ink-faint">
-          {ranked ? (
-            <RankingHint articles={articles} conditions={conditions} />
-          ) : (
-            <MatchesHint articles={articles} conditions={conditions} />
-          )}
-          {ranked &&
-            articles.pending > 0 &&
-            `あと ${articles.pending.toLocaleString("ja-JP")} 件を準備しています。終わったものから、自動で探します。`}
-        </p>
+    <div className="grid grid-cols-1 gap-4">
+      <div className="flex items-center gap-4">
+        <Mark category={found > 0 ? articles.items[0]?.article.category : undefined} />
+        <div className="min-w-0">
+          {/* 欄には次の質問を書き始めているかもしれないので、何に対する答えかを、ここにも書く。
+              かぎ括弧の左の空きを外に出して、下の見出しと左端をそろえる */}
+          <p className="-ml-1.75 truncate text-ui text-ink-muted">「{articles.conditions.q}」</p>
+          <h2 className="text-verdict">
+            {before}
+            {count && <span className="text-numeral">{count}</span>}
+            {after}
+          </h2>
+          <p className="mt-0.5 text-ui text-ink-faint empty:hidden">
+            {ranked ? (
+              <RankingHint articles={articles} conditions={conditions} />
+            ) : (
+              <MatchesHint articles={articles} conditions={conditions} />
+            )}
+          </p>
+        </div>
       </div>
+      {ranked && nothingLike(articles) && <Examples conditions={conditions} onAsk={onAsk} />}
     </div>
   );
 }
 
-/** 答えのあとに、どこを見ればよいか、何をすればよいかを伝える。 */
-function RankingHint({ articles: { near, total, pending }, conditions }: VerdictProps<Ranking>) {
-  if (near.count > 0) return `${total.toLocaleString("ja-JP")} 件のうち、図の右側の濃い粒です。`;
-  if (near.threshold === null) {
-    return pending === 0 && "言い回しを変えると、見つかることがあります。";
+type HintProps<T> = Pick<VerdictProps<T>, "articles" | "conditions">;
+
+/** 質問に近い記事が、絞り込みを外しても、1 件もないか。準備中の記事があるうちは、決められない */
+function nothingLike({ near, pending }: Ranking): boolean {
+  return near.count === 0 && near.threshold === null && pending === 0;
+}
+
+/** 答えのあとに、次に何をすればよいかを伝える。 */
+function RankingHint({ articles, conditions }: HintProps<Ranking>) {
+  const { near, pending } = articles;
+  if (nothingLike(articles)) {
+    return (
+      <>
+        言い回しを変えるか、
+        <WayLink href={hrefWith(conditions, { mode: "keyword" })}>キーワードで探す</WayLink>
+        と、見つかることがあります。次のような質問なら、近い記事があります。
+      </>
+    );
   }
   return (
-    <span className="mr-2">
-      <WithoutFilters conditions={conditions} />
-    </span>
+    <>
+      {near.count === 0 && near.threshold !== null && (
+        <span className="mr-2">
+          <WithoutFilters conditions={conditions} />
+        </span>
+      )}
+      {pending > 0 &&
+        `あと ${pending.toLocaleString("ja-JP")} 件を準備しています。終わったものから、自動で探します。`}
+    </>
   );
 }
 
-function MatchesHint({ articles: { total }, conditions }: VerdictProps<Matches>) {
+function MatchesHint({ articles: { total }, conditions }: HintProps<Matches>) {
   if (total > 0) return "題名に含む記事を先に、それぞれ新しい順に並べています。";
 
-  const semantic = (
-    <SwitchLink href={hrefWith(conditions, { mode: "semantic" })} className={LINK_CLASSES}>
-      意味で探す
-    </SwitchLink>
-  );
+  const semantic = <WayLink href={hrefWith(conditions, { mode: "semantic" })}>意味で探す</WayLink>;
   return chosenFilters(conditions).length > 0 ? (
     <>
       <WithoutFilters conditions={conditions} />
@@ -93,10 +116,18 @@ function MatchesHint({ articles: { total }, conditions }: VerdictProps<Matches>)
 }
 
 function WithoutFilters({ conditions }: { conditions: Conditions }) {
+  return <WayLink href={hrefWith(conditions, NO_FILTERS)}>絞り込みをすべて外す</WayLink>;
+}
+
+/** 答えの文の中から、ほかの探し方に移るリンク。 */
+function WayLink(props: { href: string; children: string }) {
   return (
-    <SwitchLink href={hrefWith(conditions, NO_FILTERS)} className={LINK_CLASSES}>
-      絞り込みをすべて外す
-    </SwitchLink>
+    <SwitchLink
+      // 移った先の答えでは、元の探し方に戻るリンクが、同じ場所に来る
+      onClick={ignoreSecondClick}
+      className="font-bold text-ink underline underline-offset-3"
+      {...props}
+    />
   );
 }
 

@@ -7,9 +7,15 @@ import { Button } from "../button";
 import { SwitchLink, useSwitchTo } from "../switch-link";
 import { ModeSwitch } from "./mode-switch";
 
-const PLACEHOLDERS = {
-  semantic: "例: デプロイ中にサービスを止めたくない",
-  keyword: "例: PostgreSQL",
+const GUIDES = {
+  semantic: {
+    placeholder: "困っていることを、文章で書く",
+    explanation: "言葉が違っても、内容の近い記事が見つかります。",
+  },
+  keyword: {
+    placeholder: "記事に含まれる語を書く",
+    explanation: "書いた語を、すべて含む記事が見つかります。",
+  },
 };
 
 type SearchBoxProps = {
@@ -28,6 +34,7 @@ export function SearchBox({ conditions, compact, onAsk, onReturn }: SearchBoxPro
   const form = useRef<HTMLFormElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const { q = "", mode, category, author, year, article } = conditions;
+  const { placeholder, explanation } = GUIDES[mode];
   /** 書ける長さに達したか。質問が変わったら、伝えるのをやめる */
   const [limit, setLimit] = useState({ q, reached: false });
   if (q !== limit.q) setLimit({ q, reached: false });
@@ -82,7 +89,7 @@ export function SearchBox({ conditions, compact, onAsk, onReturn }: SearchBoxPro
       // 前に来たときの入力を、ブラウザーが書き戻さないようにする。URL の条件と合わなくなる
       autoComplete="off"
       onSubmit={submit}
-      className={`relative flex flex-wrap items-center gap-2 rounded-card bg-panel pr-2.5 pl-4.5 ${compact ? "py-1.5" : "py-2.5"}`}
+      className={`relative flex flex-wrap items-center gap-2 rounded-card bg-popover pr-2.5 pl-4.5 shadow-box ${compact ? "py-1.5" : "py-2.5"}`}
     >
       <div className="flex min-w-0 grow-999 basis-72 items-center gap-2">
         <Search size={20} aria-hidden className="flex-none text-ink-faint" />
@@ -96,7 +103,7 @@ export function SearchBox({ conditions, compact, onAsk, onReturn }: SearchBoxPro
             setLimit({ q, reached: value.length >= QUESTION_MAX_LENGTH })
           }
           aria-label="解決したいこと"
-          placeholder={PLACEHOLDERS[mode]}
+          placeholder={placeholder}
           enterKeyHint="search"
           autoCorrect="off"
           autoCapitalize="none"
@@ -129,9 +136,11 @@ export function SearchBox({ conditions, compact, onAsk, onReturn }: SearchBoxPro
       {Object.entries({ category, author, year }).map(
         ([name, value]) => value && <input key={name} type="hidden" name={name} value={value} />,
       )}
-      {/* 長い文を貼り付けると、ブラウザーは何も伝えずに、入りきらない分を捨てる */}
       <p aria-live="polite" className="basis-full text-data text-ink-faint empty:absolute">
-        {limit.reached && `${QUESTION_MAX_LENGTH} 文字まで書けます。続きは入りません。`}
+        {limit.reached
+          ? // 長い文を貼り付けると、ブラウザーは何も伝えずに、入りきらない分を捨てる
+            `${QUESTION_MAX_LENGTH} 文字まで書けます。続きは入りません。`
+          : !compact && explanation}
       </p>
     </form>
   );
