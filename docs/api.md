@@ -36,7 +36,11 @@ curl 'http://localhost:8000/api/v1/articles?category=Backend&author=Sato&sort=ol
 | `sort`               | `newest`（公開日時の新しい順）か `oldest`（古い順） | `newest`     |
 | `page`、`per_page`   | 何ページ目か、1 ページに何件か（100 件まで）        | 1、20        |
 
-次の例は、`per_page=1` で返ったものである。長い文章は「…」で省いた。
+条件を付けずに 1 件だけ受け取ると、次のように返る。長い文章は「…」で省いた。
+
+```sh
+curl 'http://localhost:8000/api/v1/articles?per_page=1'
+```
 
 ```json
 {
