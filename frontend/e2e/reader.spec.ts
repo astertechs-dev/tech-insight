@@ -5,6 +5,7 @@ import {
   heading,
   link,
   mode,
+  near,
   pathTo,
   reader,
   results,
@@ -15,6 +16,8 @@ import {
   untilAlive,
   width,
 } from "./support";
+
+const DEPLOY = "デプロイ中にサービスを止めたくない";
 
 /** 一覧の、開いている記事の行 */
 const current = (page: Page) =>
@@ -75,6 +78,27 @@ test("ページの端の記事からも、続けて前後へ移れる", async ({
   await expect(page).toHaveURL(/\/articles\/\d+$/);
   await expect(heading(page)).toHaveText(last!);
   await expect(current(page)).toBeInViewport({ ratio: 1 });
+});
+
+test("質問の結果から開くと、図を畳み、近い記事の何件目かを伝える", async ({ page }) => {
+  await page.goto(pathTo({ q: DEPLOY }));
+  const count = Number(/\d+/.exec((await near(page).textContent())!)![0]);
+  await rows(page).first().click();
+  await expect(reader(page).getByText(`近い記事 1 / ${count}`)).toBeVisible();
+  await expect(page.locator("canvas")).toHaveCount(0);
+
+  await link(page, "記事を閉じる").click();
+  await expect(rows(page).first()).toBeFocused();
+  await expect(page.locator("canvas")).toBeInViewport();
+
+  // 近い記事の最後から、もう 1 件先へ移る
+  await page.goto(pathTo({ q: DEPLOY, page: String(Math.ceil(count / 20)) }));
+  await rows(page)
+    .nth((count - 1) % 20)
+    .click();
+  await expect(reader(page).getByText(`近い記事 ${count} / ${count}`)).toBeVisible();
+  await link(page, "次の記事").click();
+  await expect(reader(page).getByText(`離れた記事 ${count + 1} / 449`)).toBeVisible();
 });
 
 test("記事の URL を直接開いても読める。リンクをコピーすると、一覧の条件は入らない", async ({

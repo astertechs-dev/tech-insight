@@ -10,6 +10,7 @@ import {
   rows,
   tabTo,
   titles,
+  top,
   untilAlive,
   width,
 } from "./support";
@@ -117,6 +118,18 @@ test("答えが届くのが遅いと、探していることを伝える", async
   answer.resolve();
   await expect(near(page)).toBeVisible();
   await expect(waiting).toBeHidden();
+});
+
+test("スマートフォンの画面でも、いちばん近い記事が、送らずに見える", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(pathTo({ q: DEPLOY }));
+
+  const first = page
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("heading") })
+    .first();
+  await expect(first).toBeInViewport({ ratio: 1 });
+  expect(await top(first)).toBeLessThan(560);
 });
 
 test("近い記事がなければそう伝え、頼まれたときだけ、近い順に見せる", async ({ page }) => {
