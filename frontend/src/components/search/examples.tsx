@@ -1,4 +1,4 @@
-import { type Conditions, hrefWith } from "@/lib/conditions";
+import { type Conditions, hrefWith, NO_FILTERS } from "@/lib/conditions";
 import { SwitchLink } from "../switch-link";
 
 const EXAMPLES = {
@@ -35,7 +35,8 @@ export function Examples({ conditions, onAsk }: ExamplesProps) {
       {examples.map((q) => (
         <li key={q} className="flex-none">
           <SwitchLink
-            href={hrefWith(conditions, { q })}
+            // 絞り込んだままだと、近い記事がないことがある
+            href={hrefWith(conditions, { ...NO_FILTERS, q })}
             onClick={onAsk}
             className="flex min-h-8 items-center rounded-control bg-control px-3 text-ui inset-ring inset-ring-transparent hover:inset-ring-line-strong pointer-coarse:min-h-control"
           >

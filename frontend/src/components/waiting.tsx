@@ -14,10 +14,11 @@ type WaitingProps = {
 export function Waiting({ active, children }: WaitingProps) {
   const late = useLate(active);
   return (
-    // 高さを 0 にして、下のものを動かさない。はじめから置いておくのは、中が変わったときに読み上げるため
+    // 高さを 0 にして、下のものを動かさない。はじめから置いておくのは、中が変わったときに読み上げるため。
+    // 置いたところが画面の外にあっても、親の中にいる限り、画面の上か下の端に留める
     <p
       aria-live="polite"
-      className="pointer-events-none sticky top-24 z-10 flex h-0 justify-center"
+      className="pointer-events-none sticky top-24 bottom-16 z-10 flex h-0 justify-center"
     >
       {late && (
         <span className="flex h-10 items-center gap-3 rounded-full bg-popover px-4.5 text-ui font-bold shadow-popover inset-ring inset-ring-line-strong">

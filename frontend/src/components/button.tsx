@@ -1,4 +1,5 @@
 import type { ComponentProps, MouseEvent } from "react";
+import { ignoreSecondClick } from "@/lib/double-click";
 
 type Look = "primary" | "danger" | "plain" | "quiet";
 
@@ -24,20 +25,6 @@ type ButtonProps = ComponentProps<"button"> & {
   repeatable?: boolean;
 };
 
-/**
- * ダブルクリックの 2 回目を、なかったことにする。次に押し始めたら、やめる。
- *
- * 1 回目で画面が変わると、2 回目は、同じ場所に来た欄やリンクに当たる。
- */
-function ignoreRest(event: UIEvent) {
-  if (event.detail > 1) {
-    event.preventDefault();
-    event.stopPropagation();
-  } else {
-    document.removeEventListener("click", ignoreRest, true);
-  }
-}
-
 /** 押すと何かをするボタン。`aria-disabled` の間は、現在地を失わないように選べるままにし、押しても何もしない。 */
 export function Button({
   look = "plain",
@@ -49,7 +36,7 @@ export function Button({
 }: ButtonProps) {
   function press(event: MouseEvent<HTMLButtonElement>) {
     if (props["aria-disabled"] || (event.detail > 1 && !repeatable)) return;
-    if (!repeatable) document.addEventListener("click", ignoreRest, true);
+    if (!repeatable) ignoreSecondClick();
     onClick?.(event);
   }
   return (
