@@ -18,6 +18,7 @@ type RankedArticlesProps = {
 /** 質問に近い順に並べる。近い記事と、そうでない記事を分けて見せる。 */
 export function RankedArticles({ ranking, children }: RankedArticlesProps) {
   const { items, near, page, per_page, distribution, conditions } = ranking;
+  const reading = articleIn(usePathname()) !== undefined;
 
   if (near.count === 0 || near.threshold === null) {
     return (
@@ -37,6 +38,7 @@ export function RankedArticles({ ranking, children }: RankedArticlesProps) {
           hits={close}
           conditions={conditions}
           startsWithNearest={page === 1}
+          belowFigure={!reading}
           edge={positionOf(near.threshold, distribution)}
           distribution={distribution}
         />
@@ -60,6 +62,8 @@ type NearArticlesProps = {
   hits: SemanticHit[];
   conditions: Conditions;
   startsWithNearest: boolean;
+  /** すぐ上に図があるか。記事を読んでいる間は、図を畳んでいる */
+  belowFigure: boolean;
   /** 図の横軸での、近いと言えるところの左端 */
   edge: number;
   distribution: Distribution;
@@ -67,7 +71,7 @@ type NearArticlesProps = {
 
 /** 近い記事。図とほぼ同じ横の位置に粒を置き、図から線でつなぐ。 */
 function NearArticles(props: NearArticlesProps) {
-  const { hits, conditions, startsWithNearest, edge, distribution } = props;
+  const { hits, conditions, startsWithNearest, belowFigure, edge, distribution } = props;
   // 近い記事が図で占める幅。広すぎるときは、文字に場所を残すために縮める
   const lane = `${Math.min(0.45, 1 - edge) * 100}%`;
   const spots = hits.map(
@@ -80,7 +84,7 @@ function NearArticles(props: NearArticlesProps) {
         const nearest = startsWithNearest && i === 0;
         return (
           <HitRow key={hit.article.id} hit={hit} conditions={conditions} large={nearest}>
-            <Trail spots={spots} at={i} />
+            <Trail spots={spots} at={i} fromAbove={belowFigure || i > 0} />
             <Grain
               category={hit.article.category}
               style={{ left: `${spots[i]}%` }}
@@ -99,8 +103,15 @@ function positionOf(similarity: number, { start, step, categories }: Distributio
   return (similarity - start) / (step * bins);
 }
 
+type TrailProps = {
+  spots: number[];
+  at: number;
+  /** 上からつなぐ線も引くか */
+  fromAbove: boolean;
+};
+
 /** 図の粒から、記事の粒をたどる線。隣の記事との間で、なめらかに曲がる。 */
-function Trail({ spots, at }: { spots: number[]; at: number }) {
+function Trail({ spots, at, fromAbove }: TrailProps) {
   const spot = spots[at] ?? 0;
   const [above = spot, below] = [spots[at - 1], spots[at + 1]];
 
@@ -111,10 +122,12 @@ function Trail({ spots, at }: { spots: number[]; at: number }) {
       aria-hidden
       className="absolute inset-0 size-full overflow-visible fill-none stroke-line-strong"
     >
-      <path
-        vectorEffect="non-scaling-stroke"
-        d={`M${(above + spot) / 2} 0 Q${spot} 25 ${spot} 50`}
-      />
+      {fromAbove && (
+        <path
+          vectorEffect="non-scaling-stroke"
+          d={`M${(above + spot) / 2} 0 Q${spot} 25 ${spot} 50`}
+        />
+      )}
       {below !== undefined && (
         <path
           vectorEffect="non-scaling-stroke"

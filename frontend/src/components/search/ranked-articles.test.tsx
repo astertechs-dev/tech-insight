@@ -1,11 +1,15 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Ranking } from "@/lib/api/queries";
 import { parseConditions } from "@/lib/conditions";
 import { renderInApp } from "@/test/render";
 import { semanticResults } from "@/test/search-results";
 import { RankedArticles } from "./ranked-articles";
+
+const place = { path: "/" };
+vi.mock("next/navigation", () => ({ usePathname: () => place.path }));
+afterEach(() => void (place.path = "/"));
 
 type Results = Parameters<typeof semanticResults>[0];
 
@@ -90,6 +94,19 @@ describe("RankedArticles", () => {
     it("範囲が広くても、文字に半分以上の幅を残す", () => {
       expect(placed(0.3)).toEqual({ lane: 45, grains: [100, 83, 67] });
     });
+  });
+
+  it("記事を読んでいる間は、上に図がないので、1 件目の粒を上へつながない", () => {
+    const lines = () => {
+      const { container, unmount } = renderInApp(articles({ titles: three }));
+      const counts = [...container.querySelectorAll("svg")].map((svg) => svg.children.length);
+      unmount();
+      return counts;
+    };
+    expect(lines()).toEqual([2, 2, 1]); // 上と下へ。最後の記事は、上だけ
+
+    place.path = "/articles/2";
+    expect(lines()).toEqual([1, 2, 1]);
   });
 
   it("同じ内容の記事が、ほかに何件あるかを伝える", () => {

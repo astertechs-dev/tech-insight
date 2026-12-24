@@ -7,7 +7,11 @@ import { renderInApp } from "@/test/render";
 import { keywordResults, semanticResults } from "@/test/search-results";
 import { ArticleList } from "./article-list";
 
-const facets: ArticleFacets = { categories: [], authors: [], years: [] };
+const facets: ArticleFacets = {
+  categories: [{ name: "Backend", count: 1000 }],
+  authors: [],
+  years: [],
+};
 const fetchList = vi.fn<() => Promise<Response>>();
 const search = vi.fn<() => Promise<Response>>();
 
@@ -135,6 +139,22 @@ describe("ArticleList", () => {
       "href",
       "/?sort=oldest",
     );
+  });
+
+  it("記事を読んでいる間は、図を畳んで、カテゴリを、ほかの絞り込みと並べる", async () => {
+    fetchList.mockResolvedValueOnce(answer({ items: [article(1)], total: 1000 }));
+    const { move } = renderList();
+    expect(await screen.findByRole("img")).toBeVisible();
+    const filters = () => screen.getByRole("group", { name: "絞り込み" });
+    const category = () => screen.getByRole("link", { name: /^Backend/ });
+    expect(filters()).not.toContainElement(category());
+
+    move({ ...firstPage, article: 1 });
+    expect(screen.queryByRole("img")).not.toBeInTheDocument();
+    expect(filters()).toContainElement(category());
+
+    move(firstPage);
+    expect(screen.getByRole("img")).toBeVisible();
   });
 
   it("ブラウザーのタブで見分けられるように、条件とページを題名に入れる", async () => {

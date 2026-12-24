@@ -81,10 +81,11 @@ type SummaryProps = {
 
 /** 並べた記事の全体を伝える。探した結果の答えは、図より先に見せる。 */
 function Summary(props: SummaryProps) {
+  const { articles, conditions } = props;
   // 順を変えても、key が同じなら作り直されない。質問すると、図の粒が動いて並び直す
   const header = <ListHeader key="header" {...props} />;
-  const overview = <Overview key="overview" {...props} />;
-  const { articles } = props;
+  // 記事を読んでいる間は畳んで、横の一覧に並ぶ記事を増やす
+  const overview = !conditions.article && <Overview key="overview" {...props} />;
   return articles.kind === "listing" ? [overview, header] : [header, overview];
 }
 
