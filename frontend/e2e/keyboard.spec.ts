@@ -116,6 +116,20 @@ test("書き終えたら、Ctrl キーと Enter で公開でき、公開した�
   await expect(reader(page)).toBeFocused();
 });
 
+test("書いている途中で公開しようとして、できなくても、そのまま続きを書ける", async ({ page }) => {
+  await page.route("**/api/v1/articles", (route) => route.abort());
+  await page.goto("/articles/new");
+  const body = page.getByRole("textbox", { name: "本文" });
+  await body.fill("前後");
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("Control+Enter");
+
+  await expect(page.getByRole("main").getByRole("alert")).toBeVisible();
+  await expect(body).toBeFocused();
+  await page.keyboard.type("と");
+  await expect(body).toHaveValue("前と後");
+});
+
 test("どこから公開しようとしても、できなかったわけが見える", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 600 });
   await page.route("**/api/v1/articles", (route) => route.abort());

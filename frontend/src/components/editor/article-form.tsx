@@ -52,6 +52,8 @@ export function ArticleForm({
   onSubmit,
 }: ArticleFormProps) {
   const form = useRef<HTMLFormElement>(null);
+  /** 送ろうとしたときに、現在地があったところ。送る間は欄に書けなくするので、欄にあった現在地は外れる */
+  const place = useRef<HTMLElement>(null);
   const modifier = useModifierKey();
   const [name, waiting, shortcut] = ACTIONS[action];
   const [side, setSide] = useState<Side>("source");
@@ -78,14 +80,16 @@ export function ArticleForm({
     }
   }, [action, ready]);
 
-  // 断られたら、また書けるようになったところで、最初の間違いへ移る。どの項目のことでもなければ、理由を見せる
+  // 断られたら、また書けるようになったところで、最初の間違いへ移る。どの項目のことでもなければ、書いていたところに
+  // 戻して、理由を見せる
   useEffect(() => {
     if (locked || !refusal) return;
     const mistake = form.current?.querySelector<HTMLElement>(
       ':is(input, textarea)[aria-invalid="true"], fieldset[aria-invalid="true"] input',
     );
-    if (mistake) mistake.focus();
-    else form.current?.querySelector('[role="alert"]')?.scrollIntoView({ block: "nearest" });
+    if (mistake) return mistake.focus();
+    if (document.activeElement === document.body) place.current?.focus({ preventScroll: true });
+    form.current?.querySelector('[role="alert"]')?.scrollIntoView({ block: "nearest" });
   }, [locked, refusal]);
 
   return (
@@ -95,7 +99,9 @@ export function ArticleForm({
       autoComplete="off"
       onSubmit={(event) => {
         event.preventDefault();
-        if (!locked) onSubmit();
+        if (locked) return;
+        place.current = document.activeElement as HTMLElement;
+        onSubmit();
       }}
       className="@container mt-6"
     >
