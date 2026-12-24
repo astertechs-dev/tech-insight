@@ -2,7 +2,8 @@
 
 import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { Trash2 } from "lucide-react";
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { type ApiError, isConflict, isNotFound } from "@/lib/api/error";
 import { deleteArticle } from "@/lib/api/mutations";
 import type { ArticleDetail } from "@/lib/api/schema";
@@ -44,12 +45,6 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
   const [failure, setFailure] = useState<ApiError>();
   const outdated = !!failure && isConflict(failure);
 
-  useLayoutEffect(() => {
-    if (!asked) return;
-    dialog.current!.showModal();
-    dialog.current!.scrollTop = 0; // 低い画面では、現在地の移ったボタンまで送られるので、題名から見せる
-  }, [asked]);
-
   // 消した記事は、閉じた後で忘れる。見えている間に忘れると、もう一度受け取ろうとする
   const deleted = useRef<number>(undefined);
   useEffect(
@@ -60,9 +55,14 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
   );
 
   function open() {
-    setFailure(undefined);
-    hold();
-    ask(article);
+    // 開くと、中のはじめのボタンに現在地が移るので、中身を先に描いておく
+    flushSync(() => {
+      setFailure(undefined);
+      hold();
+      ask(article);
+    });
+    dialog.current!.showModal();
+    dialog.current!.scrollTop = 0; // 低い画面では、現在地の移ったボタンまで送られるので、題名から見せる
   }
 
   /** 「削除する」を、しばらく受け付けない。その間に続けて呼ぶと、始めから数え直す。 */
@@ -126,7 +126,10 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
         onCancel={(event) => {
           if (sending) event.preventDefault();
         }}
-        onClose={() => ask(undefined)}
+        onClose={({ currentTarget }) => {
+          // 閉じたことは、少し遅れて届く。それより先に開き直していれば、中身を残す
+          if (!currentTarget.open) ask(undefined);
+        }}
         onClickCapture={() => {
           if (held) hold();
         }}
