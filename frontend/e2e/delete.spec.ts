@@ -104,12 +104,13 @@ test("キーボードだけで消せる。確かめている間は、後ろの�
 });
 
 test("読んだ後にほかの人が更新していたら、消さずに、最新の内容を見せる", async ({ page, post }) => {
-  const path = await post("更新される記事", "前の本文");
+  const rest = "\n\n続き".repeat(30); // 削除のボタンを押すときに、題名が画面の外にあるようにする
+  const path = await post("更新される記事", "前の本文" + rest);
   await page.setViewportSize({ width: 390, height: 700 });
   await page.goto(path);
   await read(page, "前の本文");
   const others = { author: "Tanaka", category: "DevOps", published_at: "2020-01-01T09:00" };
-  const data = { title: "更新された記事", content: "新しい本文", ...others, version: 1 };
+  const data = { title: "更新された記事", content: "新しい本文" + rest, ...others, version: 1 };
   expect((await page.request.put(`/api/v1${path}`, { data })).status()).toBe(200);
 
   await start(page).click();
