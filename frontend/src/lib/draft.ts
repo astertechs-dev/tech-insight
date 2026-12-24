@@ -120,12 +120,12 @@ export class DraftStore {
    * @param sent 公開する内容。断られたら、どの項目を直せばよいのかを示すために、理由と一緒に覚えておく
    * @param send API に送り、公開した記事の番号を答える。断られたら `ApiError` を投げる。
    *   書いた人に決めてもらうことがあって、公開しなかったら、続きを書けるように残すものを答える。
-   *   `sent` とは違うものを送るときは、その前に `revise` で伝える
+   *   書いたものを直してから送るときは、その前に `revise` で伝える。断られたら、直したものを残す
    * @param next 公開したら、代わりに残すもの
    */
   async publish(
     sent: Draft,
-    send: (revise: (sent: Draft) => void) => Promise<number | Written>,
+    send: (revise: (written: Written) => void) => Promise<number | Written>,
     next?: Written,
   ): Promise<boolean> {
     if (this.read().sending) return false;
@@ -134,9 +134,10 @@ export class DraftStore {
     // 返事を待つ間に、ほかのタブで続きを書き始めていたら、消さない
     const save = (kept: Kept) =>
       JSON.stringify(this.load()) === before ? this.save(kept) : this.load();
+    let revised: Written | undefined;
     this.update({ sending: true });
     try {
-      const answer = await send((revised) => (sent = revised));
+      const answer = await send((written) => (revised = written));
       if (typeof answer !== "number") {
         const kept = save({ written: answer, replaced });
         this.update({ ...kept, sending: false, refusal: undefined });
@@ -146,7 +147,9 @@ export class DraftStore {
       this.update({ published: answer });
       return true;
     } catch (error) {
-      this.update({ sending: false, refusal: { sent, reason: (error as ApiError).reason } });
+      const kept = revised && save({ written: revised, replaced });
+      const refusal = { sent: revised?.draft ?? sent, reason: (error as ApiError).reason };
+      this.update({ ...kept, sending: false, refusal });
       return false;
     }
   }

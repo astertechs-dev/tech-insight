@@ -1,7 +1,7 @@
-import { focusManager, onlineManager } from "@tanstack/react-query";
+import type { QueryClient } from "@tanstack/react-query";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { articleQuery } from "@/lib/api/queries";
 import type { ArticleDetail, ArticleInput, ArticleUpdate } from "@/lib/api/schema";
 import { draftOf, DraftStore } from "@/lib/draft";
@@ -74,7 +74,6 @@ beforeEach(() => {
     return Response.json({ categories, authors: [], years: [] });
   });
 });
-afterEach(() => focusManager.setFocused(undefined));
 
 const title = () => screen.getByRole("textbox", { name: "タイトル" });
 const body = () => screen.getByRole("textbox", { name: "本文" });
@@ -98,6 +97,14 @@ const mine = (name: string) => comparison(name).getByRole("group", { name: "あ�
 
 /** ブラウザーに残っている変更 */
 const kept = () => new DraftStore("7").read().written?.draft;
+
+/** 今の記事を受け取り直し、画面に届くまで待つ。 */
+const receive = (client: QueryClient) =>
+  act(async () => {
+    await client.refetchQueries();
+    await new Promise((done) => setTimeout(done)); // 届いたことは、少し後で画面に伝わる
+    expect(client.getQueryData(articleQuery(7).queryKey)).toEqual(article);
+  });
 
 async function open() {
   const rendered = renderInApp(<EditArticle id={7} />);
@@ -185,22 +192,21 @@ describe("EditArticle", () => {
   });
 
   it.each(["新しい題名", "新しい題名 "])(
-    "題名を「%s」にして保存し、返事だけが失われても、もう一度押すと、送り直さずに記事へ戻る",
+    "題名を「%s」にして保存し、返事だけが失われても、もう一度押すと、二重に保存せずに記事へ戻る",
     async (written) => {
-      put.mockImplementation((update) => {
+      put.mockImplementationOnce((update) => {
         save({ ...update, title: update.title.trim() });
         throw new TypeError("Failed to fetch");
       });
-      const { user, client } = await open();
+      const { user } = await open();
       write(title(), written);
       await user.click(button("保存する"));
       await screen.findByRole("alert");
-      await waitFor(() => expect(client.getQueryData(articleQuery(7).queryKey)).toEqual(article));
-      expect(panel()).not.toBeInTheDocument(); // 自分が保存したものは、ほかの人の変更ではない
 
       await user.click(button("保存する"));
       await returned();
-      expect(put).toHaveBeenCalledTimes(1);
+      expect(article).toMatchObject({ title: "新しい題名", version: 2 });
+      expect(notice()).toHaveTextContent(/^保存しました$/); // 自分が保存したものは、ほかの人の変更ではない
     },
   );
 
@@ -270,26 +276,6 @@ describe("EditArticle", () => {
     });
     expect(notice()).toHaveTextContent(/^公開しました$/);
     expect(localStorage).toHaveLength(0);
-  });
-
-  it.each([
-    ["画面に戻ってきても", (on: boolean) => focusManager.setFocused(on)],
-    ["ネットワークにつながり直しても", (on: boolean) => onlineManager.setOnline(on)],
-  ])("書いている間は、%s、記事を受け取り直さない", async (_, turn) => {
-    const { client } = await open();
-    const comeBack = async () => {
-      await client.invalidateQueries({ refetchType: "none" });
-      await act(async () => {
-        turn(false);
-        turn(true);
-      });
-    };
-    await comeBack();
-    await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
-
-    write(title(), "新しい題名");
-    await comeBack();
-    expect(get).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -389,40 +375,68 @@ describe("ほかの人が先に保存していたとき", () => {
     expect(article).toMatchObject({ title: "題名", content: CONTENT, author: "Mori" });
   });
 
-  it("書いている間に記事を受け取り直しても、欄を変えない。保存するときに合わせる", async () => {
-    const { user, client } = await openEdited();
-    const answer = deferred<void>();
-    get.mockImplementationOnce(async () => {
-      await answer.promise;
-      return Response.json(article);
-    });
-    put.mockImplementationOnce(() => Response.error());
-    await user.click(button("保存する"));
-    await screen.findByRole("alert");
+  type Opened = Awaited<ReturnType<typeof open>>;
+  it.each<[string, (opened: Opened) => Promise<Opened | void>]>([
+    ["書いている間に", async () => {}],
+    [
+      "断られた後に",
+      ({ user }) => {
+        const errors = [{ field: "content", message: "長すぎます" }];
+        put.mockImplementationOnce(() => refuse(422, "invalid-input", "だめです", errors));
+        return user.click(button("保存する"));
+      },
+    ],
+    [
+      "両方の内容を見せた後に",
+      ({ user }) => {
+        saveByOther({ content: CONTENT.replace("準備", "用意") });
+        return user.click(button("保存する"));
+      },
+    ],
+    [
+      "書きかけを開き直した後に",
+      ({ unmount }) => {
+        unmount();
+        return open();
+      },
+    ],
+  ])("%sほかの人の変更を受け取っても、画面を変えず、保存するときに合わせる", async (_, prepare) => {
+    const opened = await openEdited();
+    const { user, client } = (await prepare(opened)) ?? opened;
+    const main = screen.getByRole("main");
+    const before = main.innerHTML;
 
-    write(title(), "自分の題名");
-    saveByOther({ content: CONTENT.replace("切り替える", "入れ替える") });
-    answer.resolve();
-    await waitFor(() => expect(client.getQueryData(articleQuery(7).queryKey)).toEqual(article));
-    expect(body()).toHaveValue(CONTENT.replace("準備", "支度"));
+    const theirs = article.content.replace("はじめに", "前置き");
+    saveByOther({ title: "ほかの人の題名", content: theirs });
+    await receive(client);
+    expect(main.innerHTML).toBe(before);
 
-    await user.click(button("保存する"));
+    await user.click(button(/保存する$/));
     await returned();
     expect(article).toMatchObject({
-      title: "自分の題名",
-      content: "はじめに\n\n支度をする。\n\n入れ替える。",
+      title: "ほかの人の題名",
+      content: "前置き\n\n支度をする。\n\n切り替える。",
     });
   });
 
-  it("書いている間に届いた変更は、自分の変更を取り消した後に見せる", async () => {
+  it("書いている間に届いた変更は、直す前の文に書き戻しても見せず、変更を取り消した後に見せる", async () => {
     const { user, client } = await openEdited();
     saveByOther({ title: "ほかの人の題名" });
-    await act(() => client.refetchQueries());
+    await receive(client);
+    write(body(), CONTENT);
     expect(title()).toHaveValue("題名");
 
+    write(body(), "書き直した本文");
     await user.click(button("変更を取り消す"));
     expect(title()).toHaveValue("ほかの人の題名");
     expect(body()).toHaveValue(CONTENT);
+  });
+
+  it("何も書いていなければ、ほかの人の変更を受け取るたびに、今の記事の内容を見せる", async () => {
+    const { client } = await open();
+    saveByOther({ title: "ほかの人の題名" });
+    await receive(client);
+    expect(title()).toHaveValue("ほかの人の題名");
   });
 
   it("両方の内容を見せた後で、上に書き足しても、選んだところだけが変わる", async () => {

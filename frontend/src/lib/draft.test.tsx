@@ -223,15 +223,17 @@ describe("公開する", () => {
     expect(store.read()).toEqual({ ...reopened(), watched: true });
   });
 
-  it("送るものを途中で変えたら、断られた理由と一緒に、変えたものを覚えておく", async () => {
+  it("書いたものを直してから送り、断られたら、直したものから続きを書けるようにする", async () => {
     const { store } = open();
+    store.replace(written({ title: "置き換えた題名" }));
+    const merged = { draft: { ...DRAFT, content: "合わせた本文" }, base: BASE };
     await store.publish(DRAFT, async (revise) => {
-      revise({ ...DRAFT, content: "合わせた本文" });
+      revise(merged);
       throw new ApiError(REFUSED);
     });
 
-    expect(store.read().refusal?.sent).toEqual({ ...DRAFT, content: "合わせた本文" });
-    expect(store.read().written).toEqual({ draft: DRAFT });
+    expect(store.read().refusal?.sent).toEqual(merged.draft);
+    expect(reopened()).toEqual({ ...UNREAD, written: merged, replaced: { draft: DRAFT } });
   });
 
   it("返事が届く前に画面を移っていたら、すぐに次の記事を書ける", async () => {
@@ -242,15 +244,22 @@ describe("公開する", () => {
     expect(store.read()).toEqual(UNREAD);
   });
 
-  it.each([
-    ["公開しても", 7],
-    ["公開しなくても", written({ title: "決めてもらう題名" })],
-  ])("返事を待つ間に、ほかのタブで書いたものは、%s消さない", async (_, answer) => {
+  it.each<[string, Parameters<DraftStore["publish"]>[1]]>([
+    ["公開しても", async () => 7],
+    ["公開しなくても", async () => written({ title: "決めてもらう題名" })],
+    [
+      "直したものを断られても",
+      async (revise) => {
+        revise(written({ title: "直した題名" }));
+        throw new ApiError(REFUSED);
+      },
+    ],
+  ])("返事を待つ間に、ほかのタブで書いたものは、%s消さない", async (_, send) => {
     const { store } = open();
-    await store.publish(DRAFT, async () => {
+    await store.publish(DRAFT, async (revise) => {
       new DraftStore("new").write(written({ title: "次の題名" }));
       notifyFromOtherTab();
-      return answer;
+      return send(revise);
     });
 
     expect(reopened().written).toEqual(written({ title: "次の題名" }));

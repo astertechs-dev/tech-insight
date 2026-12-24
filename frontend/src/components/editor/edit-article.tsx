@@ -42,18 +42,12 @@ function Editor({ id }: { id: number }) {
   const back = hrefWith(conditions, { article: id });
   const heading = useRef<HTMLHeadingElement>(null);
 
-  // 書いている途中で本文が変わると、カーソルの場所がずれる。
-  // 書き始めてから、保存するか取り消すまでは、ほかの人の更新を受け取らず、届いても取り込まない
-  const [writingNow, setWritingNow] = useState(false);
-  const query = {
-    ...articleQuery(id),
-    refetchOnWindowFocus: !writingNow,
-    refetchOnReconnect: !writingNow,
-  };
+  const query = articleQuery(id);
   const { data: latest } = useAnswer(query);
-  // 送ってから記事が開くまでも、画面に出ているものを変えない
+  // 書いている途中で欄の内容が変わると、カーソルが動く。書いたものがある間は、新しい記事が届いても、
+  // 欄に入れない。ほかの人の変更とは、保存するときに合わせる
   const [opened, setOpened] = useState(latest);
-  if (opened !== latest && !sending && !writingNow) setOpened(latest);
+  if (opened !== latest && !(opened && written)) setOpened(latest);
 
   const edited = resume(written, opened);
   const article = edited?.base.article;
@@ -67,30 +61,25 @@ function Editor({ id }: { id: number }) {
 
   function change(changes: Partial<Draft>) {
     const next = rewrite(edited!, { ...draft, ...changes });
-    setWritingNow(true);
-    store.write(isSame(next.draft, draftOf(article!)) ? undefined : next);
-  }
-
-  function cancel() {
-    setWritingNow(false);
-    store.replace();
+    // 何も書いていないのと同じになったら、残さない
+    store.write(isSame(next.draft, draftOf(latest!)) ? undefined : next);
   }
 
   async function save() {
     let notice = "保存しました";
-    setWritingNow(false);
     const done = await store.publish(draft, async (revise) => {
       try {
         await send(draft, article!);
       } catch (error) {
         if (!isConflict(error as ApiError)) throw error;
-        const latest = await client.fetchQuery({ ...articleQuery(id), staleTime: 0 });
+        const latest = await client.fetchQuery({ ...query, staleTime: 0 });
         // 見せたところは、上書きすると決めて押している。見せた後の変更とだけ合わせる
         const again = merge({ draft, base: { article: article!, unsettled: [] } }, latest);
         if (again.base.unsettled.length) return again;
-        revise(again.draft);
-        await send(again.draft, latest);
-        notice = "保存しました。ほかの人が先に保存した変更も、残しています。";
+        revise(again);
+        if (await send(again.draft, latest)) {
+          notice = "保存しました。ほかの人が先に保存した変更も、残しています。";
+        }
       } finally {
         void client.invalidateQueries();
       }
@@ -109,11 +98,12 @@ function Editor({ id }: { id: number }) {
     });
   }
 
+  /** 変えたところがあれば送り、送ったかを答える。 */
   async function send(draft: Draft, article: ArticleUpdate) {
     const update = toUpdate(draft, article);
-    if (!update) return;
-    const saved = await putArticle(id, update);
-    client.setQueryData(articleQuery(id).queryKey, saved);
+    if (!update) return false;
+    client.setQueryData(query.queryKey, await putArticle(id, update));
+    return true;
   }
 
   return (
@@ -135,7 +125,7 @@ function Editor({ id }: { id: number }) {
           </Button>
         )}
         {changed ? (
-          <Button onClick={cancel} aria-disabled={sending}>
+          <Button onClick={() => store.replace()} aria-disabled={sending}>
             変更を取り消す
           </Button>
         ) : (
