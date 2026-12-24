@@ -7,6 +7,8 @@ import { useEffect, useRef } from "react";
 const TYPING = "input, textarea, select";
 /** 矢印キーで、中を送れるところ */
 const SCROLLING = '[tabindex="0"]';
+/** Ctrl キーと Enter キーで、新しいタブに開けるところ */
+const LINK = "a[href]";
 
 /** どの画面も、キーボードで操作しやすくする。 */
 export function Keyboard() {
@@ -23,12 +25,9 @@ export function Keyboard() {
 function useShortcuts() {
   useEffect(() => {
     function press(event: KeyboardEvent) {
-      const { ctrlKey, metaKey, altKey, shiftKey, key, target } = event;
+      const { ctrlKey, metaKey, altKey, shiftKey, key } = event;
       if (event.defaultPrevented || event.isComposing || altKey || shiftKey) return;
-      if (!ctrlKey && !metaKey && target instanceof Element) {
-        if (target.matches(TYPING)) return;
-        if (key.startsWith("Arrow") && target.matches(SCROLLING)) return;
-      }
+      if (isTaken(event)) return;
       // 確かめる枠を開いている間は、後ろの画面を動かさない
       if (document.querySelector("dialog[open]")) return;
 
@@ -48,6 +47,14 @@ function useShortcuts() {
     window.addEventListener("keydown", press);
     return () => window.removeEventListener("keydown", press);
   }, []);
+}
+
+/** そのキーに、もともとの働きがあるところで押したか。 */
+function isTaken({ ctrlKey, metaKey, key, target }: KeyboardEvent): boolean {
+  if (!(target instanceof Element)) return false;
+  if (ctrlKey || metaKey) return key === "Enter" && target.matches(LINK);
+  if (target.matches(TYPING)) return true;
+  return key.startsWith("Arrow") && target.closest(SCROLLING) !== null;
 }
 
 /** 公開や保存をして記事の画面へ移ると、押したボタンが消えて、現在地がなくなる。続けて読めるように、記事へ移す。 */

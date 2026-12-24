@@ -13,7 +13,9 @@ describe("近道のキー", () => {
       <>
         <input aria-label="探す" defaultValue="前の質問" aria-keyshortcuts="Control+K Meta+K" />
         <textarea aria-label="本文" />
-        <pre tabIndex={0}>コード</pre>
+        <pre tabIndex={0}>
+          コード <a href="#note">注</a>
+        </pre>
         <button aria-keyshortcuts="ArrowRight" onClick={onNext}>
           次の記事
         </button>
@@ -67,7 +69,15 @@ describe("近道のキー", () => {
 
     expect(press("ArrowRight", {}, screen.getByRole("textbox", { name: "本文" }))).toBe(false);
     expect(press("ArrowRight", {}, screen.getByText("コード"))).toBe(false);
+    expect(press("ArrowRight", {}, screen.getByRole("link", { name: "注" }))).toBe(false);
     expect(onNext).not.toHaveBeenCalled();
+  });
+
+  it("リンクでは、Ctrl キーと Enter キーを、新しいタブで開くのに使えるように残す", () => {
+    const { onSend } = open();
+
+    expect(press("Enter", { ctrlKey: true }, screen.getByRole("link", { name: "注" }))).toBe(false);
+    expect(onSend).not.toHaveBeenCalled();
   });
 
   it("書いている途中でも、Ctrl キーと一緒に押せば働く。漢字に変換している間は、働かない", () => {
