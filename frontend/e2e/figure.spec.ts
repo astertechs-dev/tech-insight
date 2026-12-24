@@ -126,6 +126,18 @@ test("吹き出しは、上まで移っても消えず、Esc を押すか、図�
   await expect(heading(page)).toHaveText(nearest);
 });
 
+test("題名を受け取れなくても、ほかの粒へ移れば、受け取り直す", async ({ page }) => {
+  await page.goto(pathTo({ q: DEPLOY }));
+  await expect(titles(page).first()).toBeVisible();
+  await page.route("**/api/v1/search/semantic**", (route) => route.abort(), { times: 1 });
+  const [x, y] = await pointIn(page, ...NEAREST);
+  await page.mouse.move(x, y);
+  await expect(figure(page)).toContainText("題名を受け取れませんでした");
+
+  await page.mouse.move(x - 40, y);
+  await expect(tip(page)).toBeVisible();
+});
+
 test("図の上を通り過ぎるだけなら、何も出さず、題名も尋ねない", async ({ page }) => {
   await page.goto(pathTo({ q: DEPLOY }));
   await expect(titles(page).first()).toBeVisible();

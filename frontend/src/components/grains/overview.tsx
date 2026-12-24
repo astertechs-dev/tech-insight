@@ -67,7 +67,12 @@ function GrainFigure({ articles, onChoose }: GrainFigureProps) {
           standIn={asked ? undefined : peakOf}
           describe={(grain) =>
             asked ? (
-              <ArticleTip ranking={articles} grain={grain} unit={unit} />
+              <ArticleTip
+                key={`${grain.category}-${grain.rank}`} // 題名を受け取れなくても、ほかの粒に触れれば、受け取り直す
+                ranking={articles}
+                grain={grain}
+                unit={unit}
+              />
             ) : (
               <CategoryTip listing={articles} name={grain.category} onChoose={onChoose} />
             )
