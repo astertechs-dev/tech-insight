@@ -1,4 +1,4 @@
-import { cleanup, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Matches, Ranking } from "@/lib/api/queries";
@@ -19,6 +19,13 @@ function renderVerdict(results: Parameters<typeof semanticResults>[0], params = 
   const conditions = parseConditions({ q: "止めたくない", ...params });
   const ranking: Ranking = { kind: "ranking", conditions, ...semanticResults(results) };
   renderInApp(<Verdict articles={ranking} conditions={conditions} onAsk={onAsk} />);
+}
+
+function renderMatches(q: string, total: number, params = {}) {
+  const conditions = parseConditions({ q, mode: "keyword", ...params });
+  const matches: Matches = { kind: "matches", conditions, ...keywordResults({ total }) };
+  renderInApp(<Verdict articles={matches} conditions={conditions} onAsk={onAsk} />);
+  return screen.getByRole("heading").textContent;
 }
 
 describe("Verdict", () => {
@@ -90,14 +97,22 @@ describe("Verdict", () => {
     expect(screen.getByText(new RegExp(`${pending}$`))).toBeVisible();
   });
 
-  describe("キーワードで探したとき", () => {
-    function renderMatches(q: string, total: number, params = {}) {
-      const conditions = parseConditions({ q, mode: "keyword", ...params });
-      const matches: Matches = { kind: "matches", conditions, ...keywordResults({ total }) };
-      renderInApp(<Verdict articles={matches} conditions={conditions} onAsk={onAsk} />);
-      return screen.getByRole("heading").textContent;
-    }
+  it("探し方を変えるリンクをダブルクリックしても、同じ場所に来た、元に戻すリンクは押さない", () => {
+    renderVerdict({ near: { count: 0, threshold: null } });
+    fireEvent.click(screen.getByRole("link", { name: "キーワードで探す" }), { detail: 1 });
+    const moved = window.location.href;
+    expect(moved).toContain("mode=keyword");
 
+    cleanup();
+    renderMatches("止めたくない", 0);
+    const back = screen.getByRole("link", { name: "意味で探す" });
+    fireEvent.click(back, { detail: 2 });
+    expect(window.location.href).toBe(moved);
+    fireEvent.click(back, { detail: 1 });
+    expect(window.location.href).not.toBe(moved);
+  });
+
+  describe("キーワードで探したとき", () => {
     it("何件あるかと、並び順を伝える", () => {
       expect(renderMatches("PostgreSQL", 1200)).toBe("この語を含む記事が 1,200 件あります");
       expect(screen.getByText("「PostgreSQL」")).toBeVisible();

@@ -1,10 +1,9 @@
 import type { Matches, Ranking } from "@/lib/api/queries";
 import { chosenFilters, type Conditions, hrefWith, NO_FILTERS } from "@/lib/conditions";
+import { ignoreSecondClick } from "@/lib/double-click";
 import { categoryColor } from "../category";
 import { SwitchLink } from "../switch-link";
 import { Examples } from "./examples";
-
-const LINK_CLASSES = "font-bold text-ink underline underline-offset-3";
 
 /** 見つかった記事が何件あるかを、1 文で答える。 */
 export function verdictOn(articles: Ranking | Matches): string {
@@ -84,9 +83,7 @@ function RankingHint({ articles, conditions }: HintProps<Ranking>) {
     return (
       <>
         言い回しを変えるか、
-        <SwitchLink href={hrefWith(conditions, { mode: "keyword" })} className={LINK_CLASSES}>
-          キーワードで探す
-        </SwitchLink>
+        <WayLink href={hrefWith(conditions, { mode: "keyword" })}>キーワードで探す</WayLink>
         と、見つかることがあります。次のような質問なら、近い記事があります。
       </>
     );
@@ -107,11 +104,7 @@ function RankingHint({ articles, conditions }: HintProps<Ranking>) {
 function MatchesHint({ articles: { total }, conditions }: HintProps<Matches>) {
   if (total > 0) return "題名に含む記事を先に、それぞれ新しい順に並べています。";
 
-  const semantic = (
-    <SwitchLink href={hrefWith(conditions, { mode: "semantic" })} className={LINK_CLASSES}>
-      意味で探す
-    </SwitchLink>
-  );
+  const semantic = <WayLink href={hrefWith(conditions, { mode: "semantic" })}>意味で探す</WayLink>;
   return chosenFilters(conditions).length > 0 ? (
     <>
       <WithoutFilters conditions={conditions} />
@@ -123,10 +116,18 @@ function MatchesHint({ articles: { total }, conditions }: HintProps<Matches>) {
 }
 
 function WithoutFilters({ conditions }: { conditions: Conditions }) {
+  return <WayLink href={hrefWith(conditions, NO_FILTERS)}>絞り込みをすべて外す</WayLink>;
+}
+
+/** 答えの文の中から、ほかの探し方に移るリンク。 */
+function WayLink(props: { href: string; children: string }) {
   return (
-    <SwitchLink href={hrefWith(conditions, NO_FILTERS)} className={LINK_CLASSES}>
-      絞り込みをすべて外す
-    </SwitchLink>
+    <SwitchLink
+      // 移った先の答えでは、元の探し方に戻るリンクが、同じ場所に来る
+      onClick={ignoreSecondClick}
+      className="font-bold text-ink underline underline-offset-3"
+      {...props}
+    />
   );
 }
 
