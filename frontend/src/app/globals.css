@@ -240,6 +240,22 @@
     cursor: pointer;
   }
 
+  /* 押している間は薄くして、押せたことを伝える。指で押す画面では、重ねたときの見た目がないので、これだけが手応えになる */
+  :is(a, button, summary) {
+    transition: opacity 120ms;
+
+    &:active:not([aria-disabled="true"]) {
+      opacity: 0.6;
+      transition-duration: 0s;
+    }
+  }
+
+  /* 今は押せないもの。現在地を失わないように、選べるままにしてある */
+  [aria-disabled="true"] {
+    opacity: 0.65;
+    cursor: default;
+  }
+
   /* 後ろの画面を暗くして、押せないことを示す。古いブラウザーでは、ここに上の色を使えないので、直接書く */
   dialog::backdrop {
     background: rgb(0 0 0 / 0.5);

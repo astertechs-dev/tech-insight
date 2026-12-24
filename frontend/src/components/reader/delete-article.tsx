@@ -165,12 +165,7 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
                   最新の内容を確かめる
                 </Button>
               ) : (
-                <Button
-                  look="danger"
-                  onClick={() => remove(asked)}
-                  aria-disabled={held || sending}
-                  className={`transition-opacity ${held ? "opacity-50" : ""}`}
-                >
+                <Button look="danger" onClick={() => remove(asked)} aria-disabled={held || sending}>
                   {sending ? "削除しています…" : "削除する"}
                 </Button>
               )}
