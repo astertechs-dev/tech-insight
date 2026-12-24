@@ -36,9 +36,51 @@ curl 'http://localhost:8000/api/v1/articles?category=Backend&author=Sato&sort=ol
 | `sort`               | `newest`（公開日時の新しい順）か `oldest`（古い順） | `newest`     |
 | `page`、`per_page`   | 何ページ目か、1 ページに何件か（100 件まで）        | 1、20        |
 
+次の例は、`per_page=1` で返ったものである。長い文章は「…」で省いた。
+
+```json
+{
+  "items": [
+    {
+      "id": 940,
+      "title": "Designing GraphQL: Distributed caching strategies for high traffic",
+      "excerpt": "In this article, we will focus on designing GraphQL. …",
+      "author": "Sato",
+      "category": "Backend",
+      "published_at": "2025-09-26T21:00:00Z"
+    }
+  ],
+  "total": 1000,
+  "page": 1,
+  "per_page": 1
+}
+```
+
 全文ではなく、本文の始めの 200 文字を `excerpt` として返す。`total` は、条件に合う記事の全部の件数である。最後より後ろのページは、エラーではなく空の一覧になる。
 
 `GET /api/v1/articles/facets` は、カテゴリ、著者、公開した年ごとの件数を返す。一覧と同じ絞り込みを付けると、件数に反映する。ただし、同じ種類の絞り込みは数に入れない。「Backend」を選んでいるときの「Frontend」の件数は、Frontend に切り替えたときに一覧に出る件数である。カテゴリのすべてと、選んでいる著者と年は、0 件でも返す。
+
+## 1 件の全文
+
+```sh
+curl http://localhost:8000/api/v1/articles/1
+```
+
+```json
+{
+  "id": 1,
+  "title": "Implementing PostgreSQL: Database schema design and query optimization",
+  "content": "In this article, we will focus on implementing PostgreSQL. …",
+  "author": "Ito",
+  "category": "Backend",
+  "published_at": "2025-09-19T13:00:00Z",
+  "created_at": "2026-12-23T03:53:41.396621Z",
+  "updated_at": "2026-12-23T03:53:41.396621Z",
+  "version": 1
+}
+```
+
+`content` は、Markdown で書かれたままの本文である。`created_at` は記事をデータベースに入れた日時、`updated_at` は最後に内容を変えた日時を表す。`version` は、[書き換えと削除](#書き換えと削除)に使う。投稿と書き換えの応答も、同じ形である。
 
 ## キーワード検索
 
