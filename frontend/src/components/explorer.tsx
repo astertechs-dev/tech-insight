@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useSearchParams } from "next/navigation";
-import { useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { articlesQuery } from "@/lib/api/queries";
 import {
   articleIn,
@@ -38,6 +38,12 @@ export function Explorer({ Markdown }: WithMarkdown) {
   const shown = data?.conditions ?? conditions;
   // 質問するか絞り込むかしたら、大きな見出しと質問の例を引っ込めて、記事を早く見せる
   const whole = isWhole(shown);
+
+  // 見出しと質問の例が戻ると、その分だけ一覧が下がる。押していたところが、画面の外に出ないようにする
+  useLayoutEffect(() => {
+    const place = document.activeElement;
+    if (whole && results.current?.contains(place)) place?.scrollIntoView({ block: "nearest" });
+  }, [whole]);
 
   const scrollList = (target?: HTMLElement) => view.current?.scrollList(target);
 

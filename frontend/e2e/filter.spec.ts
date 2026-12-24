@@ -72,6 +72,33 @@ test.describe("絞り込むと、上にあった見出しと図を引っ込め�
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("2025 年 の記事");
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
   });
+
+  test("質問したあとは、上のものが変わらないので、送ったところに留まる", async ({ page }) => {
+    await page.goto("/?q=データベースの検索が遅い");
+    await expect(page.getByRole("heading", { name: /近い記事が/ })).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, 200));
+
+    await link(page, /^Backend/).click();
+
+    await expect(link(page, "Backend を外す")).toBeVisible();
+    expect(await page.evaluate(() => window.scrollY)).toBe(200);
+  });
+
+  for (const { path, name } of [
+    { path: "/?category=DevOps", name: "DevOps 246 件" },
+    { path: "/?category=DevOps", name: "DevOps を外す" },
+    { path: "/?category=DevOps&year=2025", name: "すべて外す" },
+  ]) {
+    test(`低い画面で「${name}」を押しても、現在地が画面の中に残る`, async ({ page }) => {
+      await page.setViewportSize({ width: 640, height: 360 }); // 1280×720 を 2 倍に拡大した広さ
+      await page.goto(path);
+
+      await link(page, name).click();
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("何を解決したいですか？");
+
+      await expect(page.locator(":focus")).toBeInViewport();
+    });
+  }
 });
 
 test("キーボードだけで、絞り込みを選んで外せる", async ({ page }) => {
