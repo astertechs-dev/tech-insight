@@ -745,6 +745,36 @@ describe("ほかの人が先に保存していたとき", () => {
     expect(article.content).toBe(CONTENT.replace("準備をする。", "用意をする。\n支度をする。"));
   });
 
+  it("1 か所を選んだ後、残りを手で直し終えても、そのまま続きを書ける", async () => {
+    const { user } = await openEdited();
+    write(title(), "自分の題名");
+    saveByOther({ title: "ほかの人の題名", content: CONTENT.replace("準備", "用意") });
+    await user.click(button("保存する"));
+    await waitFor(() => expect(panel()).toHaveFocus());
+
+    await user.click(comparison("タイトル").getByRole("button", { name: "今の記事に合わせる" }));
+    await user.click(body());
+    write(body(), CONTENT.replace("準備", "用意"));
+    expect(panel()).not.toBeInTheDocument();
+    expect(settled()).not.toBeInTheDocument();
+    expect(body()).toHaveFocus();
+  });
+
+  it("選び終えてから、合わせる前に戻し、手で直しても、そのまま続きを書ける", async () => {
+    const { user } = await openEdited();
+    saveByOther({ content: CONTENT.replace("準備", "用意") });
+    await user.click(button("保存する"));
+    await waitFor(() => expect(panel()).toHaveFocus());
+
+    await user.click(button("両方を残す"));
+    await user.click(button("合わせる前に戻す"));
+    await user.click(body());
+    write(body(), CONTENT.replace("準備", "用意"));
+    expect(panel()).not.toBeInTheDocument();
+    expect(settled()).not.toBeInTheDocument();
+    expect(body()).toHaveFocus();
+  });
+
   it("すべて選び終えた後で変更を取り消すと、選び終えたことを伝えるのをやめる", async () => {
     const { user } = await openEdited();
     saveByOther({ content: CONTENT.replace("準備", "用意") });

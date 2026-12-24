@@ -57,6 +57,8 @@ function Editor({ id }: { id: number }) {
   const changed = article !== undefined && !isSame(draft, draftOf(article));
   // ぶつかったところを選び終えたら、その場で保存できるようにする。断られたら、理由の近くのボタンで保存し直す
   const [chosen, setChosen] = useState(false);
+  // まだ残っていれば、手で直し終えることもある。そこで枠を出すと、書いている欄から現在地を奪う
+  if (chosen && clashes.length > 0) setChosen(false);
   const settled = chosen && clashes.length === 0 && !refusal;
 
   useEffect(() => {
