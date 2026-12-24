@@ -3,6 +3,7 @@
 import { Search, X } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { type Conditions, hrefWith, parseConditions, QUESTION_MAX_LENGTH } from "@/lib/conditions";
+import { useModifierKey } from "@/lib/modifier-key";
 import { Button } from "../button";
 import { SwitchLink, useSwitchTo } from "../switch-link";
 import { ModeSwitch } from "./mode-switch";
@@ -31,6 +32,7 @@ type SearchBoxProps = {
 /** 探したいことを書く欄。JavaScript が動く前でも、普通のフォームとして送れる。 */
 export function SearchBox({ conditions, compact, onAsk, onReturn }: SearchBoxProps) {
   const switchTo = useSwitchTo();
+  const modifier = useModifierKey();
   const form = useRef<HTMLFormElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const { q = "", mode, category, author, year, article } = conditions;
@@ -111,6 +113,7 @@ export function SearchBox({ conditions, compact, onAsk, onReturn }: SearchBoxPro
             setLimit({ q, reached: value.length >= QUESTION_MAX_LENGTH })
           }
           aria-label="解決したいこと"
+          aria-keyshortcuts="Control+K Meta+K"
           placeholder={placeholder}
           enterKeyHint="search"
           autoCorrect="off"
@@ -135,6 +138,14 @@ export function SearchBox({ conditions, compact, onAsk, onReturn }: SearchBoxPro
           >
             <X size={18} aria-hidden />
           </SwitchLink>
+        )}
+        {modifier && !compact && (
+          <kbd
+            aria-hidden
+            className="hidden flex-none rounded-control px-1.5 font-sans text-data text-ink-faint inset-ring inset-ring-line lg:pointer-fine:peer-placeholder-shown:block"
+          >
+            {modifier} + K
+          </kbd>
         )}
       </div>
       <div className="flex grow flex-wrap items-center gap-2">

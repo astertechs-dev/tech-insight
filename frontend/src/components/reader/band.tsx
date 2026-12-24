@@ -29,8 +29,8 @@ export function Band({ id, spot, conditions }: BandProps) {
     >
       {spot && (
         <>
-          <Step href={spot.previous} name="前の記事" icon={ChevronUp} />
-          <Step href={spot.next} name="次の記事" icon={ChevronDown} />
+          <Step href={spot.previous} name="前の記事" keys={["ArrowLeft", "←"]} icon={ChevronUp} />
+          <Step href={spot.next} name="次の記事" keys={["ArrowRight", "→"]} icon={ChevronDown} />
           {/* 移ると現在地はボタンに残るので、どの記事になったのかを読み上げで伝える */}
           <p
             aria-live="polite"
@@ -69,7 +69,8 @@ export function Band({ id, spot, conditions }: BandProps) {
         <SwitchLink
           href={hrefWith(conditions, { article: undefined })}
           aria-label="記事を閉じる"
-          title="記事を閉じる"
+          aria-keyshortcuts="Escape"
+          title="記事を閉じる（Esc）"
           className={ICON_CLASSES}
         >
           <X size={18} aria-hidden />
@@ -83,12 +84,20 @@ type StepProps = {
   /** なければ、移れないことが分かるように薄くする */
   href: string | undefined;
   name: string;
+  /** 近道のキーと、その見せ方 */
+  keys: [key: string, shown: string];
   icon: LucideIcon;
 };
 
-function Step({ href, name, icon: Icon }: StepProps) {
+function Step({ href, name, keys: [key, shown], icon: Icon }: StepProps) {
   return href ? (
-    <SwitchLink href={href} aria-label={name} title={name} className={ICON_CLASSES}>
+    <SwitchLink
+      href={href}
+      aria-label={name}
+      aria-keyshortcuts={key}
+      title={`${name}（${shown}）`}
+      className={ICON_CLASSES}
+    >
       <Icon size={18} aria-hidden />
     </SwitchLink>
   ) : (

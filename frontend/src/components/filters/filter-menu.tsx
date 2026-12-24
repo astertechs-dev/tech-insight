@@ -46,7 +46,11 @@ export function FilterMenu({ label, options, onChoose }: FilterMenuProps) {
   return (
     <details
       ref={menu}
-      onKeyDown={(event) => event.key === "Escape" && close()}
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || !menu.current?.open) return;
+        event.preventDefault(); // 開いている記事まで、一緒に閉じないようにする
+        close();
+      }}
       className="group/details @lg:relative"
     >
       <SummaryButton>{label}</SummaryButton>

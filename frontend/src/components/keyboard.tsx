@@ -1,0 +1,49 @@
+"use client";
+
+import { useEffect } from "react";
+
+/** 矢印キーや Esc キーに、もともとの働きがあるところ */
+const TYPING = "input, textarea, select";
+/** 矢印キーで、中を送れるところ */
+const SCROLLING = '[tabindex="0"]';
+
+/** どの画面も、キーボードで操作しやすくする。 */
+export function Keyboard() {
+  useShortcuts();
+  return null;
+}
+
+/**
+ * 近道のキーを押すと、そのキーを `aria-keyshortcuts` に書いた部品を、押したことにする。書く欄なら、そこへ移る。
+ *
+ * 文字のキーは、Ctrl キーか ⌘ キーと組み合わせる。1 文字だけだと、声で入力する人の言葉に反応してしまう。
+ */
+function useShortcuts() {
+  useEffect(() => {
+    function press(event: KeyboardEvent) {
+      const { ctrlKey, metaKey, altKey, shiftKey, key, target } = event;
+      if (event.defaultPrevented || event.isComposing || altKey || shiftKey) return;
+      if (!ctrlKey && !metaKey && target instanceof Element) {
+        if (target.matches(TYPING)) return;
+        if (key.startsWith("Arrow") && target.matches(SCROLLING)) return;
+      }
+      // 確かめる枠を開いている間は、後ろの画面を動かさない
+      if (document.querySelector("dialog[open]")) return;
+
+      const name = `${ctrlKey ? "Control+" : ""}${metaKey ? "Meta+" : ""}${key.length === 1 ? key.toUpperCase() : key}`;
+      const part = document.querySelector<HTMLElement>(`[aria-keyshortcuts~=${CSS.escape(name)}]`);
+      if (!part) return;
+      if (part instanceof HTMLInputElement) {
+        part.focus();
+        if (part !== document.activeElement) return; // 記事を読んでいる間は、一覧と一緒に隠れていることがある
+        part.select();
+      } else if (!event.repeat) {
+        part.click();
+      }
+      event.preventDefault();
+    }
+    // 部品がそのキーを使ったかどうかが分かるように、いちばん外側で受け取る
+    window.addEventListener("keydown", press);
+    return () => window.removeEventListener("keydown", press);
+  }, []);
+}
