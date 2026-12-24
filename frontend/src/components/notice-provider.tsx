@@ -43,12 +43,12 @@ export function NoticeProvider({ children }: { children: ReactNode }) {
       <KeepPlace
         role="region"
         aria-label="お知らせ"
-        className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center p-4"
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex max-h-dvh justify-center p-4"
       >
         <div
           className={
             notice
-              ? "pointer-events-auto flex min-w-0 items-center gap-2.5 rounded-card bg-popover p-1.5 pl-3.5 text-ui shadow-popover inset-ring inset-ring-line-strong transition"
+              ? "pointer-events-auto grid min-w-0 grid-flow-col items-center gap-2.5 overflow-y-auto rounded-card bg-popover p-1.5 pl-3.5 text-ui shadow-popover inset-ring inset-ring-line-strong transition"
               : "opacity-0 motion-safe:translate-y-2"
           }
         >

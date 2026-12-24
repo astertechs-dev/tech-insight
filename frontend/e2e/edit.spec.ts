@@ -251,6 +251,36 @@ test("返事を待つ間に移った先で、保存できなかったと分か�
   await expect(notice(page)).toHaveText("");
 });
 
+test("画面が小さく、文字が大きくても、移った先で、保存できなかったわけを始めから読める", async ({
+  page,
+  request,
+  post,
+}) => {
+  const path = await post("題名", CONTENT);
+  let answer = () => {};
+  await page.route(`**/api/v1${path}`, (route) => {
+    if (route.request().method() !== "PUT") return route.continue();
+    answer = () => void route.continue();
+  });
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto(`${path}/edit`);
+  await title(page).fill("新しい題名");
+  await page.addStyleTag({ content: "html { font-size: 200% }" });
+  await button(page, "保存する").click();
+  await link(page, "記事に戻る").click();
+  await expect(heading(page)).toHaveText("題名");
+  await removeByOther(request, path);
+  answer();
+
+  const text = notice(page).getByText("保存する前に、記事が削除されていました。");
+  await expect(text).toBeVisible();
+  expect(await top(text)).toBeGreaterThan(0);
+  const open = link(page, "編集する画面を開く");
+  await open.focus();
+  await expect(open).toBeInViewport({ ratio: 1 });
+  expect(await width(page)).toBe(320);
+});
+
 test("狭い画面でも、横にはみ出さずに、編集して、両方の内容を見比べられる", async ({
   page,
   request,
