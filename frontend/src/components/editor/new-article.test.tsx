@@ -240,6 +240,12 @@ describe("NewArticle", () => {
     expect(kept()).toMatchObject({ category: "DevOps", author: "Mori" });
   });
 
+  it("書かなければ公開できない項目には、「必須」と添える", () => {
+    open();
+    const marks = screen.getAllByText("必須").map((mark) => mark.parentElement!.textContent);
+    expect(marks).toEqual(["タイトル必須", "本文必須", "著者必須", "カテゴリ必須"]);
+  });
+
   it("題名に改行を貼り付けても、1 行にする", async () => {
     const { user } = open();
     act(() => title().focus());
