@@ -4,6 +4,8 @@ import type { Distribution, Facet } from "@/lib/api/schema";
 /** 記事を表す粒。位置と大きさは、図の左上から測った px */
 export type Grain = {
   category: string;
+  /** 質問したとき、同じカテゴリの中で、この粒の記事よりも近い記事の数 */
+  rank?: number;
   x: number;
   y: number;
   radius: number;
@@ -21,11 +23,12 @@ export type Figure = {
 };
 
 /** 列に積む前の粒 */
-type Loose = Pick<Grain, "category" | "opacity">;
+type Loose = Pick<Grain, "category" | "rank" | "opacity">;
 
 const LARGEST_PITCH = 9;
 const SMALLEST_PITCH = 1;
-const FAINT = 0.34;
+/** 目立たせない粒の濃さ */
+export const FAINT = 0.34;
 
 /** カテゴリごとの件数を、カテゴリの数だけの山にする。 */
 export function dunes(categories: Facet[]): Figure {
@@ -67,6 +70,7 @@ export function nearness({
         nearer -= 1;
         return {
           category: name,
+          rank: nearer,
           opacity: nearer < (near.get(name) ?? 0) ? 1 : FAINT,
           // 同じ区間の記事は、区間の中に等しい間隔で散らす
           position: (bin + (i + 0.5) / count) / counts.length,
@@ -77,8 +81,8 @@ export function nearness({
   });
 
   const fill = (columns: Loose[][]) => {
-    for (const { category, opacity, position } of grains) {
-      columns[Math.floor(position * columns.length)]?.push({ category, opacity });
+    for (const { category, rank, opacity, position } of grains) {
+      columns[Math.floor(position * columns.length)]?.push({ category, rank, opacity });
     }
   };
   return { unit, layout: (box) => pile(box, fill) };
@@ -88,6 +92,26 @@ export function nearness({
 export function positionOf(similarity: number, { start, step, categories }: Distribution): number {
   const bins = categories[0]?.counts.length ?? 1;
   return (similarity - start) / (step * bins);
+}
+
+/** その点に触れている粒を答える。粒は小さいので、`reach` px まで離れていても、触れているとみなす。 */
+export function grainAt(
+  grains: Grain[],
+  point: { x: number; y: number },
+  reach: number,
+): Grain | undefined {
+  const near = grains
+    .map((grain) => ({ grain, distance: Math.hypot(grain.x - point.x, grain.y - point.y) }))
+    .filter(({ distance }) => distance <= reach);
+  return near.sort((a, b) => a.distance - b.distance)[0]?.grain;
+}
+
+/** その粒と同じカテゴリの山の、頂上の真ん中にある粒を答える。 */
+export function peakOf({ category }: Grain, grains: Grain[]): Grain {
+  const dune = grains.filter((grain) => grain.category === category);
+  const top = Math.min(...dune.map(({ y }) => y));
+  const peak = dune.filter(({ y }) => y === top);
+  return peak[Math.floor(peak.length / 2)]!;
 }
 
 /** 粒が多すぎて、見分けられず、動きも重くなることがないように、いくつかの記事を 1 粒にまとめる。 */
