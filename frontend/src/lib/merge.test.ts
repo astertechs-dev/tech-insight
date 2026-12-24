@@ -370,35 +370,69 @@ describe("まだ選んでいないところがあるとき", () => {
 });
 
 describe("送ったものに返事がなかったとき", () => {
+  /** `changes` を書いて送ったが、返事がなかったもの */
+  const send = (changes: Partial<Draft>): Edited => {
+    const { draft, base } = write(changes);
+    return { draft, base: { ...base, sent: draft } };
+  };
+  /** そのあとで、`changes` を書いたもの */
+  const writeOn = ({ draft, base }: Edited, changes: Partial<Draft>): Edited => ({
+    draft: { ...draft, ...changes },
+    base,
+  });
+
   const sent = {
     title: "自分の題名",
     content: replaced(["準備をする", "支度をする"], ["おわりに", "まとめ"]),
   };
   const saved = save(sent);
-
-  /** 送った後に、`changes` を書いたもの */
-  const writeOn = (changes: Partial<Draft>): Edited => {
-    const { draft, base } = write(sent);
-    return { draft: { ...draft, ...changes }, base: { ...base, sent: draft } };
-  };
   /** 題名と 1 か所を直す前に書き戻し、もう 1 か所は続きを書いたもの */
-  const written = writeOn({
+  const written = writeOn(send(sent), {
     title: ARTICLE.title,
     content: replaced(["準備をする。", "支度をする。急がない。"]),
   });
 
-  it("保存できていれば、送った後に書いたところだけを、自分の変更とみなす", () => {
+  it("もとにした記事のままなら、何も変えない", () => {
+    expect(merge(written, ARTICLE)).toEqual(written);
+  });
+
+  it("送ったものと同じ内容になっていれば、その後に書いたところだけを、自分の変更とみなす", () => {
     expect(merge(written, saved)).toEqual({
       draft: written.draft,
       base: { article: saved, unsettled: [] },
     });
   });
 
+  it.each<[string, Partial<Draft>, Partial<ArticleUpdate>]>([
+    ["前後の空白", { title: " 自分の題名 " }, { title: "自分の題名" }],
+    ["空の行", { content: `\n${ARTICLE.content}` }, { content: `\n${ARTICLE.content}` }],
+  ])("%sを足して送ったときも、書き戻したことを、自分の変更とみなす", (_, changes, stored) => {
+    const merged = merge(writeOn(send(changes), draftOf(ARTICLE)), save(stored));
+
+    expect(merged.draft).toEqual(draftOf(ARTICLE));
+    expect(clashed(merged)).toEqual([]);
+  });
+
+  it("1 つ後の版が、送ったものと違えば、保存できていないので、ほかの人も直したところだけがぶつかる", () => {
+    const merged = merge(
+      send(sent),
+      save({
+        title: "自分の題名", // たまたま、同じように直していた
+        content: replaced(["準備をする", "用意をする"], ["切り替える", "入れ替える"]),
+      }),
+    );
+
+    expect(merged.draft).toEqual({
+      ...draftOf(saved),
+      content: sent.content.replace("切り替える", "入れ替える"),
+    });
+    expect(clashed(merged)).toEqual([[["支度をする。"], ["用意をする。"]]]);
+  });
+
   it("保存できた後で、ほかの人が違うところを直していても、送った変更を、ほかの人のものとはみなさない", () => {
     const content = saved.content.replace("はじめに", "前置き").replace("切り替える", "入れ替える");
     const merged = merge(written, save({ content }, saved));
 
-    expect(clashed(merged)).toEqual([]);
     expect(merged.draft).toEqual({
       ...written.draft,
       content: replaced(
@@ -407,6 +441,7 @@ describe("送ったものに返事がなかったとき", () => {
         ["切り替える", "入れ替える"],
       ),
     });
+    expect(clashed(merged)).toEqual([]);
   });
 
   it("保存できた後で、ほかの人が同じところを直していたら、そこだけがぶつかる", () => {
@@ -417,131 +452,64 @@ describe("送ったものに返事がなかったとき", () => {
     expect(clashed(merged)).toEqual([[["支度をする。急がない。"], ["支度を急ぐ。"]]]);
   });
 
-  it.each([
-    ["書き換えた", "支度をする。", ["準備をする。"], ["支度をする。", "人を集める。"]],
-    ["書き足した", "準備をする。\n道具を出す。", [], ["道具を出す。", "人を集める。"]],
-  ])(
-    "%sところを、送った後に書き戻していても、ほかの人も直していたら、どちらにするかを選んでもらう",
-    (_, to, mine, theirs) => {
-      const { draft, base } = write({ content: replaced(["準備をする。", to]) });
-      const writtenBack = { draft: draftOf(ARTICLE), base: { ...base, sent: draft } };
-      const latest = save({ content: replaced(["準備をする。", `${to}\n人を集める。`]) });
-      const merged = merge(writtenBack, latest);
+  it("保存できた変更を、ほかの人が空の行で 2 つの段落に分けていたら、それに合わせる", () => {
+    const [joined, split] = ["支度をする。\n道具を出す。", "支度をする。\n\n道具を出す。"];
+    const edited = send({ content: replaced(["準備をする。", joined]) });
+    const content = replaced(["準備をする。", split], ["おわりに", "まとめ"]);
 
-      expect(merged.draft).toEqual(draftOf(ARTICLE));
-      expect(clashed(merged)).toEqual([[mine, theirs]]);
-    },
-  );
+    expect(merge(edited, save({ content }, save(edited.draft))).draft.content).toBe(content);
+  });
 
-  describe.each([
-    ["書き足した", ["準備をする。", "準備をする。\n\n道具を出す。"]],
-    ["消した", ["準備をする。\n\n", ""]],
-    ["書き換えた", ["準備をする。", "支度をする。"]],
-  ] as [string, [string, string]][])("段落を%sとき", (_, change) => {
-    const { draft, base } = write({ content: replaced(change) });
+  describe.each<[string, change: [string, string], added: string[], removed: string[]]>([
+    ["書き足した", ["準備をする。", "準備をする。\n\n道具を出す。"], ["道具を出す。"], []],
+    ["消した", ["準備をする。\n\n", ""], [], ["準備をする。"]],
+    ["書き換えた", ["準備をする。", "支度をする。"], ["支度をする。"], ["準備をする。"]],
+  ])("段落を%sとき", (_, change, added, removed) => {
+    const edited = send({ content: replaced(change) });
     const theirs: [string, string] = ["おわりに", "まとめ\n\n参考"];
+    const lines = (content: string[]) => content.filter((line) => line.trim());
 
-    it("保存できていなければ、ほかの人が違うところを直していても、送った変更を残す", () => {
-      const merged = merge(
-        { draft, base: { ...base, sent: draft } },
-        save({ content: replaced(theirs) }),
-      );
+    it("1 つ後の版が違う内容なら、送った変更を、まだ保存していないものとして残す", () => {
+      const merged = merge(edited, save({ content: replaced(theirs) }));
 
       expect(merged.draft.content).toBe(replaced(change, theirs));
       expect(clashed(merged)).toEqual([]);
     });
 
-    it("保存できていれば、その後でほかの人が違うところを直していても、書き戻したことを自分の変更とみなす", () => {
-      const merged = merge(
-        { draft: draftOf(ARTICLE), base: { ...base, sent: draft } },
-        save({ content: replaced(change, theirs) }),
-      );
+    it("2 つ後の版で、前の内容に戻っていたら、ほかの人が戻したのかもしれないので、選んでもらう", () => {
+      const latest = save({ content: replaced(theirs) }, save(edited.draft));
+      const merged = merge(edited, latest);
+
+      expect(merged.draft.content).toBe(replaced(change, theirs));
+      expect(clashed(merged).map((sides) => sides.map(lines))).toEqual([[added, removed]]);
+    });
+
+    it("2 つ後の版に残っていれば、書き戻したことを、自分の変更とみなす", () => {
+      const latest = save({ content: replaced(change, theirs) }, save(edited.draft));
+      const merged = merge(writeOn(edited, draftOf(ARTICLE)), latest);
 
       expect(merged.draft.content).toBe(replaced(theirs));
       expect(clashed(merged)).toEqual([]);
     });
   });
 
-  it("保存できていなければ、段落が 1 つだけの記事に 2 人が段落を足しても、ぶつからない", () => {
-    const article = { ...ARTICLE, content: "準備をする。" };
-    const { draft, base } = write({ content: "準備をする。\n\n切り替える。" }, article);
-    const merged = merge(
-      { draft, base: { ...base, sent: draft } },
-      save({ content: "はじめに\n\n準備をする。" }, article),
-    );
+  it.each([
+    ["書き換えた", "支度をする。", ["準備をする。"], ["支度をする。", "人を集める。"]],
+    ["書き足した", "準備をする。\n道具を出す。", [], ["道具を出す。", "人を集める。"]],
+  ])(
+    "%sところを書き戻していても、ほかの人がその続きを書いていたら、選んでもらう",
+    (_, to, mine, theirs) => {
+      const edited = send({ content: replaced(["準備をする。", to]) });
+      const latest = save(
+        { content: `${replaced(["準備をする。", `${to}\n人を集める。`])}` },
+        saved,
+      );
+      const merged = merge(writeOn(edited, draftOf(ARTICLE)), latest);
 
-    expect(merged.draft.content).toBe("はじめに\n\n準備をする。\n\n切り替える。");
-    expect(clashed(merged)).toEqual([]);
-  });
-
-  it("保存できた変更の 1 つを、ほかの人が元に戻していたら、どちらにするかを選んでもらう", () => {
-    const { draft, base } = writeOn({});
-    const merged = merge(
-      { draft, base },
-      save({ ...sent, content: replaced(["おわりに", "まとめ"]) }),
-    );
-
-    expect(merged.draft).toEqual(draft);
-    expect(clashed(merged)).toEqual([[["支度をする。"], ["準備をする。"]]]);
-  });
-
-  it("ほかの人が、送った変更の 1 つと同じように直していても、まだ保存していない変更は残る", () => {
-    const { draft, base } = writeOn({});
-    const merged = merge({ draft, base }, save({ title: "自分の題名", author: "Mori" }));
-
-    expect(merged.draft).toEqual({ ...draft, author: "Mori" });
-    expect(clashed(merged)).toEqual([]);
-  });
-
-  it("保存できていなければ、送った変更も、まだ保存していないものとして合わせる", () => {
-    const theirs = { title: "ほかの題名", content: replaced(["切り替える", "入れ替える"]) };
-    const merged = merge(writeOn({}), save(theirs));
-
-    expect(merged.draft).toEqual({
-      ...writeOn({}).draft,
-      content: replaced(
-        ["準備をする", "支度をする"],
-        ["切り替える", "入れ替える"],
-        ["おわりに", "まとめ"],
-      ),
-    });
-    expect(clashed(merged)).toEqual([[["自分の題名"], ["ほかの題名"]]]);
-  });
-
-  it("空の行だけを直したところも、保存できていれば、書き戻したことを自分の変更とみなす", () => {
-    const content = `\n${ARTICLE.content}`;
-    const { draft, base } = write({ content });
-    const cancelled = { draft: draftOf(ARTICLE), base: { ...base, sent: draft } };
-
-    expect(merge(cancelled, save({ content })).draft).toEqual(draftOf(ARTICLE));
-  });
-
-  it("保存できた変更を、ほかの人が空の行で 2 つの段落に分けていたら、それに合わせる", () => {
-    const { draft, base } = write({
-      content: replaced(["準備をする。", "支度をする。\n道具を出す。"]),
-    });
-    const content = replaced(["準備をする。", "支度をする。\n\n道具を出す。"]);
-
-    expect(merge({ draft, base: { ...base, sent: draft } }, save({ content })).draft.content).toBe(
-      content,
-    );
-  });
-
-  it("まだ選んでいないところがあっても、送ったのなら、上書きすると決めたものとみなす", () => {
-    const { draft, base } = mergeFrom({ title: "自分の題名" }, { title: "ほかの題名" });
-    expect(base.unsettled).toHaveLength(1);
-    const again = merge(
-      { draft, base: { ...base, sent: draft } },
-      save({ author: "Mori" }, base.article),
-    );
-
-    expect(again.draft).toEqual({ ...draft, author: "Mori" });
-    expect(clashed(again)).toEqual([]);
-  });
-
-  it("もとにした記事のままなら、何も変えない", () => {
-    expect(merge(written, ARTICLE)).toEqual(written);
-  });
+      expect(merged.draft).toEqual({ ...draftOf(ARTICLE), title: latest.title });
+      expect(clashed(merged)).toEqual([[mine, theirs]]);
+    },
+  );
 });
 
 describe("settle", () => {

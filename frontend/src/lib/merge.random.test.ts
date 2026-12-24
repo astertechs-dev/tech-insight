@@ -38,33 +38,26 @@ it("2 人が何度書き直しても、だれの変更も、知らせずに消�
       published_at: "2026-01-31T00:00:00Z",
       version: 1,
     };
+    const save = (content: string) => ({ ...article, content, version: article.version + 1 });
     let edited: Edited = { draft: draftOf(article), base: { article, unsettled: [] } };
     for (let turn = 0; turn < 5; turn++) {
       // ときどき、保存しようとして、返事が届かない。保存は、できていることも、できていないこともある
       const sent = !random(4);
       if (sent) {
         const { draft, base } = edited;
-        if (random(2)) {
-          article = { ...article, content: draft.content, version: article.version + 1 };
-        }
-        edited = { draft, base: { ...base, sent: draft } };
+        if (random(2)) article = save(draft.content);
+        edited = { draft, base: { ...base, unsettled: [], sent: draft } };
         unanswered++;
       }
       edited = rewrite(edited, {
         ...edited.draft,
         content: retouch(edited.draft.content, "自分"),
       });
-      const before = {
-        text: linesIn(edited.draft.content),
-        article: linesIn(edited.base.article.content),
-        clashes: clashesIn(edited),
-      };
+      const before = { text: linesIn(edited.draft.content), clashes: clashesIn(edited) };
       const old = linesIn(article.content);
-      article = {
-        ...article,
-        content: retouch(article.content, "ほかの人"),
-        version: article.version + 1,
-      };
+      for (let times = random(3); times > 0; times--) {
+        article = save(retouch(article.content, "ほかの人"));
+      }
       edited = merge(edited, article);
 
       const clashes = clashesIn(edited);
@@ -82,11 +75,8 @@ it("2 人が何度書き直しても、だれの変更も、知らせずに消�
       const undecided = sent ? [] : before.clashes.flatMap(({ theirs }) => theirs);
       const news = latest.filter((line) => !old.includes(line) || undecided.includes(line));
       expect([...text, ...shown]).toEqual(expect.arrayContaining(news));
-      // ほかの人が消した行が、欄に残っていれば、ぶつかったところに出る。
-      // 自分が加えた行は、返事がないまますべて消されると、保存できていないのと見分けられないので、除く
-      const left = before.article.filter(
-        (line) => old.includes(line) && !latest.includes(line) && text.includes(line),
-      );
+      // ほかの人が消した行が、欄に残っていれば、ぶつかったところに出る
+      const left = old.filter((line) => !latest.includes(line) && text.includes(line));
       expect(clashes.flatMap(({ mine }) => mine)).toEqual(expect.arrayContaining(left));
     }
   }
