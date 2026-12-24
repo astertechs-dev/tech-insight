@@ -8,6 +8,7 @@ import { PageTitle } from "../page-title";
 import { ArticleBody, type WithMarkdown } from "./article-body";
 import { ArticleHead } from "./article-head";
 import { Band } from "./band";
+import { DeleteArticle } from "./delete-article";
 import { Related } from "./related";
 import { useSpot } from "./spot";
 
@@ -67,6 +68,8 @@ export function Reader({ id, conditions, Markdown }: ReaderProps) {
           {article && (
             <Column id={id}>
               <Related id={id} conditions={conditions} />
+              {/* 次の記事が届くまでは、見えている前の記事のものを残す */}
+              <DeleteArticle key={article.id} article={article} conditions={conditions} />
             </Column>
           )}
         </div>

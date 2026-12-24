@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ArticleDetail, ArticleSummary } from "@/lib/api/schema";
 import { type Conditions, parseConditions } from "@/lib/conditions";
@@ -114,6 +114,18 @@ describe("Reader", () => {
     answer.resolve(Response.json(detail(3)));
     await waitFor(() => expect(title).toHaveTextContent("記事 3: 副題"));
     expect(screen.getByText("本文").parentElement).toHaveTextContent("記事 3 の本文");
+  });
+
+  it("削除を確かめている間に「戻る」などでほかの記事へ移ったら、前の記事を消す枠は閉じる", async () => {
+    const { move } = renderReader(2);
+    const start = await screen.findByRole("button", { name: "この記事を削除" });
+    act(() => start.click());
+    expect(screen.getByRole("dialog")).toHaveTextContent("記事 2: 副題");
+
+    move(3);
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    act(() => screen.getByRole("button", { name: "この記事を削除" }).click());
+    expect(screen.getByRole("dialog")).toHaveTextContent("記事 3: 副題");
   });
 
   it.each([

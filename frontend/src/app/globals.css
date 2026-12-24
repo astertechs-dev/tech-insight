@@ -239,6 +239,18 @@
     cursor: pointer;
   }
 
+  /* 後ろの画面を暗くして、押せないことを示す。古いブラウザーでは、ここに上の色を使えないので、直接書く */
+  dialog::backdrop {
+    background: rgb(0 0 0 / 0.5);
+    overflow: hidden;
+  }
+
+  /* 後ろの画面を、つられて送らないようにする */
+  dialog,
+  dialog::backdrop {
+    overscroll-behavior: contain;
+  }
+
   /* 記入例の行の高さはブラウザーが決めていて、変えられない。余白がないと、g や y の下のほうが切れて見える */
   ::placeholder {
     padding-block: 0.25em;
