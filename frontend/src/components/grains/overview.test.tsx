@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { cleanup, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { Ranking } from "@/lib/api/queries";
 import { type Conditions, parseConditions } from "@/lib/conditions";
@@ -15,10 +15,11 @@ function labelOf(
   near: Ranking["near"],
   counts: Record<string, number>,
   conditions: Conditions = asked,
+  others: Partial<Ranking> = {},
 ) {
   const categories = Object.entries(counts).map(([name, count]) => ({ name, count }));
   const results = semanticResults({ near, facets: { categories, authors: [], years: [] } });
-  const ranking: Ranking = { kind: "ranking", conditions, ...results };
+  const ranking: Ranking = { kind: "ranking", conditions, ...results, ...others };
   renderInApp(<Overview articles={ranking} conditions={conditions} onChoose={() => {}} />);
   return screen.getByRole("img").getAttribute("aria-label");
 }
@@ -37,6 +38,16 @@ describe("Overview", () => {
     expect(labelOf(near, { Backend: 3, DevOps: 1000 }, conditions)).toMatch(
       /近い記事で、Backend 3 件$/,
     );
+  });
+
+  it("絞り込みに合う記事が 1 件もなければ、粒のない図に、境目の線だけを引かない", () => {
+    labelOf({ count: 1, threshold: 0.5 }, { Backend: 1 });
+    expect(screen.getByText(/近い記事$/)).toBeInTheDocument();
+    cleanup();
+
+    const distribution = { start: 0, step: 0.1, categories: [] };
+    labelOf({ count: 0, threshold: 0.5 }, { Backend: 1 }, asked, { distribution });
+    expect(screen.queryByText(/近い記事$/)).not.toBeInTheDocument();
   });
 
   it.each([null, 0.5])("近い記事がなければ、そう伝える（境目は %s）", (threshold) => {

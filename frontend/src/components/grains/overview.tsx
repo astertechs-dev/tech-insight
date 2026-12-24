@@ -102,7 +102,7 @@ function GrainFigure({ articles, onChoose }: GrainFigureProps) {
 
 /** どこから右の記事が近いと言えるのかを示す線。粒の後ろに引く。 */
 function NearEdge({ near, distribution }: Ranking) {
-  if (near.threshold === null) return null;
+  if (near.threshold === null || distribution.categories.length === 0) return null;
 
   return (
     <div
