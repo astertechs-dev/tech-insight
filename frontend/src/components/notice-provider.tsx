@@ -4,6 +4,7 @@ import { CircleAlert, CircleCheck, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, type ReactNode, use, useCallback, useState } from "react";
+import { Button } from "./button";
 import { KeepPlace } from "./keep-place";
 
 type Notice = {
@@ -72,15 +73,15 @@ export function NoticeProvider({ children }: { children: ReactNode }) {
             )}
           </p>
           {notice && (
-            <button
-              type="button"
+            <Button
+              look="quiet"
+              square
               onClick={close}
               aria-label="お知らせを閉じる"
               title="お知らせを閉じる"
-              className="grid size-control flex-none place-items-center rounded-control text-ink-muted hover:bg-control hover:text-ink"
             >
               <X size={18} aria-hidden />
-            </button>
+            </Button>
           )}
         </div>
       </KeepPlace>

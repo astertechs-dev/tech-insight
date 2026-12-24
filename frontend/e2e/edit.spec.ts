@@ -186,11 +186,16 @@ test("両方の内容を見せた後に、書き戻しても、ダブルクリ�
   ]);
   await expect(title(page)).toHaveValue("切り替え");
 
-  // 1 回目で選んだものが消え、2 回目は、同じ場所に来た次のボタンに当たる
-  await panel(page).getByRole("button", { name: "今の記事に合わせる" }).nth(1).dblclick();
+  // 1 回目で選んだものが消え、2 回目は、同じ場所に来た次のボタンや、欄に当たる
+  const choose = panel(page).getByRole("button", { name: "今の記事に合わせる", exact: true });
+  await choose.first().dblclick();
   await expect(title(page)).toHaveValue("安全な切り替え");
   await expect(panel(page).getByRole("heading", { level: 3 })).toHaveText(["本文の 3 行目"]);
   await expect(body(page)).toHaveValue(CONTENT.replace("30 秒", "300 秒"));
+  await choose.dblclick();
+  await expect(panel(page)).toHaveCount(0);
+  await expect(body(page)).toHaveValue(CONTENT.replace("30 秒", "90 秒"));
+  await expect(page.getByRole("radio", { name: "DevOps" })).toBeChecked();
 });
 
 test("編集している間に記事が消されても、書いたものは残り、新しい記事として公開できる", async ({

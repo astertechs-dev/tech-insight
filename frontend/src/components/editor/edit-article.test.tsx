@@ -534,6 +534,11 @@ describe("ほかの人が先に保存していたとき", () => {
     choose("本文の 3 行目", 2);
     expect(headings()).toEqual(["本文の 3 行目"]);
     expect(body()).toHaveValue(CONTENT.replace("準備", "支度"));
+
+    // 最後のところを選ぶと、枠が消えて、欄が上がってくる
+    choose("本文の 3 行目", 1);
+    fireEvent.click(screen.getByRole("radio", { name: "Backend" }), { detail: 2 });
+    expect(screen.getByRole("radio", { name: "DevOps" })).toBeChecked();
   });
 
   it("すべて今の記事に合わせると、変更がなくなる。元に戻すと、また選べる", async () => {
