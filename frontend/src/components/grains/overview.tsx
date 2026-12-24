@@ -63,9 +63,10 @@ function GrainFigure({ articles }: { articles: Listing | Ranking }) {
         />
       </div>
       {asked && (
-        <figcaption className="flex flex-wrap justify-between gap-x-3 border-t border-line px-4.5 py-2 whitespace-nowrap">
+        <figcaption className="flex flex-wrap justify-between gap-x-3 border-t border-line px-4.5 py-2">
           <span aria-hidden>遠い</span>
-          <span>
+          {/* 1 行に収まらなければ、図の両端の説明の下に送る */}
+          <span className="order-last basis-full @min-[22rem]:order-none @min-[22rem]:basis-auto">
             1 粒が記事 {unit} 件
             <span className="hidden @lg:inline">
               です。同じ内容の記事は、1 件にまとめています。

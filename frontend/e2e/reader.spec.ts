@@ -104,6 +104,19 @@ test("質問の結果から開くと、図を畳み、近い記事の何件目�
   await expect(reader(page).getByText(`離れた記事 ${count + 1} / 449`)).toBeVisible();
 });
 
+test("幅 320px の画面で文字を 2 倍に拡大しても、一覧の何件目かが、帯の中で欠けない", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto(`/articles/25?${new URLSearchParams({ q: DEPLOY, page: "2" })}`);
+  await page.addStyleTag({ content: "html { font-size: 200% }" });
+
+  const spot = reader(page).getByText(/^離れた記事/);
+  await expect(spot).toBeVisible();
+  expect(await spot.evaluate((text) => text.scrollWidth <= text.clientWidth)).toBe(true);
+  expect(await width(page)).toBe(320);
+});
+
 test("記事の URL を直接開いても読める。リンクをコピーすると、一覧の条件は入らない", async ({
   page,
   context,

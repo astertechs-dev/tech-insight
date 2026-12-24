@@ -194,7 +194,7 @@ describe("Reader", () => {
 
     move(3);
     expect(spot).toHaveTextContent(/^離れた記事 3 \/ 8/);
-    expect(spot).toHaveTextContent(/8 件のうち 3 件目、記事 3: 副題$/);
+    expect(spot).toHaveTextContent(/全体の 8 件のうち 3 件目、記事 3: 副題$/);
   });
 
   it("ページの端からは、隣のページの記事へ移れる", async () => {

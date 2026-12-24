@@ -314,6 +314,14 @@ test("幅 320px の画面で文字を 2 倍に拡大しても、横にはみ出�
     expect(await width(page)).toBe(320);
     await page.addStyleTag({ content: "html { font-size: 200% }" });
     expect(await width(page)).toBe(320);
+    // 図の枠は、はみ出したものを隠すので、ページの幅を見ても分からない
+    const cut = page
+      .locator("figcaption")
+      .evaluateAll(
+        (captions) =>
+          captions.filter((caption) => caption.scrollWidth > caption.clientWidth).length,
+      );
+    expect(await cut).toBe(0);
   }
 });
 
