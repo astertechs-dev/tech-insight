@@ -1,11 +1,10 @@
 import type { ReactNode } from "react";
 import type { KeywordHit, SemanticHit } from "@/lib/api/schema";
-import { dateOf, languageOf } from "@/lib/article";
+import { languageOf } from "@/lib/article";
 import type { Conditions } from "@/lib/conditions";
+import { ArticleFacts } from "../article-facts";
 import { ROW_CLASSES, useArticleLink } from "../article-link";
 import { ArticleTitle } from "../article-title";
-import { Author } from "../author";
-import { CategoryTag } from "../category";
 import { Marked } from "../marked";
 
 type HitRowProps = {
@@ -41,18 +40,11 @@ export function HitRow({ hit, conditions, large, children }: HitRowProps) {
             <Marked text={excerpt} />
           </p>
         )}
-        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-data text-ink-faint @lg:gap-x-3">
-          <span className="flex min-w-0">
-            <CategoryTag name={article.category} />
-          </span>
-          <Author name={article.author} />
-          <time dateTime={article.published_at} className="tabular-nums">
-            {dateOf(article.published_at).date}
-          </time>
+        <ArticleFacts article={article} className="mt-1.5">
           {same_content > 0 && (
             <span>同じ内容の記事が、ほかに {same_content.toLocaleString("ja-JP")} 件</span>
           )}
-        </div>
+        </ArticleFacts>
       </div>
       {children && <div className="relative">{children}</div>}
     </li>
