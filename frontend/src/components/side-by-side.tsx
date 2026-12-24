@@ -23,8 +23,8 @@ type SideBySideProps = {
 /**
  * 一覧の横に、開いた記事を並べる。横に並べられない画面では、記事を閉じるまで一覧を隠す。
  *
- * 開いても閉じても、その記事の行は、画面の同じ高さに残す。変わる直前の高さを知るには
- * `getSnapshotBeforeUpdate` が要り、同じことのできる Hook はない。
+ * 開くときは、その記事の行を、送って届く限り、画面の同じ高さに残す。閉じると、開く前の高さに戻す。
+ * 変わる直前の高さを知るには `getSnapshotBeforeUpdate` が要り、同じことのできる Hook はない。
  */
 export class SideBySide extends Component<SideBySideProps> {
   private readonly pane = createRef<HTMLDivElement>();
@@ -72,10 +72,11 @@ export class SideBySide extends Component<SideBySideProps> {
       place?.focus({ preventScroll: true });
     } else if (before !== undefined) {
       const row = this.toReturn(before)!;
+      const opened = row === this.origin?.article ? this.origin.height : null;
       const link = document.getElementById(articleLinkId(row));
       link?.focus({ preventScroll: true });
       if (link && link === document.activeElement) {
-        this.keepRow(row, height ?? this.origin?.height ?? null);
+        this.keepRow(row, opened ?? height);
         link.scrollIntoView({ block: "nearest" }); // 上に留まる入力欄の下に、隠れないようにする
       } else {
         // 一覧にないか、畳んである中にある

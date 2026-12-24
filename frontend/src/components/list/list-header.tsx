@@ -14,7 +14,8 @@ type ListHeaderProps = {
 /** 何を並べているかと、並べるものを変える部品。 */
 export function ListHeader({ articles, conditions, onChoose }: ListHeaderProps) {
   const asked = articles.kind !== "listing";
-  const space = asked ? "mb-4" : isWhole(articles.conditions) ? "mt-10" : "mt-6";
+  const reading = !!conditions.article;
+  const space = asked ? "mb-4" : isWhole(articles.conditions) && !reading ? "mt-10" : "mt-6";
 
   return (
     <header className={`grid grid-cols-1 gap-4 ${space}`}>
@@ -27,7 +28,13 @@ export function ListHeader({ articles, conditions, onChoose }: ListHeaderProps) 
           <SortSwitch conditions={conditions} />
         </div>
       )}
-      <FilterBar facets={articles.facets} conditions={conditions} onChoose={onChoose} />
+      <FilterBar
+        facets={articles.facets}
+        conditions={conditions}
+        // 並べただけのときは、この上の大きな枠で選べる
+        withCategories={asked || reading}
+        onChoose={onChoose}
+      />
     </header>
   );
 }

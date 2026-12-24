@@ -5,6 +5,7 @@ import {
   heading,
   link,
   mode,
+  near,
   pathTo,
   reader,
   results,
@@ -15,6 +16,8 @@ import {
   untilAlive,
   width,
 } from "./support";
+
+const DEPLOY = "デプロイ中にサービスを止めたくない";
 
 /** 一覧の、開いている記事の行 */
 const current = (page: Page) =>
@@ -77,6 +80,43 @@ test("ページの端の記事からも、続けて前後へ移れる", async ({
   await expect(current(page)).toBeInViewport({ ratio: 1 });
 });
 
+test("質問の結果から開くと、図を畳み、近い記事の何件目かを伝える", async ({ page }) => {
+  await page.goto(pathTo({ q: DEPLOY }));
+  const count = Number(/\d+/.exec((await near(page).textContent())!)![0]);
+  const first = rows(page).first();
+  const height = await top(first);
+  await first.click();
+  await expect(reader(page).getByText(`近い記事 1 / ${count}`)).toBeVisible();
+  await expect(page.locator("canvas")).toHaveCount(0);
+
+  await link(page, "記事を閉じる").click();
+  await expect(first).toBeFocused();
+  await expect(page.locator("canvas")).toBeInViewport();
+  expect(Math.abs((await top(first)) - height)).toBeLessThan(2);
+
+  // 近い記事の最後から、もう 1 件先へ移る
+  await page.goto(pathTo({ q: DEPLOY, page: String(Math.ceil(count / 20)) }));
+  await rows(page)
+    .nth((count - 1) % 20)
+    .click();
+  await expect(reader(page).getByText(`近い記事 ${count} / ${count}`)).toBeVisible();
+  await link(page, "次の記事").click();
+  await expect(reader(page).getByText(`離れた記事 ${count + 1} / 449`)).toBeVisible();
+});
+
+test("幅 320px の画面で文字を 2 倍に拡大しても、一覧の何件目かが、帯の中で欠けない", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto(`/articles/25?${new URLSearchParams({ q: DEPLOY, page: "2" })}`);
+  await page.addStyleTag({ content: "html { font-size: 200% }" });
+
+  const spot = reader(page).getByText(/^離れた記事/);
+  await expect(spot).toBeVisible();
+  expect(await spot.evaluate((text) => text.scrollWidth <= text.clientWidth)).toBe(true);
+  expect(await width(page)).toBe(320);
+});
+
 test("記事の URL を直接開いても読める。リンクをコピーすると、一覧の条件は入らない", async ({
   page,
   context,
@@ -118,6 +158,8 @@ test("記事を読みながら探しても、記事は開いたまま残る", as
 test("記事を閉じると、その行は、上に留まる入力欄に隠れずに見える", async ({ page }) => {
   await page.goto(pathTo({ q: "Kubernetes", mode: "keyword" }));
   await rows(page).nth(5).click();
+  await expect(current(page)).toBeVisible();
+  await page.reload(); // 開く前の高さが、分からないようにする
   await expect(current(page)).toBeVisible();
   // 開いている行を、画面の上の端の近くまで送る
   await current(page).evaluate((row: HTMLElement) => {

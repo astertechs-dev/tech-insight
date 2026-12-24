@@ -4,6 +4,7 @@ import type { ArticleDetail, ArticleSummary } from "@/lib/api/schema";
 import { type Conditions, parseConditions } from "@/lib/conditions";
 import { deferred } from "@/test/deferred";
 import { renderInApp } from "@/test/render";
+import { semanticResults } from "@/test/search-results";
 import { Reader } from "./reader";
 
 const PER_PAGE = 3;
@@ -45,6 +46,13 @@ const relatedOf = (id: number) => ({
   pending: 0,
 });
 
+/** 1 番と 2 番だけが、質問に近い */
+const ranking = semanticResults({
+  titles: ["記事 1: 副題", "記事 2: 副題", "記事 3: 副題"],
+  total: TOTAL,
+  near: { count: 2, threshold: 0.4 },
+});
+
 const fetchArticle = vi.fn<(id: number) => Response | Promise<Response>>();
 const fetchPage = vi.fn<(page: number) => Response | Promise<Response>>();
 
@@ -56,6 +64,7 @@ beforeEach(() => {
     if (pathname.endsWith("/facets")) {
       return Response.json({ categories: [], authors: [], years: [] });
     }
+    if (pathname.endsWith("/search/semantic")) return Response.json(ranking);
     const [, id, rest] = /\/articles\/(\d+)(\/related)?$/.exec(pathname) ?? [];
     if (rest) return Response.json(relatedOf(Number(id)));
     if (id) return fetchArticle(Number(id));
@@ -175,6 +184,17 @@ describe("Reader", () => {
     expect(link("前の記事")).toHaveAttribute("href", `/articles/4${query}`);
     expect(link("次の記事")).toHaveAttribute("href", `/articles/6${query}`);
     expect(link("記事を閉じる")).toHaveAttribute("href", `/${query}`);
+  });
+
+  it("質問に近い記事を読んでいれば、近い記事の何件目かを伝える", async () => {
+    const { move } = renderReader(2, { q: "止めたくない" });
+    const spot = (await screen.findByText("2 / 2")).parentElement;
+    expect(spot).toHaveTextContent(/^近い記事 2 \/ 2/);
+    expect(spot).toHaveTextContent(/2 件のうち 2 件目、記事 2: 副題$/);
+
+    move(3);
+    expect(spot).toHaveTextContent(/^離れた記事 3 \/ 8/);
+    expect(spot).toHaveTextContent(/全体の 8 件のうち 3 件目、記事 3: 副題$/);
   });
 
   it("ページの端からは、隣のページの記事へ移れる", async () => {
