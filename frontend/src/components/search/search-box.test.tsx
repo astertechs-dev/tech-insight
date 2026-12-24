@@ -10,7 +10,7 @@ afterEach(() => window.history.replaceState(null, "", "/"));
 const input = () => screen.getByRole("searchbox", { name: "解決したいこと" });
 const mode = (name: "意味" | "キーワード") => screen.getByRole("radio", { name });
 
-function renderBox(url: string) {
+function renderBox(url: string, { compact = false } = {}) {
   const onAsk = vi.fn<() => void>();
   const box = () => {
     const { pathname, search } = window.location;
@@ -20,7 +20,7 @@ function renderBox(url: string) {
           ...parseConditions(Object.fromEntries(new URLSearchParams(search))),
           article: articleIn(pathname),
         }}
-        compact={false}
+        compact={compact}
         onAsk={onAsk}
         onReturn={() => {}}
       />
@@ -75,15 +75,23 @@ describe("SearchBox", () => {
     expect(onAsk).not.toHaveBeenCalled();
   });
 
-  it("何も書かずに探し方を選ぶと、並んでいる記事はそのままで、書き方の例が変わる", async () => {
+  it("何も書かずに探し方を選ぶと、並んでいる記事はそのままで、書き方と、何が見つかるかの説明が変わる", async () => {
     const { open } = renderBox("/?category=Backend&sort=oldest&page=3");
-    expect(input()).toHaveAttribute("placeholder", "例: デプロイ中にサービスを止めたくない");
+    expect(input()).toHaveAttribute("placeholder", "困っていることを、文章で書く");
+    expect(screen.getByText("言葉が違っても、内容の近い記事が見つかります。")).toBeVisible();
 
     await userEvent.click(mode("キーワード"));
     open(window.location.href);
 
     expect(query()).toBe("?mode=keyword&category=Backend&sort=oldest&page=3");
-    expect(input()).toHaveAttribute("placeholder", "例: PostgreSQL");
+    expect(input()).toHaveAttribute("placeholder", "記事に含まれる語を書く");
+    expect(screen.getByText("書いた語を、すべて含む記事が見つかります。")).toBeVisible();
+  });
+
+  it("探した記事が並んでいる間は、探し方の説明を出さない", () => {
+    renderBox("/?q=Redis", { compact: true });
+
+    expect(screen.queryByText(/見つかります。$/)).not.toBeInTheDocument();
   });
 
   it("質問を消して探し方を選ぶと、最初のページから一覧を見せる", async () => {
