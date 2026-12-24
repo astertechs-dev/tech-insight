@@ -14,33 +14,25 @@ type OverviewProps = {
   onChoose: () => void;
 };
 
-/** 並べた記事の全体を、1 件 1 粒の図で見せる。カテゴリの帯が、粒の色の説明を兼ねる。 */
+/** 並べた記事の全体を、1 件 1 粒の図で見せる。 */
 export function Overview({ articles, conditions, onChoose }: OverviewProps) {
   const { categories } = articles.facets;
-  // 近い記事がなければ、どのカテゴリも 0 件になる。並べても、選べるものがない
-  const strip = categories.some(({ count }) => count > 0) && (
-    <CategoryStrip
-      key="strip"
-      categories={categories}
-      conditions={conditions}
-      onChoose={onChoose}
-    />
+  const figure = hasFigure(articles) && <GrainFigure articles={articles} />;
+  // 探したときは、答えのすぐ下でカテゴリを選べる。どれも 0 件なら、選べるものがない
+  const strip = articles.kind === "listing" && categories.some(({ count }) => count > 0) && (
+    <CategoryStrip categories={categories} conditions={conditions} onChoose={onChoose} />
   );
-  const figure = hasFigure(articles) && <GrainFigure key="figure" articles={articles} />;
-  if (!strip && !figure) return null;
+  if (!figure && !strip) return null;
 
   return (
     <div className="divide-y divide-line overflow-hidden rounded-card border border-line">
-      {articles.kind === "listing" ? [figure, strip] : [strip, figure]}
+      {figure}
+      {strip}
     </div>
   );
 }
 
-/**
- * 図で見せるものがあるか。
- *
- * 見渡せる全体も、質問との近さもなければ、件数を伝える帯だけにして、記事を早く見せる。
- */
+/** 図で見せるものがあるか。見渡せる全体も、質問との近さもなければ、図は出さない。 */
 function hasFigure(articles: Articles): articles is Listing | Ranking {
   return articles.kind === "ranking" || isWhole(articles.conditions);
 }

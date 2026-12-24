@@ -27,7 +27,13 @@ export function ListHeader({ articles, conditions, onChoose }: ListHeaderProps) 
           <SortSwitch conditions={conditions} />
         </div>
       )}
-      <FilterBar facets={articles.facets} conditions={conditions} onChoose={onChoose} />
+      <FilterBar
+        facets={articles.facets}
+        conditions={conditions}
+        // 並べただけのときは、この上の大きな枠で選べる
+        withCategories={asked}
+        onChoose={onChoose}
+      />
     </header>
   );
 }

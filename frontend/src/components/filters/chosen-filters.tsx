@@ -1,17 +1,23 @@
 import { X } from "lucide-react";
-import { chosenFilters, type Conditions, hrefWith, NO_FILTERS } from "@/lib/conditions";
+import { type chosenFilters, type Conditions, hrefWith, NO_FILTERS } from "@/lib/conditions";
 import { Grain } from "../category";
 import { KeepPlace } from "../keep-place";
 import { SwitchLink } from "../switch-link";
 
-/** 選んでいる絞り込みを並べる。1 つずつでも、まとめてでも外せる。 */
-export function ChosenFilters({ conditions }: { conditions: Conditions }) {
-  const chosen = chosenFilters(conditions);
+type ChosenFiltersProps = {
+  /** 並べる絞り込み */
+  filters: ReturnType<typeof chosenFilters>;
+  /** ほかで見せているものも合わせて、2 つ以上選んでいるか */
+  several: boolean;
+  conditions: Conditions;
+};
 
+/** 選んでいる絞り込みを並べる。1 つずつでも、まとめてでも外せる。 */
+export function ChosenFilters({ filters, several, conditions }: ChosenFiltersProps) {
   return (
     <KeepPlace role="group" aria-label="選んでいる絞り込み" className="min-w-0 text-ui">
       <ul className="flex flex-wrap items-center gap-2">
-        {chosen.map(({ filter, name }) => (
+        {filters.map(({ filter, name }) => (
           <li key={filter} className="min-w-0">
             <SwitchLink
               href={hrefWith(conditions, { [filter]: undefined })}
@@ -24,7 +30,7 @@ export function ChosenFilters({ conditions }: { conditions: Conditions }) {
             </SwitchLink>
           </li>
         ))}
-        {chosen.length > 1 && (
+        {several && (
           <li>
             <SwitchLink
               href={hrefWith(conditions, NO_FILTERS)}

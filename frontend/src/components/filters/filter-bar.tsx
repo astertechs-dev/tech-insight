@@ -1,6 +1,7 @@
 import type { ArticleFacets } from "@/lib/api/schema";
 import { chosenFilters, type Conditions } from "@/lib/conditions";
 import { KeepPlace } from "../keep-place";
+import { CategoryChips } from "./category-chips";
 import { ChosenFilters } from "./chosen-filters";
 import { FilterMenu } from "./filter-menu";
 import { optionsOf } from "./options";
@@ -8,12 +9,18 @@ import { optionsOf } from "./options";
 type FilterBarProps = {
   facets: ArticleFacets;
   conditions: Conditions;
+  /** カテゴリも、ここで選べるようにするか */
+  withCategories: boolean;
   /** 選んだあとに呼ぶ */
   onChoose: () => void;
 };
 
 /** 著者と公開した年を選ぶ一覧と、選んでいる絞り込みを、横に並べる。 */
-export function FilterBar({ facets, conditions, onChoose }: FilterBarProps) {
+export function FilterBar({ facets, conditions, withCategories, onChoose }: FilterBarProps) {
+  const chosen = chosenFilters(conditions);
+  // 選んであるカテゴリは、並べたカテゴリの中で外せる
+  const others = chosen.filter(({ filter }) => !(withCategories && filter === "category"));
+
   return (
     <KeepPlace
       role="group"
@@ -30,7 +37,12 @@ export function FilterBar({ facets, conditions, onChoose }: FilterBarProps) {
         options={optionsOf("year", facets.years, conditions).reverse()}
         onChoose={onChoose}
       />
-      {chosenFilters(conditions).length > 0 && <ChosenFilters conditions={conditions} />}
+      {withCategories && (
+        <CategoryChips categories={facets.categories} conditions={conditions} onChoose={onChoose} />
+      )}
+      {others.length > 0 && (
+        <ChosenFilters filters={others} several={chosen.length > 1} conditions={conditions} />
+      )}
     </KeepPlace>
   );
 }
