@@ -6,6 +6,7 @@ import {
   mode,
   near,
   pathTo,
+  reader,
   results,
   rows,
   tabTo,
@@ -133,6 +134,22 @@ test("スマートフォンの画面でも、いちばん近い記事が、送�
     .first();
   await expect(first).toBeInViewport({ ratio: 1 });
   expect(await top(first)).toBeLessThan(560);
+});
+
+test("合う記事がないかもしれないときは、「やや近い」と呼び、キーワードで探せる", async ({
+  page,
+}) => {
+  await page.goto(pathTo({ q: "デザイナーとの協力の仕方" }));
+
+  const answer = page.getByRole("heading", { name: /^やや近い記事が \d+ 件あります$/ });
+  await expect(answer).toBeVisible();
+  await expect(page.getByText("ここから右が、やや近い記事")).toBeVisible();
+  await rows(page).first().click();
+  await expect(reader(page).getByText(/^やや近い記事 1 \/ \d+/)).toBeVisible();
+
+  await link(page, "キーワードで探す").click();
+  await expect(box(page)).toHaveValue("デザイナーとの協力の仕方");
+  await expect(mode(page, "キーワード")).toBeChecked();
 });
 
 test("近い記事がなければそう伝え、頼まれたときだけ、近い順に見せる", async ({ page }) => {

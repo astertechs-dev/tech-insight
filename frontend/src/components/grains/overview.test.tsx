@@ -32,6 +32,13 @@ describe("Overview", () => {
     );
   });
 
+  it("近いと言い切れなければ、図でも「やや近い」とする", () => {
+    const near = { count: 3, threshold: 0.5, strong: false };
+    expect(labelOf(near, { Backend: 3 })).toMatch(/75 から右がやや近い記事で、Backend 3 件$/);
+    expect(screen.getByText(/やや近い記事$/)).toBeInTheDocument();
+    expect(screen.getByText("やや近い")).toBeInTheDocument();
+  });
+
   it("カテゴリで絞り込んでいれば、図にあるカテゴリの件数だけを伝える", () => {
     const near = { count: 3, threshold: 0.5 };
     const conditions = { ...asked, category: "Backend" };

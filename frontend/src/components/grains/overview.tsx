@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import type { Articles, Listing, Ranking } from "@/lib/api/queries";
 import type { Facet } from "@/lib/api/schema";
 import { type Conditions, isWhole } from "@/lib/conditions";
+import { nearName } from "@/lib/nearness";
 import { CategoryStrip } from "../filters/category-strip";
 import { GrainCanvas } from "./grain-canvas";
 import { ArticleTip, CategoryTip } from "./grain-tip";
@@ -95,10 +96,15 @@ function GrainFigure({ articles, onChoose }: GrainFigureProps) {
         <figcaption className="grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-3 border-t border-line px-4.5 py-2">
           <span aria-hidden>遠い</span>
           <span className="text-center">
-            1 粒が記事 {unit} 件。触れると題名が出ます
+            {/* 幅が足りなければ、文の切れ目で折り返す */}
+            <span className="inline-block">1 粒が記事 {unit} 件。</span>
+            <span className="inline-block">触れると題名が出ます</span>
             <span className="hidden @3xl:inline">。同じ内容の記事は、1 件にまとめています</span>
           </span>
-          <span aria-hidden>{articles.near.threshold === null ? "この中では近い" : "近い"}</span>
+          <span aria-hidden>
+            {articles.near.threshold === null && "この中では"}
+            {articles.near.threshold !== null && !articles.near.strong && "やや"}近い
+          </span>
         </figcaption>
       )}
     </figure>
@@ -115,7 +121,8 @@ function NearEdge({ near, distribution }: Ranking) {
       style={{ left: `${positionOf(near.threshold, distribution) * 100}%` }}
       className="absolute -top-3.5 right-0 bottom-0 -z-10 border-l border-dashed border-line-strong pl-1.5"
     >
-      <span className="hidden @4xl:inline">ここから右が、</span>近い記事
+      <span className="hidden @4xl:inline">ここから右が、</span>
+      {nearName(near)}
     </div>
   );
 }
@@ -131,5 +138,5 @@ function describe({ near, distribution, facets, conditions }: Ranking): string {
   const counts = facets.categories
     .filter((category) => category.count > 0 && drawn(category))
     .map(({ name, count }) => `${name} ${count.toLocaleString("ja-JP")} 件`);
-  return `${figure}左の端を 0、右の端を 100 とすると、${edge} から右が近い記事で、${counts.join("、")}`;
+  return `${figure}左の端を 0、右の端を 100 とすると、${edge} から右が${nearName(near)}で、${counts.join("、")}`;
 }

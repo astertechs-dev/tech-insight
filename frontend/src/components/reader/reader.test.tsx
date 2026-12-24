@@ -55,16 +55,18 @@ const ranking = semanticResults({
 
 const fetchArticle = vi.fn<(id: number) => Response | Promise<Response>>();
 const fetchPage = vi.fn<(page: number) => Response | Promise<Response>>();
+const search = vi.fn<() => Response>();
 
 beforeEach(() => {
   fetchArticle.mockImplementation((id) => Response.json(detail(id)));
   fetchPage.mockImplementation((page) => Response.json(listPage(page)));
+  search.mockImplementation(() => Response.json(ranking));
   vi.stubGlobal("fetch", async ({ url }: Request) => {
     const { pathname, searchParams } = new URL(url);
     if (pathname.endsWith("/facets")) {
       return Response.json({ categories: [], authors: [], years: [] });
     }
-    if (pathname.endsWith("/search/semantic")) return Response.json(ranking);
+    if (pathname.endsWith("/search/semantic")) return search();
     const [, id, rest] = /\/articles\/(\d+)(\/related)?$/.exec(pathname) ?? [];
     if (rest) return Response.json(relatedOf(Number(id)));
     if (id) return fetchArticle(Number(id));
@@ -195,6 +197,15 @@ describe("Reader", () => {
     move(3);
     expect(spot).toHaveTextContent(/^離れた記事 3 \/ 8/);
     expect(spot).toHaveTextContent(/全体の 8 件のうち 3 件目、記事 3: 副題$/);
+  });
+
+  it("近いと言い切れない記事なら、「やや近い記事」の何件目かを伝える", async () => {
+    const near = { ...ranking.near, strong: false };
+    search.mockImplementation(() => Response.json({ ...ranking, near }));
+    renderReader(2, { q: "止めたくない" });
+
+    const spot = (await screen.findByText("2 / 2")).parentElement;
+    expect(spot).toHaveTextContent(/^やや近い記事 2 \/ 2/);
   });
 
   it("ページの端からは、隣のページの記事へ移れる", async () => {

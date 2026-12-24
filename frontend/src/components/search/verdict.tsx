@@ -1,6 +1,7 @@
 import type { Matches, Ranking } from "@/lib/api/queries";
 import { chosenFilters, type Conditions, hrefWith, NO_FILTERS } from "@/lib/conditions";
 import { ignoreSecondClick } from "@/lib/double-click";
+import { nearName } from "@/lib/nearness";
 import { categoryColor } from "../category";
 import { SwitchLink } from "../switch-link";
 import { Examples } from "./examples";
@@ -11,7 +12,9 @@ export function verdictOn(articles: Ranking | Matches): string {
 }
 
 function verdictOnRanking({ near, pending }: Ranking): string {
-  if (near.count > 0) return `近い記事が ${near.count.toLocaleString("ja-JP")} 件あります`;
+  if (near.count > 0) {
+    return `${nearName(near)}が ${near.count.toLocaleString("ja-JP")} 件あります`;
+  }
   // 準備中の記事を調べ終えるまでは、ないと言い切らない
   const yet = pending > 0 ? "まだ" : "";
   // 絞り込まなければ近い記事があるときは、境目が決まっている
@@ -45,7 +48,10 @@ export function Verdict({ articles, conditions, onAsk }: VerdictProps) {
   return (
     <div className="grid grid-cols-1 gap-4">
       <div className="flex items-center gap-4">
-        <Mark category={found > 0 ? articles.items[0]?.article.category : undefined} />
+        <Mark
+          category={found > 0 ? articles.items[0]?.article.category : undefined}
+          sure={!ranked || articles.near.strong}
+        />
         <div className="min-w-0">
           {/* 欄には次の質問を書き始めているかもしれないので、何に対する答えかを、ここにも書く。
               かぎ括弧の左の空きを外に出して、下の見出しと左端をそろえる */}
@@ -79,17 +85,19 @@ function nothingLike({ near, pending }: Ranking): boolean {
 /** 答えのあとに、次に何をすればよいかを伝える。 */
 function RankingHint({ articles, conditions }: HintProps<Ranking>) {
   const { near, pending } = articles;
-  if (nothingLike(articles)) {
-    return (
-      <>
-        言い回しを変えるか、
-        <WayLink href={hrefWith(conditions, { mode: "keyword" })}>キーワードで探す</WayLink>
-        と、見つかることがあります。次のような質問なら、近い記事があります。
-      </>
-    );
-  }
+  const otherWays = (
+    <>
+      言い回しを変えるか、
+      <WayLink href={hrefWith(conditions, { mode: "keyword" })}>キーワードで探す</WayLink>
+      と、見つかることがあります。
+    </>
+  );
+  if (nothingLike(articles)) return <>{otherWays}次のような質問なら、近い記事があります。</>;
   return (
     <>
+      {near.count > 0 && !near.strong && (
+        <span className="mr-2">質問に合う記事は、ないかもしれません。{otherWays}</span>
+      )}
       {near.count === 0 && near.threshold !== null && (
         <span className="mr-2">
           <WithoutFilters conditions={conditions} />
@@ -131,8 +139,15 @@ function WayLink(props: { href: string; children: string }) {
   );
 }
 
+type MarkProps = {
+  /** 見つかった記事のカテゴリ。見つからなければ `undefined` */
+  category: string | undefined;
+  /** 見つけたと言い切れるか。言い切れなければ、粒を塗らずに輪だけを描く */
+  sure: boolean;
+};
+
 /** 積み上がった記事の中から、近い 1 粒が見つかったかどうかを表す絵。幅が狭ければ、文字に場所を譲る。 */
-function Mark({ category }: { category: string | undefined }) {
+function Mark({ category, sure }: MarkProps) {
   return (
     <svg
       viewBox="0 0 44 44"
@@ -145,7 +160,13 @@ function Mark({ category }: { category: string | undefined }) {
         <circle cx="15.1" cy="22.4" r="2.7" />
       </g>
       {category ? (
-        <circle cx="29" cy="25.7" r="5" className={`fill-current ${categoryColor(category)}`} />
+        <circle
+          cx="29"
+          cy="25.7"
+          r={sure ? 5 : 4.1}
+          strokeWidth={sure ? 0 : 1.8}
+          className={`stroke-current ${sure ? "fill-current" : "fill-none"} ${categoryColor(category)}`}
+        />
       ) : (
         <circle
           cx="29"
