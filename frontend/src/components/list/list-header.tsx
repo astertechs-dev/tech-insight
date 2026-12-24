@@ -1,17 +1,23 @@
 import type { Articles } from "@/lib/api/queries";
-import { type Conditions, listName } from "@/lib/conditions";
+import { type Conditions, isWhole, listName } from "@/lib/conditions";
 import { FilterBar } from "../filters/filter-bar";
 import { Verdict } from "../search/verdict";
 import { SortSwitch } from "./sort-switch";
 
-type ListHeaderProps = { articles: Articles; conditions: Conditions };
+type ListHeaderProps = {
+  articles: Articles;
+  conditions: Conditions;
+  /** 絞り込みを選んだあとに呼ぶ */
+  onChoose: () => void;
+};
 
 /** 何を並べているかと、並べるものを変える部品。 */
-export function ListHeader({ articles, conditions }: ListHeaderProps) {
+export function ListHeader({ articles, conditions, onChoose }: ListHeaderProps) {
   const asked = articles.kind !== "listing";
+  const space = asked ? "mb-4" : isWhole(articles.conditions) ? "mt-10" : "mt-6";
 
   return (
-    <header className={`grid grid-cols-1 gap-4 ${asked ? "mb-4" : "mt-10 @3xl:mt-14"}`}>
+    <header className={`grid grid-cols-1 gap-4 ${space}`}>
       {asked ? (
         <Verdict articles={articles} conditions={conditions} />
       ) : (
@@ -21,7 +27,7 @@ export function ListHeader({ articles, conditions }: ListHeaderProps) {
           <SortSwitch conditions={conditions} />
         </div>
       )}
-      <FilterBar facets={articles.facets} conditions={conditions} />
+      <FilterBar facets={articles.facets} conditions={conditions} onChoose={onChoose} />
     </header>
   );
 }

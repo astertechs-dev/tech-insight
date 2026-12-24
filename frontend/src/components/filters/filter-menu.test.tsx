@@ -1,6 +1,6 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderInApp } from "@/test/render";
 import { FilterMenu } from "./filter-menu";
 import type { Option } from "./options";
@@ -16,10 +16,12 @@ const menu = () => summary().closest("details");
 afterEach(() => window.history.replaceState(null, "", "/"));
 
 describe("開いた FilterMenu", () => {
+  const onChoose = vi.fn<() => void>();
   beforeEach(async () => {
+    onChoose.mockClear();
     renderInApp(
       <div tabIndex={-1}>
-        <FilterMenu label="著者" options={options} />
+        <FilterMenu label="著者" options={options} onChoose={onChoose} />
         <button>外側</button>
         <p>外側の文</p>
       </div>,
@@ -28,10 +30,11 @@ describe("開いた FilterMenu", () => {
     expect(menu()).toHaveAttribute("open");
   });
 
-  it("選ぶと閉じて、キーボードで操作している人は、開く前の場所に戻る", async () => {
+  it("選ぶと閉じて、選んだことを知らせ、キーボードで操作している人は、開く前の場所に戻る", async () => {
     await userEvent.click(screen.getByRole("link", { name: /^Ito/ }));
 
     expect(window.location.search).toBe("?author=Ito");
+    expect(onChoose).toHaveBeenCalledOnce();
     expect(menu()).not.toHaveAttribute("open");
     expect(summary()).toHaveFocus();
   });
@@ -41,6 +44,7 @@ describe("開いた FilterMenu", () => {
     await userEvent.keyboard("{Escape}");
 
     expect(window.location.search).toBe("");
+    expect(onChoose).not.toHaveBeenCalled();
     expect(menu()).not.toHaveAttribute("open");
     expect(summary()).toHaveFocus();
   });
@@ -74,7 +78,9 @@ describe("件数を表す棒", () => {
     const options = counts.map((count, i) => {
       return { name: `${i}`, count, chosen: false, href: `/?author=${i}` };
     });
-    const { container } = renderInApp(<FilterMenu label="著者" options={options} />);
+    const { container } = renderInApp(
+      <FilterMenu label="著者" options={options} onChoose={vi.fn()} />,
+    );
     const bars = container.querySelectorAll<HTMLElement>("[style]");
     return [...bars].map((bar) => bar.style.width);
   };

@@ -3,7 +3,14 @@
 import { usePathname, useSearchParams } from "next/navigation";
 import { useRef } from "react";
 import { articlesQuery } from "@/lib/api/queries";
-import { articleIn, listName, parseConditions } from "@/lib/conditions";
+import {
+  articleIn,
+  chosenFilters,
+  type Conditions,
+  isWhole,
+  listName,
+  parseConditions,
+} from "@/lib/conditions";
 import { useAnswer } from "./answer";
 import { ArticleList } from "./list/article-list";
 import { Main } from "./main";
@@ -26,10 +33,11 @@ export function Explorer({ Markdown }: WithMarkdown) {
   const conditions = { ...parseConditions(Object.fromEntries(useSearchParams())), article };
   useCatchUp();
 
-  // 入力欄の形は、見えている記事に合わせる。先に変えると、画面が 2 回動く
+  // 形は、見えている記事に合わせる。先に変えると、画面が 2 回動く
   const { data } = useAnswer(articlesQuery(conditions));
   const shown = data?.conditions ?? conditions;
-  const asked = !!shown.q;
+  // 質問するか絞り込むかしたら、大きな見出しと質問の例を引っ込めて、記事を早く見せる
+  const whole = isWhole(shown);
 
   const scrollList = (target?: HTMLElement) => view.current?.scrollList(target);
 
@@ -48,30 +56,38 @@ export function Explorer({ Markdown }: WithMarkdown) {
       >
         {/* 記事を読んでいる間は、記事の題名が、画面の見出しになる */}
         {!reading && (
-          <h1 className={asked ? "sr-only" : "pt-4 text-hero"}>
-            {asked ? listName(shown) : "何を解決したいですか？"}
+          <h1 className={whole ? "pt-4 text-hero" : "sr-only"}>
+            {whole ? "何を解決したいですか？" : headingOf(shown)}
           </h1>
         )}
-        <div className={reading ? undefined : asked ? STICKY_CLASSES : "mt-8"}>
+        <div className={reading ? undefined : whole ? "mt-7" : STICKY_CLASSES}>
           <SearchBox
             conditions={conditions}
-            compact={asked || reading}
+            compact={!whole || reading}
             onAsk={showResults}
             onReturn={() => scrollList()}
           />
         </div>
-        {!asked && !reading && <Examples conditions={conditions} onAsk={showResults} />}
+        {whole && !reading && <Examples conditions={conditions} onAsk={showResults} />}
         <section
           ref={results}
           id={RESULTS_ID}
           tabIndex={-1}
           aria-label="記事の一覧"
           // 上に留まる入力欄に、移った先が隠れないようにする
-          className={`@container outline-none ${reading ? "mt-4" : `roomy:**:scroll-mt-22 ${asked ? "mt-2" : "mt-11"}`}`}
+          className={`@container outline-none ${reading ? "mt-4" : `roomy:**:scroll-mt-22 ${whole ? "mt-8" : "mt-2"}`}`}
         >
           <ArticleList conditions={conditions} scrollTo={scrollList} />
         </section>
       </SideBySide>
     </Main>
   );
+}
+
+/** 読み上げで、どの記事が並んでいるのかを伝える見出し。 */
+function headingOf(conditions: Conditions): string {
+  if (conditions.q) return listName(conditions);
+  return `${chosenFilters(conditions)
+    .map(({ name }) => name)
+    .join("、")} の記事`;
 }

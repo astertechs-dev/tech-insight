@@ -11,10 +11,12 @@ const CELL_CLASSES =
 type CategoryStripProps = {
   categories: Facet[];
   conditions: Conditions;
+  /** 選んだあとに呼ぶ */
+  onChoose: () => void;
 };
 
 /** カテゴリごとの件数を、1 つずつの枠に並べる。押すと、そのカテゴリに絞り込む。 */
-export function CategoryStrip({ categories, conditions }: CategoryStripProps) {
+export function CategoryStrip({ categories, conditions, onChoose }: CategoryStripProps) {
   if (categories.length === 0) return null;
 
   return (
@@ -22,7 +24,7 @@ export function CategoryStrip({ categories, conditions }: CategoryStripProps) {
       <ul className="-mt-px -ml-px grid @3xs:grid-cols-2 @xl:grid-cols-[repeat(auto-fit,minmax(8rem,1fr))]">
         {optionsOf("category", categories, conditions).map((option) => (
           <li key={option.name} className="min-w-0 border-t border-l border-line">
-            <Cell {...option} />
+            <Cell {...option} onChoose={onChoose} />
           </li>
         ))}
       </ul>
@@ -30,7 +32,9 @@ export function CategoryStrip({ categories, conditions }: CategoryStripProps) {
   );
 }
 
-function Cell({ name, count, chosen, href }: Option) {
+type CellProps = Option & Pick<CategoryStripProps, "onChoose">;
+
+function Cell({ name, count, chosen, href, onChoose }: CellProps) {
   const content = (
     <>
       <span className="flex min-w-0 flex-auto items-center gap-2">
@@ -49,6 +53,7 @@ function Cell({ name, count, chosen, href }: Option) {
   return (
     <SwitchLink
       href={href}
+      onClick={onChoose}
       aria-current={chosen ? "true" : undefined}
       className={`${CELL_CLASSES} -outline-offset-2 hover:bg-control aria-[current=true]:bg-control aria-[current=true]:font-bold`}
     >

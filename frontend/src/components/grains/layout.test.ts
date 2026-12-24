@@ -58,14 +58,6 @@ describe("dunes", () => {
     expect(tenTimes.map(({ name }) => count(grains, name))).toEqual([510, 504, 492, 494]);
   });
 
-  it("選んでいるカテゴリだけを濃くする", () => {
-    const grains = dunes(categories, "DevOps").layout({ width: 940, height: 144 });
-
-    const strong = grains.filter(({ opacity }) => opacity === 1);
-    expect(strong).toHaveLength(246);
-    expect(count(strong, "DevOps")).toBe(246);
-  });
-
   it("記事がなければ、何も置かない", () => {
     expect(dunes([]).layout({ width: 940, height: 144 })).toEqual([]);
   });

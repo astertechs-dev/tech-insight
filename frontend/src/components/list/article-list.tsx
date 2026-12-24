@@ -17,8 +17,8 @@ import { WayOut } from "./way-out";
 
 type ArticleListProps = {
   conditions: Conditions;
-  /** 上に見せたいものが見えるところまで、画面を送る */
-  scrollTo: (target: HTMLElement) => void;
+  /** 上に見せたいものが見えるところまで、画面を送る。省くと、いちばん上に戻す */
+  scrollTo: (target?: HTMLElement) => void;
 };
 
 /** 条件に合う記事を、図と一覧で見せる。 */
@@ -43,7 +43,10 @@ export function ArticleList({ conditions, scrollTo }: ArticleListProps) {
       <Answer query={articlesQuery(conditions)}>
         {(articles) => (
           <>
-            {articles && <Summary articles={articles} conditions={conditions} />}
+            {articles && (
+              // 絞り込むと、上にあった見出しと図がなくなる。送ったところに留まると、並んだ記事の始めが隠れる
+              <Summary articles={articles} conditions={conditions} onChoose={() => scrollTo()} />
+            )}
             <div ref={list} role="group" aria-label="一覧" tabIndex={-1} className="outline-none">
               <ListStatus articles={articles} />
               {articles && articles.items.length > 0 && (
@@ -66,13 +69,19 @@ export function ArticleList({ conditions, scrollTo }: ArticleListProps) {
   );
 }
 
-type SummaryProps = { articles: Articles; conditions: Conditions };
+type SummaryProps = {
+  articles: Articles;
+  conditions: Conditions;
+  /** 絞り込みを選んだあとに呼ぶ */
+  onChoose: () => void;
+};
 
 /** 並べた記事の全体を伝える。探した結果の答えは、図より先に見せる。 */
-function Summary({ articles, conditions }: SummaryProps) {
+function Summary(props: SummaryProps) {
   // 順を変えても、key が同じなら作り直されない。質問すると、図の粒が動いて並び直す
-  const header = <ListHeader key="header" articles={articles} conditions={conditions} />;
-  const overview = <Overview key="overview" articles={articles} conditions={conditions} />;
+  const header = <ListHeader key="header" {...props} />;
+  const overview = <Overview key="overview" {...props} />;
+  const { articles } = props;
   return articles.kind === "listing" ? [overview, header] : [header, overview];
 }
 
