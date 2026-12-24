@@ -102,12 +102,12 @@ export function BodyField({ value, onChange, error, side, onTurn }: BodyFieldPro
           href={GUIDE_URL}
           target="_blank"
           rel="noreferrer"
-          className="inline-flex items-center gap-1.5 underline underline-offset-3 hover:text-ink"
+          className="inline-flex min-h-6 items-center gap-1.5 underline underline-offset-3 hover:text-ink pointer-coarse:min-h-control"
         >
           Markdown の書き方
           <ExternalLink size={13} role="img" aria-label="（新しいタブで開く）" />
         </a>
-        <span>{[...value].length.toLocaleString("ja-JP")} 字</span>
+        <span className="self-center">{[...value].length.toLocaleString("ja-JP")} 字</span>
       </div>
     </div>
   );

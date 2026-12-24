@@ -42,6 +42,7 @@ test("読んでいる記事を直して保存すると、同じ一覧の横に�
   await link(page, "編集").click();
   await expect(page).toHaveURL(`${path}/edit?sort=oldest`);
   await expect(page).toHaveTitle("「止めずにリリースする」を編集 | TechInsight");
+  await expect(link(page, "記事を書く")).toHaveCount(0); // ほかの記事を書き始めるリンクは、出さない
   await expect(title(page)).toHaveValue("止めずにリリースする");
   await expect(body(page)).toHaveValue(CONTENT);
   await expect(page.getByRole("combobox", { name: "著者" })).toHaveValue("Tanaka");

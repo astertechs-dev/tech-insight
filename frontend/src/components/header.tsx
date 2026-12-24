@@ -6,7 +6,7 @@ import { WriteLink } from "./write-link";
 export function Header() {
   return (
     <header className="flex min-h-15 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-line bg-bar px-gutter py-2">
-      <Link href="/" className="flex items-center gap-2.5 font-bold">
+      <Link href="/" className="flex min-h-control items-center gap-2.5 font-bold">
         <Logo />
         TechInsight
       </Link>
