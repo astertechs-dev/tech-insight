@@ -152,7 +152,9 @@ test("絞り込みの一覧を開いたまま図に触れても、一覧が手�
   await page.mouse.move(...(await pointIn(page, ...NEAREST)));
   await expect(tip(page)).toBeVisible();
 
-  await author.getByRole("link").nth(2).click();
+  // `click()` は、覆われていると画面を送って押し直すので、見えているところをそのまま押す
+  const { x, y, width, height } = (await author.getByRole("link").nth(2).boundingBox())!;
+  await page.mouse.click(x + width / 2, y + height / 2);
   await expect(page).toHaveURL(/author=/);
 });
 
