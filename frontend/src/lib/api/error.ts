@@ -34,6 +34,11 @@ export function isConflict(error: ApiError): boolean {
   return error.reason.type === "/problems/article-conflict";
 }
 
+/** 返事がなかった。断られたとは限らず、API に届いていることもある。 */
+export function isUnanswered(error: ApiError): boolean {
+  return error.reason.type === NO_ANSWER.type;
+}
+
 function isReason(value: unknown): value is Reason {
   return typeof value === "object" && value !== null && "title" in value && "detail" in value;
 }

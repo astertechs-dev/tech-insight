@@ -20,10 +20,11 @@ const DRAFT = {
   category: "Backend",
   published_at: "2026-01-31T09:00",
 };
-/** 題名がぶつかっている、公開した記事 */
+/** 題名がぶつかっていて、上書きしようとしたら、返事がなかった記事 */
 const BASE: Base = {
   article: { ...DRAFT, title: "ほかの人の題名", version: 3 },
   unsettled: [{ field: "title", mine: { start: 0, end: 1 }, theirs: { start: 0, end: 1 } }],
+  sent: DRAFT,
 };
 const REFUSED = { type: "/problems/invalid-input", title: "だめです", detail: "", errors: [] };
 
@@ -168,6 +169,8 @@ describe("書きかけを残す", () => {
     { ...BASE, unsettled: [{ ...place, field: "slug" }] },
     { ...BASE, unsettled: [{ ...place, mine: undefined }] },
     { ...BASE, unsettled: [{ ...place, theirs: { start: 0, end: "1" } }] },
+    { ...BASE, sent: null },
+    { ...BASE, sent: { ...DRAFT, content: undefined } },
   ])("もとにした記事に欠けたところがあれば、使わない: %j", (base) => {
     localStorage.setItem("draft:new", JSON.stringify({ written: { draft: DRAFT, base } }));
 
@@ -325,8 +328,10 @@ describe("draftOf", () => {
 });
 
 describe("toUpdate", () => {
+  const base = { article: ARTICLE, unsettled: [] };
+
   it("変えていない項目は、欄に入れて失われたものも、元のまま送る", () => {
-    expect(toUpdate({ ...draftOf(ARTICLE), title: "新しい題名" }, ARTICLE)).toEqual({
+    expect(toUpdate({ ...draftOf(ARTICLE), title: "新しい題名" }, base)).toEqual({
       ...SAVED,
       title: "新しい題名",
     });
@@ -335,7 +340,7 @@ describe("toUpdate", () => {
   it("変えた項目は、書いたまま送る", () => {
     const changes = { content: " 1 行目\n", published_at: "2026-02-01T10:00" };
 
-    expect(toUpdate({ ...draftOf(ARTICLE), ...changes }, ARTICLE)).toEqual({
+    expect(toUpdate({ ...draftOf(ARTICLE), ...changes }, base)).toEqual({
       ...SAVED,
       ...changes,
     });
@@ -345,7 +350,11 @@ describe("toUpdate", () => {
     const { title, author, category } = SAVED;
     const spaces = { title: `${title} `, author: `　${author}`, category: ` ${category}\n` };
 
-    expect(toUpdate(draftOf(ARTICLE), ARTICLE)).toBeUndefined();
-    expect(toUpdate({ ...draftOf(ARTICLE), ...spaces }, ARTICLE)).toBeUndefined();
+    expect(toUpdate(draftOf(ARTICLE), base)).toBeUndefined();
+    expect(toUpdate({ ...draftOf(ARTICLE), ...spaces }, base)).toBeUndefined();
+  });
+
+  it("前に送ったものに返事がなければ、すべて書き戻していても、元のまま送る", () => {
+    expect(toUpdate(draftOf(ARTICLE), { ...base, sent: DRAFT })).toEqual(SAVED);
   });
 });

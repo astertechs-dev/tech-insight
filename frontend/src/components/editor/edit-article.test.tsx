@@ -106,6 +106,8 @@ const receive = (client: QueryClient) =>
     expect(client.getQueryData(articleQuery(7).queryKey)).toEqual(article);
   });
 
+type Opened = Awaited<ReturnType<typeof open>>;
+
 async function open() {
   const rendered = renderInApp(<EditArticle id={7} />);
   await waitFor(() => expect(title()).toBeEnabled());
@@ -136,6 +138,20 @@ describe("EditArticle", () => {
     expect(client.getQueryData(articleQuery(7).queryKey)).toEqual(article); // 受け取り直さなくても見える
     expect(notice()).toHaveTextContent(/^保存しました$/);
     expect(localStorage).toHaveLength(0);
+  });
+
+  it.each([
+    ["保存でき", save],
+    ["返事が届かなかっ", () => Promise.reject(new TypeError("Failed to fetch"))],
+  ])("%sたら、ほかの画面で見せていたものも、受け取り直す", async (_, answer) => {
+    put.mockImplementation(answer);
+    const { user, client } = await open();
+    const list = ["一覧"];
+    client.setQueryData(list, {});
+
+    write(title(), "新しい題名");
+    await user.click(button("保存する"));
+    await waitFor(() => expect(client.getQueryState(list)?.isInvalidated).toBe(true));
   });
 
   it("変えたところがなければ、送らずに記事へ戻る", async () => {
@@ -190,25 +206,6 @@ describe("EditArticle", () => {
     expect(kept()).toMatchObject({ title: "長い題名" });
     expect(notice()).toHaveTextContent(/^$/);
   });
-
-  it.each(["新しい題名", "新しい題名 "])(
-    "題名を「%s」にして保存し、返事だけが失われても、もう一度押すと、二重に保存せずに記事へ戻る",
-    async (written) => {
-      put.mockImplementationOnce((update) => {
-        save({ ...update, title: update.title.trim() });
-        throw new TypeError("Failed to fetch");
-      });
-      const { user } = await open();
-      write(title(), written);
-      await user.click(button("保存する"));
-      await screen.findByRole("alert");
-
-      await user.click(button("保存する"));
-      await returned();
-      expect(article).toMatchObject({ title: "新しい題名", version: 2 });
-      expect(notice()).toHaveTextContent(/^保存しました$/); // 自分が保存したものは、ほかの人の変更ではない
-    },
-  );
 
   it.each([
     ["保存できたら、", save, "保存しました", []],
@@ -276,6 +273,98 @@ describe("EditArticle", () => {
     });
     expect(notice()).toHaveTextContent(/^公開しました$/);
     expect(localStorage).toHaveLength(0);
+  });
+});
+
+describe("保存しようとして、返事がなかったとき", () => {
+  const mine = CONTENT.replace("準備", "支度");
+
+  /** 返事が届かないようにして、保存しようとする。`saved` なら、保存はできている */
+  async function sendUnanswered(user: Opened["user"], saved = true) {
+    put.mockImplementationOnce((update) => {
+      if (saved) save(update);
+      throw new TypeError("Failed to fetch");
+    });
+    await user.click(button(/保存する$/));
+    expect(await screen.findByRole("alert")).toHaveTextContent("API から返事がありません");
+  }
+
+  /** 見えているとおりに保存され、自分が保存したものを、ほかの人の変更だとは伝えない。 */
+  async function saveAsShown(user: Opened["user"]) {
+    const [written, content] = [title(), body()].map((field) => (field as HTMLInputElement).value);
+    await user.click(button("保存する"));
+    await returned();
+    expect(article).toMatchObject({ title: written!.trim(), content });
+    expect(notice()).toHaveTextContent(/^保存しました$/);
+    expect(localStorage).toHaveLength(0);
+  }
+
+  const flows: [name: string, prepare: (opened: Opened) => unknown][] = [
+    ["そのまま", () => {}],
+    ["題名の後ろに空白を足して", () => write(title(), "新しい題名 ")],
+    ["題名だけを書き戻して", () => write(title(), "題名")],
+    [
+      "すべてを書き戻して",
+      () => {
+        write(title(), "題名");
+        write(body(), CONTENT);
+      },
+    ],
+    ["同じ行の続きを書いて", () => write(body(), mine.replace("する。", "する。急がない。"))],
+    ["変更を取り消して", ({ user }) => user.click(button("変更を取り消す"))],
+    [
+      "題名を書き戻し、開き直して",
+      async ({ unmount }) => {
+        write(title(), "題名");
+        unmount();
+        await open();
+      },
+    ],
+  ];
+  describe.each([
+    ["保存はできていて", true],
+    ["API に届いていなくて", false],
+  ])("%s", (_, saved) => {
+    it.each(flows)("%sからまた保存すると、見えているとおりに保存される", async (_, prepare) => {
+      const opened = await open();
+      write(title(), "新しい題名");
+      write(body(), mine);
+      await sendUnanswered(opened.user, saved);
+      await receive(opened.client);
+
+      await prepare(opened);
+      await saveAsShown(opened.user);
+    });
+  });
+
+  it("保存されたかを確かめられない間は、書いたものを残し、確かめられるようになったら保存する", async () => {
+    const { user } = await open();
+    write(title(), "新しい題名");
+    get.mockImplementation(() => Response.error());
+    await sendUnanswered(user);
+    write(title(), "題名");
+    await user.click(button("保存する"));
+    await waitFor(() => expect(title()).toBeEnabled());
+    expect(router.replace).not.toHaveBeenCalled();
+    expect(kept()).toMatchObject({ title: "題名" });
+
+    get.mockImplementation(() => Response.json(article));
+    await saveAsShown(user);
+  });
+
+  it("上書きしようとしたのなら、選び直してから保存しても、選んだとおりになる", async () => {
+    const { user, client } = await open();
+    write(body(), mine);
+    saveByOther({ content: CONTENT.replace("準備", "用意") });
+    await user.click(button("保存する"));
+    await waitFor(() => expect(panel()).toHaveFocus());
+    await sendUnanswered(user);
+    await receive(client);
+    expect(headings()).toEqual(["本文の 3 行目"]);
+
+    await user.click(button("今の記事に合わせる"));
+    expect(body()).toHaveValue(CONTENT.replace("準備", "用意"));
+    await saveAsShown(user);
   });
 });
 
@@ -375,7 +464,6 @@ describe("ほかの人が先に保存していたとき", () => {
     expect(article).toMatchObject({ title: "題名", content: CONTENT, author: "Mori" });
   });
 
-  type Opened = Awaited<ReturnType<typeof open>>;
   it.each<[string, (opened: Opened) => Promise<Opened | void>]>([
     ["書いている間に", async () => {}],
     [

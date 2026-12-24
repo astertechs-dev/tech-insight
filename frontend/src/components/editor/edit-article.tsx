@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { type ApiError, isConflict, isNotFound } from "@/lib/api/error";
+import { type ApiError, isConflict, isNotFound, isUnanswered } from "@/lib/api/error";
 import { putArticle } from "@/lib/api/mutations";
 import { articleQuery } from "@/lib/api/queries";
 import type { ArticleUpdate } from "@/lib/api/schema";
@@ -59,8 +59,9 @@ function Editor({ id }: { id: number }) {
     if (published) router.replace(back);
   }, [published, router, back]);
 
-  // 保存されている内容が、`latest` で分かるか。ほかのタブで新しい記事に合わせた後は、分からない
-  const known = article && latest && latest.version >= article.version;
+  // 保存されている内容が、`latest` で分かるか。送ったものに返事がないときと、ほかのタブで新しい記事に
+  // 合わせた後は、分からない
+  const known = article && latest && !edited?.base.sent && latest.version >= article.version;
 
   function change(changes: Partial<Draft>) {
     const next = rewrite(edited!, { ...draft, ...changes });
@@ -76,22 +77,23 @@ function Editor({ id }: { id: number }) {
     let notice = "保存しました";
     const done = await store.publish(draft, async (revise) => {
       try {
-        await send(draft, article!);
+        await send(edited!, revise);
+        return id;
       } catch (error) {
         if (!isConflict(error as ApiError)) throw error;
-        const latest = await client.fetchQuery({ ...query, staleTime: 0 });
-        // 見せたところは、上書きすると決めて押している。見せた後の変更とだけ合わせる
-        const again = merge({ draft, base: { article: article!, unsettled: [] } }, latest);
-        if (again.base.unsettled.length) return again;
-        revise(again);
-        if (await send(again.draft, latest)) {
-          notice = "保存しました。ほかの人が先に保存した変更も、残しています。";
-        }
-      } finally {
-        void client.invalidateQueries();
+      }
+      const latest = await client.fetchQuery({ ...query, staleTime: 0 });
+      // 見せたところは、上書きすると決めて押している。見せた後の変更とだけ合わせる
+      const again = merge({ draft, base: { ...edited!.base, unsettled: [] } }, latest);
+      if (again.base.unsettled.length) return again;
+      revise(again);
+      await send(again, revise);
+      if (!isSame(again.draft, draft)) {
+        notice = "保存しました。ほかの人が先に保存した変更も、残しています。";
       }
       return id;
     });
+    void client.invalidateQueries(); // 返事が届かなくても、保存できていることがある
     if (done) return notify(notice);
 
     const { watched, refusal } = store.read();
@@ -105,12 +107,16 @@ function Editor({ id }: { id: number }) {
     });
   }
 
-  /** 変えたところがあれば送り、送ったかを答える。 */
-  async function send(draft: Draft, article: ArticleUpdate) {
-    const update = toUpdate(draft, article);
-    if (!update) return false;
-    client.setQueryData(query.queryKey, await putArticle(id, update));
-    return true;
+  /** 変えたところがあれば送る。返事がなければ、保存されたか分からないので、送ったものを覚えておく。 */
+  async function send({ draft, base }: Edited, revise: (written: Written) => void) {
+    const update = toUpdate(draft, base);
+    if (!update) return;
+    try {
+      client.setQueryData(query.queryKey, await putArticle(id, update));
+    } catch (error) {
+      if (isUnanswered(error as ApiError)) revise({ draft, base: { ...base, sent: draft } });
+      throw error;
+    }
   }
 
   return (
@@ -182,5 +188,5 @@ function resume(written?: Written, article?: ArticleUpdate): Edited | undefined 
   const base = written?.base ?? (article && { article, unsettled: [] });
   if (!base) return undefined;
   const edited = { draft: written?.draft ?? draftOf(base.article), base };
-  return article && article.version > base.article.version ? merge(edited, article) : edited;
+  return article ? merge(edited, article) : edited;
 }

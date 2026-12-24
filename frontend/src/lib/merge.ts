@@ -1,6 +1,6 @@
 import type { ArticleUpdate } from "./api/schema";
-import { type Draft, draftOf, FIELDS, type Place, type Written } from "./draft";
-import { combine, type Hunk, hunksOf, linesOf, pick } from "./lines";
+import { type Base, type Draft, draftOf, FIELDS, isSame, type Place, type Written } from "./draft";
+import { combine, type Hunk, hunksOf, type Lines, linesOf, pick } from "./lines";
 
 /** 公開した記事の書きかけ */
 export type Edited = Required<Written>;
@@ -13,49 +13,86 @@ export type Clash = { place: Place; mine: string[]; theirs: string[] };
  *
  * 同じところを違うように直していたら、自分の変更を残し、その場所を `unsettled` で答える。
  * まだ選んでいないところは、何が書いてあっても、記事がまた変わっても、`unsettled` に残す。
+ *
+ * もとにした記事より新しくなければ、何も変えない。
  */
 export function merge({ draft, base }: Edited, article: ArticleUpdate): Edited {
-  const [before, theirs] = [draftOf(base.article), draftOf(article)];
+  if (article.version <= base.article.version) return { draft, base };
+  const theirs = draftOf(article);
+  const versions = { mine: draft, ...originOf(base, theirs), theirs };
   const merged: Edited = { draft: { ...draft }, base: { article, unsettled: [] } };
   for (const field of FIELDS) {
     if (draft[field] === theirs[field]) continue;
-    let unsettled = placesIn(base, field);
-    if (before[field] !== theirs[field]) {
-      [merged.draft[field], unsettled] = mergeLines(
-        field,
-        linesOf(draft[field]),
-        linesOf(before[field]),
-        linesOf(theirs[field]),
-        unsettled,
-      );
-    }
+    // 送っていれば、そのときに、どちらにするかを選び終えている
+    const places = base.sent ? [] : placesIn(base, field);
+    const [text, unsettled] = mergeField(field, versions, places);
+    merged.draft[field] = text;
     append(merged.base.unsettled, unsettled);
   }
   return merged;
 }
 
-function mergeLines(
+/** ほかの人が直す前の内容と、送ったものに返事がなければ、そうだったかもしれない、もう 1 つの内容 */
+type Origin = { before: Draft; other: Draft };
+
+function originOf({ article, sent }: Base, latest: Draft): Origin {
+  const old = draftOf(article);
+  if (!sent) return { before: old, other: old };
+  return isSaved(sent, old, latest) ? { before: sent, other: old } : { before: old, other: sent };
+}
+
+/**
+ * 送ったものに返事がないとき、保存できていたかを、今の記事から推し量る。
+ *
+ * 保存できていれば、加えた行が残り、消した行はない。その後でほかの人が直していることもあるので、多いほうに決める。
+ */
+function isSaved(sent: Draft, old: Draft, latest: Draft): boolean {
+  if (isSame(sent, latest)) return true;
+  const [before, after, now] = [linesIn(old), linesIn(sent), linesIn(latest)];
+  const added = [...after].filter((line) => !before.has(line));
+  const removed = [...before].filter((line) => !after.has(line));
+  const left = (lines: string[]) => lines.filter((line) => now.has(line)).length;
+  return left(added) >= left(removed) && (left(added) > 0 || removed.length > 0);
+}
+
+/** どこかの項目にある行。空の行は、どこにでもあるので除く */
+const linesIn = (draft: Draft) =>
+  new Set(FIELDS.flatMap((field) => linesOf(draft[field])).filter((line) => line.trim()));
+
+function mergeField(
   field: keyof Draft,
-  mine: string[],
-  before: string[],
-  theirs: string[],
+  versions: Origin & { mine: Draft; theirs: Draft },
   unsettled: Place[],
 ): [text: string, unsettled: Place[]] {
+  const mine = linesOf(versions.mine[field]);
+  const before = linesOf(versions.before[field]);
+  const other = linesOf(versions.other[field]);
+  const theirs = linesOf(versions.theirs[field]);
+  const reads = (lines: string[], at: Lines) => read(field, pick(lines, at));
+
   const known = unsettled.map((place) => ({ from: place.theirs, to: place.mine }));
   const changes = combine(
-    { mine: hunksOf(before, mine, known), theirs: hunksOf(before, theirs) },
+    {
+      mine: hunksOf(before, mine, known),
+      other: hunksOf(before, other),
+      theirs: hunksOf(before, theirs),
+    },
     // 隣り合うところも、まとめて見せる。同じところに書き足していると、どちらが先かは決められない
     (one, next) => next.from.start <= one.from.end,
   );
   const replacements = changes
     .filter(({ by, known }) => by.has("theirs") || known)
-    .map(({ from, to, known }) => {
-      const [ours, latest] = [pick(mine, to.mine), pick(theirs, to.theirs)];
-      const [oursReads, latestReads] = [read(field, ours), read(field, latest)];
-      const beforeReads = known ? undefined : read(field, pick(before, from));
-      const untouched = oursReads === beforeReads;
-      const settled = untouched || oursReads === latestReads || latestReads === beforeReads;
-      return { ...to, text: untouched ? latest : ours, settled };
+    .map(({ from, to, by, known }) => {
+      const [ours, latest] = [reads(mine, to.mine), reads(theirs, to.theirs)];
+      const old = known ? undefined : reads(before, from);
+      // 保存できていたかを見誤っても、送った変更は消さない。どちらの内容からも直していないときだけ、今の記事に合わせる
+      const untouched =
+        (ours === old && reads(other, to.other) === old) || (ours === latest && !by.has("mine")); // 空の行だけが違う
+      return {
+        ...to,
+        text: untouched ? pick(theirs, to.theirs) : pick(mine, to.mine),
+        settled: untouched || latest === ours || latest === old,
+      };
     });
   return replace(field, mine, replacements);
 }

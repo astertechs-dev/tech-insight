@@ -31,6 +31,8 @@ export type Base = {
   article: ArticleUpdate;
   /** ほかの人が同じところを違うように直していて、まだどちらにするかを選んでいないところ */
   unsettled: Place[];
+  /** この記事に送ったが、返事がなかったもの。保存されたかは、分からない */
+  sent?: Draft;
 };
 
 /** ぶつかったところ。書いたものの `mine` の行が、記事の `theirs` の行に当たる */
@@ -224,7 +226,8 @@ function isBase(base: Stored<Base>): base is Base {
   const unsettled = base?.unsettled;
   return (
     typeof article?.version === "number" &&
-    FIELDS.every((field) => typeof article[field] === "string") &&
+    hasFields(article) &&
+    (base?.sent === undefined || hasFields(base.sent as Stored<Draft>)) &&
     Array.isArray(unsettled) &&
     unsettled.every(
       (place: Stored<Place>) =>
@@ -234,6 +237,9 @@ function isBase(base: Stored<Base>): base is Base {
     )
   );
 }
+
+const hasFields = (draft: Stored<Draft>) =>
+  FIELDS.every((field) => typeof draft?.[field] === "string");
 
 const isLines = (lines: Stored<Lines>) =>
   Number.isInteger(lines?.start) && Number.isInteger(lines?.end);
@@ -254,8 +260,13 @@ export function draftOf({ title, content, author, category, published_at }: Arti
   };
 }
 
-/** 編集した記事を、API に送る形にする。変えたところがなければ、`undefined` を答える。 */
-export function toUpdate(draft: Draft, article: ArticleUpdate): ArticleUpdate | undefined {
+/**
+ * 編集した記事を、API に送る形にする。変えたところがなければ、`undefined` を答える。
+ *
+ * 前に送ったものに返事がなければ、もう保存されているかもしれない。すべて書き戻したことも伝わるように、
+ * 変えたところがなくても送る。
+ */
+export function toUpdate(draft: Draft, { article, sent }: Base): ArticleUpdate | undefined {
   const { title, content, author, category, published_at, version } = article;
   // 欄に入れると、日時の秒や、改行の形が失われる。変えていない項目は、記事のものをそのまま送る
   const before = draftOf(article);
@@ -263,7 +274,7 @@ export function toUpdate(draft: Draft, article: ArticleUpdate): ArticleUpdate | 
   const valueOf = (field: keyof Draft) =>
     field === "content" ? draft.content : draft[field]?.trim();
   const changed = FIELDS.filter((field) => valueOf(field) !== before[field]);
-  if (!changed.length) return undefined;
+  if (!changed.length && !sent) return undefined;
   return {
     ...{ title, content, author, category, published_at },
     ...Object.fromEntries(changed.map((field) => [field, valueOf(field)])),
