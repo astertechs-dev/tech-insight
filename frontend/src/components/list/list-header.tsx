@@ -7,7 +7,7 @@ import { SortSwitch } from "./sort-switch";
 type ListHeaderProps = {
   articles: Articles;
   conditions: Conditions;
-  /** 絞り込みを選んだあとに呼ぶ */
+  /** 絞り込みや、質問の例を選んだあとに呼ぶ */
   onChoose: () => void;
 };
 
@@ -19,7 +19,7 @@ export function ListHeader({ articles, conditions, onChoose }: ListHeaderProps) 
   return (
     <header className={`grid grid-cols-1 gap-4 ${space}`}>
       {asked ? (
-        <Verdict articles={articles} conditions={conditions} />
+        <Verdict articles={articles} conditions={conditions} onAsk={onChoose} />
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           {/* 探した答えを待つ間は、今の一覧の呼び名を残す */}

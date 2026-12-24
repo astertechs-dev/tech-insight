@@ -16,15 +16,18 @@ type OverviewProps = {
 
 /** 並べた記事の全体を、1 件 1 粒の図で見せる。カテゴリの帯が、粒の色の説明を兼ねる。 */
 export function Overview({ articles, conditions, onChoose }: OverviewProps) {
-  const strip = (
+  const { categories } = articles.facets;
+  // 近い記事がなければ、どのカテゴリも 0 件になる。並べても、選べるものがない
+  const strip = categories.some(({ count }) => count > 0) && (
     <CategoryStrip
       key="strip"
-      categories={articles.facets.categories}
+      categories={categories}
       conditions={conditions}
       onChoose={onChoose}
     />
   );
   const figure = hasFigure(articles) && <GrainFigure key="figure" articles={articles} />;
+  if (!strip && !figure) return null;
 
   return (
     <div className="divide-y divide-line overflow-hidden rounded-card border border-line">
@@ -52,8 +55,10 @@ function GrainFigure({ articles }: { articles: Listing | Ranking }) {
   return (
     <figure>
       <figcaption className="px-4.5 pt-3.5 pb-1 text-data text-ink-faint">
-        1 粒が{asked && "、内容の違う"}記事 {unit} 件です。
-        {!asked && "カテゴリで絞り込めます。"}
+        1 粒が記事 {unit} 件です。
+        {asked
+          ? `${articles.near.count > 0 ? "濃い粒が、質問に近い記事です。" : ""}同じ内容の記事は、1 件にまとめています。`
+          : "カテゴリで絞り込めます。"}
       </figcaption>
       <div className="px-4.5">
         <GrainCanvas

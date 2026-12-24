@@ -68,7 +68,11 @@ export function Explorer({ Markdown }: WithMarkdown) {
             onReturn={() => scrollList()}
           />
         </div>
-        {whole && !reading && <Examples conditions={conditions} onAsk={showResults} />}
+        {whole && !reading && (
+          <div className="mt-3">
+            <Examples conditions={conditions} onAsk={showResults} />
+          </div>
+        )}
         <section
           ref={results}
           id={RESULTS_ID}

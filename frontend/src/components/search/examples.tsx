@@ -23,14 +23,14 @@ type ExamplesProps = {
   onAsk: () => void;
 };
 
-/** 押すだけで試せる例。意味で探すなら文章、キーワードで探すなら単語で書けばよいことを伝える。 */
+/** 押すだけで試せる例。 */
 export function Examples({ conditions, onAsk }: ExamplesProps) {
   const { name, examples } = EXAMPLES[conditions.mode];
   return (
     <ul
       aria-label={name}
       // 幅が狭いときは、記事を早く見せるために、横に送れる 1 行にする
-      className="mt-3 flex gap-2 py-1 max-sm:-mx-gutter max-sm:scrollbar-none max-sm:overflow-x-auto max-sm:px-gutter sm:flex-wrap"
+      className="flex gap-2 py-1 max-sm:-mx-gutter max-sm:scrollbar-none max-sm:overflow-x-auto max-sm:px-gutter sm:flex-wrap"
     >
       {examples.map((q) => (
         <li key={q} className="flex-none">
