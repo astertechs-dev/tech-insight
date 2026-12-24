@@ -26,12 +26,14 @@ const both = (clash: Clash) => [...clash.theirs, ...clash.mine];
 type ClashesProps = {
   clashes: Clash[];
   /** 送っている間は、選べない */
-  locked: boolean;
+  sending: boolean;
   onSettle: (settled: Clash[], choose: (clash: Clash) => string[]) => void;
+  /** 選んでいないところを、書いたものに合わせて保存する */
+  onSave: () => void;
 };
 
 /** ほかの人と同じところを直していたときに、両方の内容を見せて、どうするかを選んでもらう。 */
-export function Clashes({ clashes, locked, onSettle }: ClashesProps) {
+export function Clashes({ clashes, sending, onSettle, onSave }: ClashesProps) {
   const [shown, setShown] = useState(FIRST);
   const keys = keysOf(clashes);
   const list = useRef<HTMLOListElement>(null);
@@ -51,7 +53,7 @@ export function Clashes({ clashes, locked, onSettle }: ClashesProps) {
       text={`まだ保存していません。このまま保存すると、下の ${clashes.length.toLocaleString("ja-JP")} か所を、あなたの変更で上書きします。ほかのところの変更は、どちらも残します。`}
       button={
         clashes.length > 1 && (
-          <Button onClick={() => onSettle(clashes, theirs)} aria-disabled={locked}>
+          <Button onClick={() => onSettle(clashes, theirs)} aria-disabled={sending}>
             すべて今の記事に合わせる
           </Button>
         )
@@ -62,7 +64,7 @@ export function Clashes({ clashes, locked, onSettle }: ClashesProps) {
           <Comparison
             key={keys[i]}
             clash={clash}
-            locked={locked}
+            locked={sending}
             onSettle={(choose) => {
               next.current = i;
               onSettle([clash], choose);
@@ -85,6 +87,12 @@ export function Clashes({ clashes, locked, onSettle }: ClashesProps) {
           </Button>
         </div>
       )}
+      {/* 見比べ終えたところで、下まで探しに行かなくても、保存できるようにする */}
+      <div className="mt-4.5 flex justify-end border-t border-line pt-4">
+        <Button look="primary" onClick={onSave} aria-disabled={sending}>
+          {sending ? "保存しています…" : "上書きして保存する"}
+        </Button>
+      </div>
     </Stopped>
   );
 }

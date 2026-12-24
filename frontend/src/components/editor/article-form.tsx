@@ -31,6 +31,8 @@ type ArticleFormProps = {
   refusal: Refusal | undefined;
   /** 送っている間は、書き換えられない */
   sending: boolean;
+  /** 上に、同じことをする目立つボタンがあるか。あれば、こちらは控えめにする */
+  secondary?: boolean;
   onSubmit: () => void;
 };
 
@@ -42,6 +44,7 @@ export function ArticleForm({
   onChange,
   refusal,
   sending,
+  secondary,
   onSubmit,
 }: ArticleFormProps) {
   const form = useRef<HTMLFormElement>(null);
@@ -137,7 +140,7 @@ export function ArticleForm({
           <div className="grid gap-2 @3xl:min-w-50 @3xl:justify-self-end @editor:justify-self-stretch">
             <Button
               type="submit"
-              look="primary"
+              look={secondary ? "plain" : "primary"}
               aria-disabled={locked}
               aria-keyshortcuts={shortcut && "Control+Enter Meta+Enter"}
             >
