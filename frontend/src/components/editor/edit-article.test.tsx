@@ -250,12 +250,20 @@ describe("EditArticle", () => {
     expect(title()).toHaveValue("題名");
     expect(body()).toHaveValue("書き直した本文");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "すべて消す" })).not.toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "選ぶ" })).toBeChecked();
     expect(kept()).toMatchObject({ content: "書き直した本文" });
+
+    const errors = [{ field: "title", message: "入力してください" }];
+    post.mockImplementationOnce(() => refuse(422, "invalid-input", "間違いがあります", errors));
+    write(title(), "");
+    await user.click(button("新しい記事として公開する"));
+    await waitFor(() => expect(title()).toHaveAccessibleDescription("入力してください"));
 
     write(title(), "新しい題名");
     await user.click(button("新しい記事として公開する"));
     await waitFor(() => expect(router.replace).toHaveBeenCalledExactlyOnceWith("/articles/8"));
-    expect(post).toHaveBeenCalledExactlyOnceWith({
+    expect(post).toHaveBeenLastCalledWith({
       ...WRITTEN,
       title: "新しい題名",
       content: "書き直した本文",
@@ -342,6 +350,7 @@ describe("ほかの人が先に保存していたとき", () => {
     expect(mine("本文の 3 行目")).toHaveTextContent("支度をする。");
     expect(body()).toHaveValue(CONTENT.replace("準備", "支度"));
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^すべて/ })).not.toBeInTheDocument();
 
     await user.click(button("上書きして保存する"));
     await returned();
@@ -396,6 +405,17 @@ describe("ほかの人が先に保存していたとき", () => {
       title: "自分の題名",
       content: "はじめに\n\n支度をする。\n\n入れ替える。",
     });
+  });
+
+  it("書いている間に届いた変更は、自分の変更を取り消した後に見せる", async () => {
+    const { user, client } = await openEdited();
+    saveByOther({ title: "ほかの人の題名" });
+    await act(() => client.refetchQueries());
+    expect(title()).toHaveValue("題名");
+
+    await user.click(button("変更を取り消す"));
+    expect(title()).toHaveValue("ほかの人の題名");
+    expect(body()).toHaveValue(CONTENT);
   });
 
   it("上書きするのは、見せた内容だけにする", async () => {

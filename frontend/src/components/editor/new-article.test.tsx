@@ -53,15 +53,15 @@ function refuse(errors: Record<string, string>, reason = "入力に間違いが�
 const title = () => screen.getByRole("textbox", { name: "タイトル" });
 const body = () => screen.getByRole("textbox", { name: "本文" });
 const author = () => screen.getByRole("combobox", { name: "著者" });
-const publish = () => screen.getByRole("button", { name: /^公開/ });
+const publish = () => screen.getByRole("button", { name: /公開/ });
 const notice = () => screen.getByRole("region", { name: "お知らせ" });
 
 /** ブラウザーに残っている書きかけ */
-const kept = () => new DraftStore("new").read().written?.draft;
+const kept = (name = "new") => new DraftStore(name).read().written?.draft;
 
-function open(draft: Partial<ArticleInput> = {}) {
-  new DraftStore("new").write({ draft: { ...EMPTY_DRAFT, ...draft } });
-  return { user: userEvent.setup(), ...renderInApp(<NewArticle />) };
+function open(draft: Partial<ArticleInput> = {}, deleted?: string) {
+  new DraftStore(deleted ?? "new").write({ draft: { ...EMPTY_DRAFT, ...draft } });
+  return { user: userEvent.setup(), ...renderInApp(<NewArticle deleted={deleted} />) };
 }
 
 describe("NewArticle", () => {
@@ -132,24 +132,27 @@ describe("NewArticle", () => {
     await waitFor(() => expect(router.replace).toHaveBeenCalledExactlyOnceWith("/articles/8"));
   });
 
-  it("ほかの画面にいる間に断られたら、そこで伝える。戻ると、最初の間違いへ移る", async () => {
-    const answer = deferred<Response>();
-    post.mockReturnValue(answer.promise);
-    const { user, rerender } = open(WRITTEN);
-    await user.click(publish());
-    rerender(null);
-    answer.resolve(refuse({ author: "長すぎます" }));
-    await waitFor(() => expect(notice()).toHaveTextContent("公開できませんでした"));
-    expect(screen.getByRole("link", { name: "書く画面を開く" })).toHaveAttribute(
-      "href",
-      "/articles/new",
-    );
-    expect(kept()).toMatchObject(WRITTEN);
+  it.each([
+    ["新しい記事", undefined, "書く画面を開く", "/articles/new"],
+    ["消された記事の書きかけ", "7", "編集する画面を開く", "/articles/7/edit"],
+  ])(
+    "%sが、ほかの画面にいる間に断られたら、そこで伝える。戻ると、最初の間違いへ移る",
+    async (_, deleted, name, path) => {
+      const answer = deferred<Response>();
+      post.mockReturnValue(answer.promise);
+      const { user, rerender } = open(WRITTEN, deleted);
+      await user.click(publish());
+      rerender(null);
+      answer.resolve(refuse({ author: "長すぎます" }));
+      await waitFor(() => expect(notice()).toHaveTextContent("公開できませんでした"));
+      expect(screen.getByRole("link", { name })).toHaveAttribute("href", path);
+      expect(kept(deleted)).toMatchObject(WRITTEN);
 
-    rerender(<NewArticle />);
-    expect(author()).toHaveAccessibleDescription("長すぎます");
-    expect(author()).toHaveFocus();
-  });
+      rerender(<NewArticle deleted={deleted} />);
+      expect(author()).toHaveAccessibleDescription("長すぎます");
+      expect(author()).toHaveFocus();
+    },
+  );
 
   it("断られたら、理由をその欄のそばに出し、最初の間違いへ移る", async () => {
     post.mockImplementation(() => refuse({ author: "長すぎます", content: "短すぎます" }));

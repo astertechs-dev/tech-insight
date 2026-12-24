@@ -125,31 +125,37 @@ describe("merge", () => {
       "2 人とも、空の行だけを変えた",
       spaced("準備をする。", 1),
       spaced("準備をする。", 2),
-      "準備をする。",
+      "準備をする。 切り替える。",
     ],
     [
       "文章は同じように直した",
       spaced("支度をする。", 1),
       spaced("支度をする。", 2),
-      "支度をする。",
+      "支度をする。 切り替える。",
     ],
     [
       "自分だけが、文章も直した",
       spaced("支度をする。", 0),
       spaced("準備をする。", 2),
-      "支度をする。",
+      "支度をする。 切り替える。",
+    ],
+    [
+      "自分だけが、空の行の前後を 1 つの文にまとめた",
+      edited(["準備をする。\n\n切り替える。", "支度をして、切り替える。"]),
+      spaced("準備をする。", 2),
+      "支度をして、切り替える。",
     ],
     [
       "ほかの人だけが、文章も直した",
       spaced("準備をする。", 2),
       spaced("用意をする。", 0),
-      "用意をする。",
+      "用意をする。 切り替える。",
     ],
   ])("空の行だけの違いは、ぶつかったとはみなさない: %s", (_, mine, theirs, kept) => {
     const { draft, clashes } = mergeFrom({ content: mine }, { content: theirs });
 
     expect(clashes).toEqual([]);
-    expect(draft.content.split(/\n+/)).toEqual(["はじめに", kept, "切り替える。", "おわりに"]);
+    expect(draft.content.replace(/\n+/g, " ")).toBe(`はじめに ${kept} おわりに`);
   });
 
   it("空の行だけの変更も、もう 1 人が直していないところなら残す", () => {
@@ -161,6 +167,26 @@ describe("merge", () => {
     expect(mergedContent(edited(["おわりに", "まとめ"]), mine)).toBe(
       mine.replace("おわりに", "まとめ"),
     );
+  });
+
+  it("本文の字下げは、変えると見え方も変わるので、比べる", () => {
+    const { clashes } = mergeFrom(
+      { content: edited(["準備をする。", "- 準備をする。"]) },
+      { content: edited(["準備をする。", "  - 準備をする。"]) },
+    );
+
+    expect(clashes).toHaveLength(1);
+  });
+
+  it("隣り合う行を直していたら、1 か所でぶつかったとみなす", () => {
+    const [mine, base, theirs] = ["朝食\n昼", "朝\n昼", "朝\n昼食"].map((content) => ({
+      ...BASE,
+      content,
+    }));
+
+    expect(merge(mine!, base!, theirs!).clashes).toMatchObject([
+      { mine: ["朝食", "昼"], theirs: ["朝", "昼食"] },
+    ]);
   });
 
   it("題名、著者、カテゴリの前後の空白は、比べない", () => {
@@ -258,6 +284,13 @@ describe("settle", () => {
       { field: "title", mine: title!.mine },
       { field: "content", line: 5, mine: second!.mine, theirs: second!.theirs },
     ]);
+  });
+
+  it("前のところを残したまま、後ろのところだけを選んでもよい", () => {
+    const { draft, base } = settle(merged, merged.clashes.slice(2), ({ theirs }) => theirs);
+
+    expect(draft.content).toBe(edited(["準備をする", "支度をする"], ["切り替える", "交代する"]));
+    expect(base.content).toBe(edited(["切り替える", "交代する"]));
   });
 
   it("すべてを置き換えると、今の記事と同じになる", () => {
