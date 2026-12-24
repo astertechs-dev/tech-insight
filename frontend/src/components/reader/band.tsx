@@ -1,6 +1,8 @@
-import { ChevronDown, ChevronUp, Link, type LucideIcon, X } from "lucide-react";
+import { ChevronDown, ChevronUp, Link as LinkIcon, type LucideIcon, Pencil, X } from "lucide-react";
+import Link from "next/link";
 import { languageOf } from "@/lib/article";
-import { type Conditions, hrefWith } from "@/lib/conditions";
+import { type Conditions, editHref, hrefWith } from "@/lib/conditions";
+import { BUTTON_CLASSES, LOOK_CLASSES } from "../button";
 import { CopyButton } from "../copy-button";
 import { KeepPlace } from "../keep-place";
 import { SwitchLink } from "../switch-link";
@@ -47,9 +49,17 @@ export function Band({ id, spot, conditions }: BandProps) {
           what="リンク"
           // 開いた人の一覧は、絞り込まれていないほうがよいので、記事だけの URL にする
           text={() => new URL(`/articles/${id}`, window.location.href).href}
-          icon={Link}
+          icon={LinkIcon}
           className={ICON_CLASSES}
         />
+        <Link
+          href={editHref(conditions)}
+          aria-label="編集"
+          className={`${BUTTON_CLASSES} ${LOOK_CLASSES.plain} min-w-control sm:px-3.5`}
+        >
+          <Pencil size={15} aria-hidden />
+          <span className="hidden sm:inline">編集</span>
+        </Link>
         <SwitchLink
           href={hrefWith(conditions, { article: undefined })}
           aria-label="記事を閉じる"

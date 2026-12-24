@@ -3,7 +3,7 @@
 import { type ReactNode, useLayoutEffect, useRef } from "react";
 import { relatedQuery } from "@/lib/api/queries";
 import type { ArticleSummary } from "@/lib/api/schema";
-import { publishedOn } from "@/lib/article";
+import { dateOf } from "@/lib/article";
 import { type Conditions, hrefWith } from "@/lib/conditions";
 import { Answer } from "../answer";
 import { ROW_CLASSES, ROW_LINK_CLASSES } from "../article-link";
@@ -84,7 +84,7 @@ export function Related({ id, conditions }: RelatedProps) {
                           dateTime={article.published_at}
                           className="text-data text-ink-faint tabular-nums"
                         >
-                          {publishedOn(article.published_at).date}
+                          {dateOf(article.published_at).date}
                         </time>
                       </SwitchLink>
                     </li>

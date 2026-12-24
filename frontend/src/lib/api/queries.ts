@@ -44,11 +44,15 @@ export function choicesQuery() {
 export function articleQuery(id: number) {
   return queryOptions({
     queryKey: ["article", id],
-    queryFn: ({ signal }) =>
-      callApi((api) =>
-        api.GET("/api/v1/articles/{article_id}", { params: { path: { article_id: id } }, signal }),
-      ),
+    queryFn: ({ signal }) => getArticle(id, signal),
   });
+}
+
+/** 記事 1 件の全文を、今すぐ受け取る。待つ間に画面を離れても、`signal` を渡さなければ、取りやめない。 */
+export function getArticle(id: number, signal?: AbortSignal) {
+  return callApi((api) =>
+    api.GET("/api/v1/articles/{article_id}", { params: { path: { article_id: id } }, signal }),
+  );
 }
 
 /**

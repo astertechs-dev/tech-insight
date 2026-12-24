@@ -3,13 +3,16 @@ import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ArticleInput } from "@/lib/api/schema";
-import { DraftStore } from "@/lib/draft";
+import { DraftStore, EMPTY_DRAFT } from "@/lib/draft";
 import { deferred } from "@/test/deferred";
 import { renderInApp } from "@/test/render";
 import { NewArticle } from "./new-article";
 
 const router = vi.hoisted(() => ({ replace: vi.fn() }));
-vi.mock("next/navigation", () => ({ useRouter: () => router }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => router,
+  usePathname: () => "/articles/new",
+}));
 
 const facet = (name: string) => ({ name, count: 1 });
 const CHOICES = {
@@ -50,11 +53,15 @@ function refuse(errors: Record<string, string>, reason = "入力に間違いが�
 const title = () => screen.getByRole("textbox", { name: "タイトル" });
 const body = () => screen.getByRole("textbox", { name: "本文" });
 const author = () => screen.getByRole("combobox", { name: "著者" });
-const publish = () => screen.getByRole("button", { name: /^公開/ });
+const publish = () => screen.getByRole("button", { name: /公開/ });
+const notice = () => screen.getByRole("region", { name: "お知らせ" });
 
-function open(written: Partial<ArticleInput> = {}) {
-  new DraftStore("new").write(written);
-  return { user: userEvent.setup(), ...renderInApp(<NewArticle />) };
+/** ブラウザーに残っている書きかけ */
+const kept = (name = "new") => new DraftStore(name).read().written?.draft;
+
+function open(draft: Partial<ArticleInput> = {}, deleted?: string) {
+  new DraftStore(deleted ?? "new").write({ draft: { ...EMPTY_DRAFT, ...draft } });
+  return { user: userEvent.setup(), ...renderInApp(<NewArticle deleted={deleted} />) };
 }
 
 describe("NewArticle", () => {
@@ -72,9 +79,10 @@ describe("NewArticle", () => {
 
     answer.resolve(Response.json({ id: 7 }));
     await waitFor(() => expect(router.replace).toHaveBeenCalledExactlyOnceWith("/articles/7"));
+    expect(notice()).toHaveTextContent("公開しました");
     expect(publish()).toHaveTextContent("公開しています…");
     expect(title()).toHaveValue("題名"); // 記事が開くまでに、欄を空にして見せない
-    expect(new DraftStore("new").read().draft).toMatchObject({ title: "", author: "Mori" });
+    expect(kept()).toEqual({ ...EMPTY_DRAFT, author: "Mori" });
   });
 
   it.each([
@@ -124,6 +132,28 @@ describe("NewArticle", () => {
     await waitFor(() => expect(router.replace).toHaveBeenCalledExactlyOnceWith("/articles/8"));
   });
 
+  it.each([
+    ["新しい記事", undefined, "書く画面を開く", "/articles/new"],
+    ["消された記事の書きかけ", "7", "編集する画面を開く", "/articles/7/edit"],
+  ])(
+    "%sが、ほかの画面にいる間に断られたら、そこで伝える。戻ると、最初の間違いへ移る",
+    async (_, deleted, name, path) => {
+      const answer = deferred<Response>();
+      post.mockReturnValue(answer.promise);
+      const { user, rerender } = open(WRITTEN, deleted);
+      await user.click(publish());
+      rerender(null);
+      answer.resolve(refuse({ author: "長すぎます" }));
+      await waitFor(() => expect(notice()).toHaveTextContent("公開できませんでした"));
+      expect(screen.getByRole("link", { name })).toHaveAttribute("href", path);
+      expect(kept(deleted)).toMatchObject(WRITTEN);
+
+      rerender(<NewArticle deleted={deleted} />);
+      expect(author()).toHaveAccessibleDescription("長すぎます");
+      expect(author()).toHaveFocus();
+    },
+  );
+
   it("断られたら、理由をその欄のそばに出し、最初の間違いへ移る", async () => {
     post.mockImplementation(() => refuse({ author: "長すぎます", content: "短すぎます" }));
     const { user } = open(WRITTEN);
@@ -135,19 +165,7 @@ describe("NewArticle", () => {
     expect(author()).toHaveAccessibleDescription("長すぎます");
     expect(title()).toBeValid();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-  });
-
-  it("ほかの画面にいる間に断られていたら、戻ったときに、最初の間違いへ移る", async () => {
-    const answer = deferred<Response>();
-    post.mockReturnValue(answer.promise);
-    const { user, rerender } = open(WRITTEN);
-    await user.click(publish());
-    rerender(null);
-    await act(async () => answer.resolve(refuse({ author: "長すぎます" })));
-
-    rerender(<NewArticle />);
-    expect(author()).toHaveAccessibleDescription("長すぎます");
-    expect(author()).toHaveFocus();
+    expect(notice()).toHaveTextContent(/^$/);
   });
 
   it("直した欄の理由だけが消え、断られたときの内容に戻すと、また出る", async () => {
@@ -219,10 +237,7 @@ describe("NewArticle", () => {
     await user.click(await screen.findByRole("button", { name: "もう一度試す" }));
     await user.click(await screen.findByRole("radio", { name: "DevOps" }));
     await user.type(author(), "Mori");
-    expect(new DraftStore("new").read().draft).toMatchObject({
-      category: "DevOps",
-      author: "Mori",
-    });
+    expect(kept()).toMatchObject({ category: "DevOps", author: "Mori" });
   });
 
   it("題名に改行を貼り付けても、1 行にする", async () => {

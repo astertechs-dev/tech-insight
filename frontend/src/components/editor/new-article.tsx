@@ -1,80 +1,95 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { CircleAlert } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect } from "react";
+import { isNotFound } from "@/lib/api/error";
 import { postArticle } from "@/lib/api/mutations";
-import { toInput, UNREAD } from "@/lib/draft";
+import { EMPTY_DRAFT, toInput } from "@/lib/draft";
 import { Button, BUTTON_CLASSES, LOOK_CLASSES } from "../button";
-import { useDraftStore } from "../draft-provider";
+import { useDraft } from "../draft-provider";
 import { Main } from "../main";
+import { useNotify } from "../notice-provider";
 import { PageTitle } from "../page-title";
 import { ArticleForm } from "./article-form";
+import { EditorHead } from "./editor-head";
+import { Stopped } from "./stopped";
+
+type NewArticleProps = {
+  /** 編集している間に消された記事の番号。その書きかけを、新しい記事として公開する */
+  deleted?: string;
+};
 
 /** 新しい記事を書いて、公開する画面。 */
-export function NewArticle() {
-  const store = useDraftStore("new");
-  const writing = useSyncExternalStore(store.watch, store.read, () => UNREAD);
-  const { draft, cleared, saved, sending, refusal, published, watched } = writing;
+export function NewArticle({ deleted }: NewArticleProps) {
+  const { store, writing } = useDraft(deleted ?? "new");
+  const { written, replaced, saved, sending, refusal, published, watched } = writing;
+  const draft = written?.draft ?? EMPTY_DRAFT;
   const router = useRouter();
   const client = useQueryClient();
+  const notify = useNotify();
 
   useEffect(() => {
     if (published) router.replace(`/articles/${published}`);
   }, [published, router]);
 
-  function publish() {
-    void store.publish(async (written) => {
-      try {
-        return (await postArticle(toInput(written))).id;
-      } finally {
-        // 返事が届かなくても、公開できていることがある
-        void client.invalidateQueries();
-      }
-    });
+  async function publish() {
+    // 続けて書く人のために、著者の名前だけを残す
+    const next = deleted ? undefined : { draft: { ...EMPTY_DRAFT, author: draft.author } };
+    const done = await store.publish(
+      draft,
+      async () => {
+        try {
+          return (await postArticle(toInput(draft))).id;
+        } finally {
+          // 返事が届かなくても、公開できていることがある
+          void client.invalidateQueries();
+        }
+      },
+      next,
+    );
+    if (done) notify("公開しました");
+    else if (!store.read().watched)
+      notify("公開できませんでした。書きかけは残っています。", {
+        href: `/articles/${deleted ? `${deleted}/edit` : "new"}`,
+        name: `${deleted ? "編集する" : "書く"}画面を開く`,
+      });
   }
 
+  const name = deleted ? "記事を編集" : "記事を書く";
   const started = draft.title || draft.content || draft.category || draft.published_at;
 
   return (
     <Main shape="writing">
-      <PageTitle name="記事を書く" />
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-        <div>
-          <h1 className="text-head">記事を書く</h1>
-          {saved ? (
-            <p className="mt-1 text-ui text-ink-faint">
-              書きかけは、このブラウザーに自動で残ります。
-            </p>
-          ) : (
-            <p role="alert" className="mt-1 flex items-center gap-1.5 text-ui text-danger">
-              <CircleAlert size={15} aria-hidden className="flex-none" />
-              このブラウザーには、書きかけを残せません。閉じると消えます。
-            </p>
-          )}
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {cleared ? (
-            <Button onClick={() => store.write(cleared)}>消したものを元に戻す</Button>
+      <PageTitle name={name} />
+      <EditorHead name={name} note="書きかけは、このブラウザーに自動で残ります。" saved={saved}>
+        {!deleted &&
+          (replaced ? (
+            <Button onClick={() => store.write(replaced)}>消したものを元に戻す</Button>
           ) : (
             started && (
-              <Button onClick={() => store.clear()} aria-disabled={sending}>
+              <Button onClick={() => store.replace()} aria-disabled={sending}>
                 すべて消す
               </Button>
             )
-          )}
-          <Link href="/" className={`${BUTTON_CLASSES} ${LOOK_CLASSES.plain} px-3.5`}>
-            一覧に戻る
-          </Link>
-        </div>
-      </div>
+          ))}
+        <Link href="/" className={`${BUTTON_CLASSES} ${LOOK_CLASSES.plain} px-3.5`}>
+          一覧に戻る
+        </Link>
+      </EditorHead>
+      {deleted && (
+        <Stopped
+          title="この記事は、削除されています"
+          text="変更は保存していません。書いたものは、新しい記事として公開できます。"
+        />
+      )}
       <ArticleForm
+        action={deleted ? "republish" : "publish"}
         draft={draft}
         ready={watched}
-        onChange={(changes) => store.write(changes)}
-        refusal={refusal}
+        onChange={(changes) => store.write({ draft: { ...draft, ...changes } })}
+        refusal={isNotFound(refusal) ? undefined : refusal} // 消されていることは、上の枠で伝えた
         sending={sending}
         onSubmit={publish}
       />

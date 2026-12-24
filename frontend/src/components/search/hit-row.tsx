@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { KeywordHit, SemanticHit } from "@/lib/api/schema";
-import { languageOf, publishedOn } from "@/lib/article";
+import { dateOf, languageOf } from "@/lib/article";
 import type { Conditions } from "@/lib/conditions";
 import { ROW_CLASSES, useArticleLink } from "../article-link";
 import { ArticleTitle } from "../article-title";
@@ -47,7 +47,7 @@ export function HitRow({ hit, conditions, large, children }: HitRowProps) {
           </span>
           <Author name={article.author} />
           <time dateTime={article.published_at} className="tabular-nums">
-            {publishedOn(article.published_at).date}
+            {dateOf(article.published_at).date}
           </time>
           {same_content > 0 && (
             <span>同じ内容の記事が、ほかに {same_content.toLocaleString("ja-JP")} 件</span>

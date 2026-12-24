@@ -1,6 +1,6 @@
 import type { Listing } from "@/lib/api/queries";
 import type { ArticleSummary } from "@/lib/api/schema";
-import { publishedOn } from "@/lib/article";
+import { dateOf } from "@/lib/article";
 import { ArticleRow } from "./article-row";
 
 /** 記事を、公開した月ごとに区切って並べる。 */
@@ -26,7 +26,7 @@ export function Months({ listing }: { listing: Listing }) {
 function groupByMonth(articles: ArticleSummary[]) {
   const months = new Map<string, ArticleSummary[]>();
   for (const article of articles) {
-    const { month } = publishedOn(article.published_at);
+    const { month } = dateOf(article.published_at);
     months.set(month, [...(months.get(month) ?? []), article]);
   }
   return [...months].map(([month, articles]) => ({ month, articles }));

@@ -1,5 +1,7 @@
-import type { ApiError, Reason } from "./api/error";
-import type { ArticleInput } from "./api/schema";
+import { type ApiError, isUnanswered, type Reason } from "./api/error";
+import type { ArticleInput, ArticleUpdate } from "./api/schema";
+import { forDateField } from "./article";
+import type { Lines } from "./lines";
 
 /** 書きかけの記事。どの項目も、欄に書いたままの文字で持つ */
 export type Draft = Omit<ArticleInput, "published_at"> & {
@@ -15,11 +17,32 @@ export const EMPTY_DRAFT: Draft = {
   published_at: undefined,
 };
 
-/** ブラウザーに残すもの */
-type Kept = {
+export const FIELDS = Object.keys(EMPTY_DRAFT) as (keyof Draft)[];
+
+/** 書いたもの */
+export type Written = {
   draft: Draft;
-  /** 消したもの。次に何かを書くまでは、元に戻せる */
-  cleared: Draft | undefined;
+  /** 公開した記事を編集しているなら、もとにした記事 */
+  base?: Base;
+};
+
+/** もとにした記事 */
+export type Base = {
+  article: ArticleUpdate;
+  /** ほかの人が同じところを違うように直していて、まだどちらにするかを選んでいないところ */
+  unsettled: Place[];
+  /** この記事に送ったが、返事がなかったもの。保存できたかは、分からない。このとき `unsettled` は空 */
+  sent?: Draft;
+};
+
+/** ぶつかったところ。書いたものの `mine` の行が、記事の `theirs` の行に当たる */
+export type Place = { field: keyof Draft; mine: Lines; theirs: Lines };
+
+/** ブラウザーに残すもの。書いたものがなければ、何も残さない */
+type Kept = {
+  written?: Written;
+  /** 消すか、置き換える前のもの。次に何かを書くまでは、元に戻せる */
+  replaced?: Written;
 };
 
 /** 送ったものと、断られた理由 */
@@ -39,13 +62,7 @@ export type Writing = Kept & {
 };
 
 /** ブラウザーに残しておいたものを読むまでの様子 */
-export const UNREAD: Writing = {
-  draft: EMPTY_DRAFT,
-  cleared: undefined,
-  saved: true,
-  sending: false,
-  watched: false,
-};
+export const UNREAD: Writing = { saved: true, sending: false, watched: false };
 
 /**
  * 書いている記事を、ブラウザーに残し、API に送る。閉じても、再読み込みしても、続きから書ける。
@@ -84,39 +101,60 @@ export class DraftStore {
   };
 
   /** 送っている間は、書き換えない。 */
-  write(changes: Partial<Draft>) {
-    const { draft, sending } = this.read();
-    if (sending) return;
-    this.update(this.save({ draft: { ...draft, ...changes }, cleared: undefined }));
-  }
-
-  /** すべて消す。`cleared` を書き込むと、元に戻せる。 */
-  clear() {
-    const { draft, sending } = this.read();
-    if (sending) return;
-    this.update({ ...this.save({ draft: EMPTY_DRAFT, cleared: draft }), refusal: undefined });
+  write(written: Written | undefined) {
+    if (this.read().sending) return;
+    this.update(this.save({ written, replaced: undefined }));
   }
 
   /**
-   * 書いたものを公開する。公開した記事が開くまでは、続けて呼んでも送らない。
-   *
-   * @param send API に送り、公開した記事の番号を答える。断られたら `ApiError` を投げる
+   * 書いたものを、消すか、置き換える。次に何かを書くまでは、`replaced` を書き込むと、元に戻せる。
+   * 続けて置き換えたときは、はじめに置き換える前まで戻す。
    */
-  async publish(send: (draft: Draft) => Promise<number>) {
-    const { draft: sent, sending } = this.read();
+  replace(written?: Written) {
+    const { written: before, replaced = before, sending } = this.read();
     if (sending) return;
-    const kept = JSON.stringify(this.load());
+    this.update({ ...this.save({ written, replaced }), refusal: undefined });
+  }
+
+  /**
+   * 書いたものを公開し、公開できたかを答える。公開した記事が開くまでは、続けて呼んでも送らない。
+   *
+   * @param sent 公開する内容。断られたら、どの項目を直せばよいのかを示すために、理由と一緒に覚えておく
+   * @param send API に送り、公開した記事の番号を答える。断られたら `ApiError` を投げる。
+   *   書いた人に決めてもらうことがあって、公開しなかったら、続きを書けるように残すものを答える。
+   *   書いたものを直してから送るときは、その前に `revise` で伝える。断られたら、直したものを残す
+   * @param next 公開したら、代わりに残すもの
+   */
+  async publish(
+    sent: Draft,
+    send: (revise: (written: Written) => void) => Promise<number | Written>,
+    next?: Written,
+  ): Promise<boolean> {
+    if (this.read().sending) return false;
+    const { replaced } = this.read();
+    const before = JSON.stringify(this.load());
+    // 返事を待つ間に、ほかのタブで続きを書き始めていたら、消さない
+    const save = (kept: Kept) =>
+      JSON.stringify(this.load()) === before ? this.save(kept) : this.load();
+    let revised: Written | undefined;
     this.update({ sending: true });
     try {
-      const published = await send(sent);
-      // 続けて書く人のために、著者だけを残して消す。
-      // 返事を待つ間に、ほかのタブで次の記事を書き始めていたら、消さない
-      if (JSON.stringify(this.load()) === kept) {
-        this.save({ draft: { ...EMPTY_DRAFT, author: sent.author }, cleared: undefined });
+      const answer = await send((written) => (revised = written));
+      if (typeof answer !== "number") {
+        const kept = save({ written: answer, replaced });
+        this.update({ ...kept, sending: false, refusal: undefined });
+        return false;
       }
-      this.update({ published });
+      save({ written: next });
+      this.update({ published: answer });
+      return true;
     } catch (error) {
-      this.update({ sending: false, refusal: { sent, reason: (error as ApiError).reason } });
+      // 返事がなければ、前の内容には戻せないようにする。戻すと、何を送ったのかが分からなくなる
+      const undo = isUnanswered(error as ApiError) ? undefined : replaced;
+      const kept = revised && save({ written: revised, replaced: undo });
+      const refusal = { sent: revised?.draft ?? sent, reason: (error as ApiError).reason };
+      this.update({ ...kept, sending: false, refusal });
+      return false;
     }
   }
 
@@ -137,13 +175,17 @@ export class DraftStore {
     try {
       return { ...parse(window.localStorage.getItem(this.key)), saved: true };
     } catch {
-      return { draft: EMPTY_DRAFT, cleared: undefined, saved: false };
+      return { ...NOTHING, saved: false };
     }
   }
 
   private save(kept: Kept) {
     try {
-      window.localStorage.setItem(this.key, JSON.stringify(kept));
+      if (kept.written || kept.replaced) {
+        window.localStorage.setItem(this.key, JSON.stringify(kept));
+      } else {
+        window.localStorage.removeItem(this.key);
+      }
       return { ...kept, saved: true };
     } catch {
       return { ...kept, saved: false };
@@ -151,14 +193,25 @@ export class DraftStore {
   }
 }
 
+const NOTHING: Kept = { written: undefined, replaced: undefined };
+
 /** ブラウザーに残っていたものを読み取る。読めなければ、何も残っていなかったものとする。 */
 function parse(text: string | null): Kept {
   try {
-    const { draft, cleared } = JSON.parse(text ?? "{}");
-    return { draft: toDraft(draft), cleared: cleared ? toDraft(cleared) : undefined };
+    const { written, replaced } = JSON.parse(text ?? "{}");
+    return { written: toWritten(written), replaced: toWritten(replaced) };
   } catch {
-    return { draft: EMPTY_DRAFT, cleared: undefined };
+    return NOTHING;
   }
+}
+
+/** 残っていたもの。壊れていることがあるので、中身は確かめるまで分からない */
+type Stored<T> = { [part in keyof T]?: unknown } | null | undefined;
+
+function toWritten(value: Stored<Written>): Written | undefined {
+  if (!value?.draft) return undefined;
+  const base = value.base as Stored<Base>;
+  return { draft: toDraft(value.draft), base: isBase(base) ? base : undefined };
 }
 
 /** 知らない項目や、文字ではない値は、書かれていないものとする。 */
@@ -169,7 +222,69 @@ function toDraft(value: unknown): Draft {
   return { ...EMPTY_DRAFT, ...Object.fromEntries(written) };
 }
 
-/** API に送る形にする。 */
+/** 欠けたところがあると、ほかの人の変更を消しかねないので、すべてそろっているときだけ使う。 */
+function isBase(base: Stored<Base>): base is Base {
+  const article = base?.article as Stored<ArticleUpdate>;
+  const unsettled = base?.unsettled;
+  return (
+    typeof article?.version === "number" &&
+    hasFields(article) &&
+    (base?.sent === undefined || hasFields(base.sent as Stored<Draft>)) &&
+    Array.isArray(unsettled) &&
+    unsettled.every(
+      (place: Stored<Place>) =>
+        FIELDS.some((field) => field === place?.field) &&
+        isLines(place?.mine as Stored<Lines>) &&
+        isLines(place?.theirs as Stored<Lines>),
+    )
+  );
+}
+
+const hasFields = (draft: Stored<Draft>) =>
+  FIELDS.every((field) => typeof draft?.[field] === "string");
+
+const isLines = (lines: Stored<Lines>) =>
+  Number.isInteger(lines?.start) && Number.isInteger(lines?.end);
+
+/** 新しい記事を、API に送る形にする。 */
 export function toInput({ published_at, ...draft }: Draft): ArticleInput {
   return { ...draft, published_at: published_at ?? new Date().toISOString() };
+}
+
+/** 公開した記事を、欄に入れる形にする。 */
+export function draftOf({ title, content, author, category, published_at }: ArticleInput): Draft {
+  return {
+    title,
+    content: content.replace(/\r\n?/g, "\n"), // 欄に入れると、ブラウザーが改行をこの形にそろえる
+    author,
+    category,
+    published_at: forDateField(new Date(published_at)),
+  };
+}
+
+/**
+ * 編集した記事を、API に送る形にする。変えたところがなければ、`undefined` を答える。
+ *
+ * 前に送ったものに返事がなければ、もう保存されているかもしれない。すべて書き戻したことも伝わるように、
+ * 変えたところがなくても送る。
+ */
+export function toUpdate(draft: Draft, { article, sent }: Base): ArticleUpdate | undefined {
+  const { title, content, author, category, published_at, version } = article;
+  // 欄に入れると、日時の秒や、改行の形が失われる。変えていない項目は、記事のものをそのまま送る
+  const before = draftOf(article);
+  // 本文のほかは、API が前後の空白を取り除く
+  const valueOf = (field: keyof Draft) =>
+    field === "content" ? draft.content : draft[field]?.trim();
+  const changed = FIELDS.filter((field) => valueOf(field) !== before[field]);
+  if (!changed.length && !sent) return undefined;
+  return {
+    ...{ title, content, author, category, published_at },
+    ...Object.fromEntries(changed.map((field) => [field, valueOf(field)])),
+    version,
+  };
+}
+
+/** どの項目も、同じ内容か。 */
+export function isSame(one: Draft, other: Draft): boolean {
+  return FIELDS.every((field) => one[field] === other[field]);
 }

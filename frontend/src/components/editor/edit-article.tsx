@@ -1,0 +1,199 @@
+"use client";
+
+import { useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { type ApiError, isConflict, isNotFound, isUnanswered } from "@/lib/api/error";
+import { putArticle } from "@/lib/api/mutations";
+import { articleQuery, getArticle } from "@/lib/api/queries";
+import type { ArticleUpdate } from "@/lib/api/schema";
+import { editHref, hrefWith, parseConditions } from "@/lib/conditions";
+import { type Draft, draftOf, EMPTY_DRAFT, isSame, toUpdate, type Written } from "@/lib/draft";
+import { clashesIn, type Edited, merge, rewrite, settle } from "@/lib/merge";
+import { Answer, useAnswer } from "../answer";
+import { Button, BUTTON_CLASSES, LOOK_CLASSES } from "../button";
+import { useDraft } from "../draft-provider";
+import { KeepPlace } from "../keep-place";
+import { Main } from "../main";
+import { useNotify } from "../notice-provider";
+import { PageTitle } from "../page-title";
+import { ArticleForm } from "./article-form";
+import { Clashes } from "./clashes";
+import { EditorHead } from "./editor-head";
+import { NewArticle } from "./new-article";
+
+/** 公開した記事を編集する画面。 */
+export function EditArticle({ id }: { id: number }) {
+  const { refusal } = useDraft(String(id)).writing;
+  // 保存しようとして、消されていると分かったら、書いたものを、新しい記事として公開してもらう
+  const [deleted, setDeleted] = useState(false);
+  if (!deleted && isNotFound(refusal)) setDeleted(true);
+  return deleted ? <NewArticle deleted={String(id)} /> : <Editor id={id} />;
+}
+
+function Editor({ id }: { id: number }) {
+  const { store, writing } = useDraft(String(id));
+  const { written, replaced, saved, sending, refusal, published, watched } = writing;
+  const router = useRouter();
+  const client = useQueryClient();
+  const notify = useNotify();
+  const conditions = parseConditions(Object.fromEntries(useSearchParams()));
+  const back = hrefWith(conditions, { article: id });
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  const query = articleQuery(id);
+  const { data: latest } = useAnswer(query);
+  // 書いている途中で欄の内容が変わると、カーソルが動く。書いたものがある間は、新しい記事が届いても、
+  // 欄に入れない。ほかの人の変更とは、保存するときに合わせる
+  const [opened, setOpened] = useState(latest);
+  if (opened !== latest && !(opened && written)) setOpened(latest);
+
+  const edited = resume(written, opened);
+  const article = edited?.base.article;
+  const draft = edited?.draft ?? EMPTY_DRAFT;
+  const clashes = edited ? clashesIn(edited) : [];
+  const changed = article !== undefined && !isSame(draft, draftOf(article));
+
+  useEffect(() => {
+    if (published) router.replace(back);
+  }, [published, router, back]);
+
+  // 保存されている内容が、`latest` で分かるか。送ったものに返事がないときと、ほかのタブで新しい記事に
+  // 合わせた後は、分からない
+  const known = article && latest && !edited?.base.sent && latest.version >= article.version;
+
+  function change(changes: Partial<Draft>) {
+    const next = rewrite(edited!, { ...draft, ...changes });
+    // 何も書いていないのと同じになったら、残さない
+    store.write(known && isSame(next.draft, draftOf(latest)) ? undefined : next);
+  }
+
+  function cancel() {
+    store.replace(known ? undefined : rewrite(edited!, draftOf(article!)));
+  }
+
+  async function save() {
+    let notice = "保存しました";
+    const done = await store.publish(draft, async (revise) => {
+      // 前に送ったものに返事がなければ、保存できていたかを、先に今の記事で確かめる
+      if (!edited!.base.sent) {
+        try {
+          await send(edited!, revise);
+          return id;
+        } catch (error) {
+          if (!isConflict(error as ApiError)) throw error;
+        }
+      }
+      // `fetchQuery` は、待つ間に画面を離れると受け取るのをやめて、前に受け取った記事を答える
+      const latest = await getArticle(id);
+      client.setQueryData(query.queryKey, latest);
+      // 見せたところは、上書きすると決めて押している。見せた後の変更とだけ合わせる
+      const again = merge({ draft, base: { ...edited!.base, unsettled: [] } }, latest);
+      if (again.base.unsettled.length) return again;
+      revise(again);
+      await send(again, revise);
+      if (!isSame(again.draft, draft)) {
+        notice = "保存しました。ほかの人が先に保存した変更も、残しています。";
+      }
+      return id;
+    });
+    void client.invalidateQueries(); // 返事が届かなくても、保存できていることがある
+    if (done) return notify(notice);
+
+    const { watched, refusal } = store.read();
+    if (watched) return;
+    const reason = isNotFound(refusal)
+      ? "保存する前に、記事が削除されていました。"
+      : "保存できませんでした。";
+    notify(`${reason}変更は残っています。`, {
+      href: editHref({ ...conditions, article: id }),
+      name: "編集する画面を開く",
+    });
+  }
+
+  /** 変えたところがあれば送る。返事がなければ、保存できたか分からないので、送ったものを覚えておく。 */
+  async function send({ draft, base }: Edited, revise: (written: Written) => void) {
+    const update = toUpdate(draft, base);
+    if (!update) return;
+    try {
+      client.setQueryData(query.queryKey, await putArticle(id, update));
+    } catch (error) {
+      if (isUnanswered(error as ApiError)) {
+        revise({ draft, base: { article: base.article, unsettled: [], sent: draft } });
+      }
+      throw error;
+    }
+  }
+
+  return (
+    <Main shape="writing">
+      <PageTitle name={article ? `「${article.title}」を編集` : "記事を編集"} />
+      <EditorHead
+        name="記事を編集"
+        heading={heading}
+        note={
+          changed
+            ? "保存していない変更があります。このブラウザーに残っています。"
+            : "書きかけは、このブラウザーに自動で残ります。"
+        }
+        saved={saved}
+      >
+        {changed && replaced && (
+          <Button onClick={() => store.write(replaced)} aria-disabled={sending}>
+            合わせる前に戻す
+          </Button>
+        )}
+        {changed ? (
+          <Button onClick={cancel} aria-disabled={sending}>
+            変更を取り消す
+          </Button>
+        ) : (
+          replaced && (
+            <Button onClick={() => store.write(replaced)} aria-disabled={sending}>
+              取り消した変更を元に戻す
+            </Button>
+          )
+        )}
+        <Link href={back} className={`${BUTTON_CLASSES} ${LOOK_CLASSES.plain} px-3.5`}>
+          記事に戻る
+        </Link>
+      </EditorHead>
+      <KeepPlace to={heading}>
+        {clashes.length > 0 && (
+          <Clashes
+            key={article?.version}
+            clashes={clashes}
+            locked={sending}
+            onSettle={(settled, choose) => store.replace(settle(edited!, settled, choose))}
+          />
+        )}
+      </KeepPlace>
+      <Answer query={query}>
+        {() => (
+          <ArticleForm
+            action={clashes.length ? "overwrite" : "save"}
+            draft={draft}
+            ready={watched && opened !== undefined}
+            onChange={change}
+            refusal={refusal}
+            sending={sending}
+            onSubmit={save}
+          />
+        )}
+      </Answer>
+    </Main>
+  );
+}
+
+/**
+ * 書きかけの続きを開く。書き始めた後で記事が変わっていたら、合わせる。書きかけがなければ、今の記事を開く。
+ *
+ * @param article 今の記事。届くまでは、変わっていないものとする
+ */
+function resume(written?: Written, article?: ArticleUpdate): Edited | undefined {
+  const base = written?.base ?? (article && { article, unsettled: [] });
+  if (!base) return undefined;
+  const edited = { draft: written?.draft ?? draftOf(base.article), base };
+  return article ? merge(edited, article) : edited;
+}

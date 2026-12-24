@@ -27,9 +27,8 @@ export function Failure({ reason, onRetry, retrying = false, className = "" }: F
         <h2 className="text-verdict">{reason.title}</h2>
         <p className="mt-1 text-ui text-ink-faint">{reason.detail}</p>
       </div>
-      {/* disabled にすると、キーボードで操作している人の現在地が消える */}
       {onRetry && (
-        <Button onClick={retrying ? undefined : onRetry} aria-disabled={retrying}>
+        <Button onClick={onRetry} aria-disabled={retrying}>
           {retrying ? "試しています…" : "もう一度試す"}
         </Button>
       )}

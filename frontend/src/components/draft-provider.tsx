@@ -1,7 +1,7 @@
 "use client";
 
-import { createContext, type ReactNode, use, useState } from "react";
-import { DraftStore } from "@/lib/draft";
+import { createContext, type ReactNode, use, useState, useSyncExternalStore } from "react";
+import { DraftStore, UNREAD } from "@/lib/draft";
 
 const Drafts = createContext<((name: string) => DraftStore) | undefined>(undefined);
 
@@ -11,9 +11,15 @@ export function DraftProvider({ children }: { children: ReactNode }) {
   return <Drafts value={find}>{children}</Drafts>;
 }
 
-/** @param name どの記事の書きかけか */
-export function useDraftStore(name: string): DraftStore {
-  return use(Drafts)!(name);
+/**
+ * 書いている記事と、その今の様子を答える。
+ *
+ * @param name どの記事の書きかけか
+ */
+export function useDraft(name: string) {
+  const store = use(Drafts)!(name);
+  const writing = useSyncExternalStore(store.watch, store.read, () => UNREAD);
+  return { store, writing };
 }
 
 function createDrafts() {

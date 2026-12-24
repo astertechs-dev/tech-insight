@@ -23,6 +23,7 @@ export function ThemeToggle() {
       aria-label="明るい配色と暗い配色を切り替える"
       title="配色を切り替える"
       square
+      repeatable
     >
       <Contrast size={16} aria-hidden />
     </Button>

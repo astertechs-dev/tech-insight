@@ -88,6 +88,18 @@ describe("Reader", () => {
     expect(screen.queryByText("本文を読み込んでいます…")).not.toBeInTheDocument();
   });
 
+  it("編集してある記事には、最後に更新した日も出す", async () => {
+    fetchArticle.mockImplementation((id) =>
+      Response.json({ ...detail(id), updated_at: "2026-01-31T15:00:00Z", version: id }),
+    );
+    const { move } = renderReader(2);
+    expect(await screen.findByText("2026/2/1")).toBeVisible();
+
+    move(1);
+    await waitFor(() => expect(screen.queryByText("2026/2/1")).not.toBeInTheDocument());
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("記事 1");
+  });
+
   it("次の記事が届くまでは、今の記事を残す", async () => {
     const answer = deferred<Response>();
     const { move } = renderReader(2);

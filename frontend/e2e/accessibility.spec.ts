@@ -30,6 +30,26 @@ const PAGES: [name: string, path: string, prepare?: (page: Page) => Promise<void
       await expect(page.getByRole("heading", { name: "流れ" })).toBeVisible();
     },
   ],
+  ["記事を編集している画面", "/articles/940/edit"],
+  [
+    "ほかの人と同じところを直していた画面",
+    "/articles/940/edit",
+    async (page) => {
+      // 今の記事とは違うものを直した書きかけが、残っていたことにする
+      const [draft, before] = ["自分", "前"].map((name, i) => ({
+        title: `${name}の題名`,
+        content: `${name}の本文`,
+        author: `${name}の著者`,
+        category: `${name}のカテゴリ`,
+        published_at: `2020-01-0${i + 1}T09:00`,
+      }));
+      const base = { article: { ...before, version: 0 }, unsettled: [] };
+      const kept = JSON.stringify({ written: { draft, base } });
+      await page.evaluate((kept) => localStorage.setItem("draft:940", kept), kept);
+      await page.reload();
+      await expect(page.getByRole("group", { name: "あなたの変更" })).toHaveCount(5);
+    },
+  ],
   ["ない URL を開いた画面", "/nothing"],
 ];
 

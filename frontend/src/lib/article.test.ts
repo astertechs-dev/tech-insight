@@ -1,18 +1,18 @@
 import { describe, expect, it } from "vitest";
 import type { TextPart } from "./api/schema";
-import { forDateField, languageOf, publishedOn, splitTitle } from "./article";
+import { dateOf, forDateField, languageOf, splitTitle } from "./article";
 
 const plain = (text: string): TextPart => ({ text, matched: false });
 const matched = (text: string): TextPart => ({ text, matched: true });
 
-describe("publishedOn", () => {
+describe("dateOf", () => {
   it("日本時間で日付が変わっていれば、変わったあとの日付にする", () => {
-    expect(publishedOn("2024-12-31T14:59:59Z")).toEqual({
+    expect(dateOf("2024-12-31T14:59:59Z")).toEqual({
       month: "2024 年 12 月",
       day: "12/31",
       date: "2024/12/31",
     });
-    expect(publishedOn("2024-12-31T15:00:00Z")).toEqual({
+    expect(dateOf("2024-12-31T15:00:00Z")).toEqual({
       month: "2025 年 1 月",
       day: "1/1",
       date: "2025/1/1",
