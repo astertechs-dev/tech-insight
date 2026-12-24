@@ -41,25 +41,21 @@ function mergeLines(
   theirs: string[],
   unsettled: Place[],
 ): [text: string, unsettled: Place[]] {
+  const known = unsettled.map((place) => ({ from: place.theirs, to: place.mine }));
   const changes = combine(
-    hunksOf(
-      before,
-      mine,
-      unsettled.map((place) => ({ from: place.theirs, to: place.mine })),
-    ),
-    hunksOf(before, theirs),
+    { mine: hunksOf(before, mine, known), theirs: hunksOf(before, theirs) },
     // 隣り合うところも、まとめて見せる。同じところに書き足していると、どちらが先かは決められない
     (one, next) => next.from.start <= one.from.end,
   );
   const replacements = changes
-    .filter(({ byThem, known }) => byThem || known)
-    .map((change) => {
-      const [ours, latest] = [pick(mine, change.mine), pick(theirs, change.theirs)];
+    .filter(({ by, known }) => by.has("theirs") || known)
+    .map(({ from, to, known }) => {
+      const [ours, latest] = [pick(mine, to.mine), pick(theirs, to.theirs)];
       const [oursReads, latestReads] = [read(field, ours), read(field, latest)];
-      const beforeReads = change.known ? undefined : read(field, pick(before, change.from));
+      const beforeReads = known ? undefined : read(field, pick(before, from));
       const untouched = oursReads === beforeReads;
       const settled = untouched || oursReads === latestReads || latestReads === beforeReads;
-      return { ...change, text: untouched ? latest : ours, settled };
+      return { ...to, text: untouched ? latest : ours, settled };
     });
   return replace(field, mine, replacements);
 }
@@ -92,20 +88,16 @@ function follow(
 ): Place[] {
   // すぐ上や下に書き足したものは、含めない。自分が消したところに書いたものは、消したものの代わりとみなす
   const isErased = ({ from, known }: Hunk) => known && from.start === from.end;
+  const known = places.map((place) => ({ from: place.mine, to: place.theirs }));
   const changes = combine(
-    hunksOf(before, mine),
-    hunksOf(
-      before,
-      theirs,
-      places.map((place) => ({ from: place.mine, to: place.theirs })),
-    ),
+    { mine: hunksOf(before, mine), theirs: hunksOf(before, theirs, known) },
     (one, next) =>
       next.from.start < one.from.end ||
       (next.from.start === one.from.end && (isErased(one) || isErased(next))),
   );
   return changes
     .filter(({ known }) => known)
-    .map((change) => ({ field, mine: change.mine, theirs: change.theirs }))
+    .map(({ to }) => ({ field, ...to }))
     .filter((at) => read(field, pick(mine, at.mine)) !== read(field, pick(theirs, at.theirs)));
 }
 

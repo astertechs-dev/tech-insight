@@ -77,54 +77,52 @@ function compare(before: string[], after: string[]): Difference[] {
   }));
 }
 
-/** 同じ文章を、2 人が直したところ。`from` の行が、それぞれの、どの行に当たるか */
-export type Change = {
+/** 同じ文章から作った、いくつかの版のうち、どれかが違うところ */
+export type Change<Version extends string> = {
+  /** 元の文章の行 */
   from: Lines;
-  mine: Lines;
-  theirs: Lines;
-  byThem: boolean;
+  /** それぞれの版の、どの行に当たるか */
+  to: Record<Version, Lines>;
+  /** 元の文章と違う版 */
+  by: Set<Version>;
   /** 前から分かっていたところを含むか */
   known: boolean;
 };
 
 /**
- * 同じ文章を、2 人が直したところを、順に答える。
+ * 同じ文章から作った、いくつかの版を並べて、どれかが違うところを、順に答える。
  *
- * @param joins 2 人のそれぞれが直したところを、1 つにまとめるか。`one` は、`next` より前から始まる
+ * @param joins 別の版の、直したところどうしを、1 つにまとめるか。`one` は、`next` より前から始まる
  */
-export function combine(
-  mine: Hunk[],
-  theirs: Hunk[],
+export function combine<Version extends string>(
+  versions: Record<Version, Hunk[]>,
   joins: (one: Hunk, next: Hunk) => boolean,
-): Change[] {
-  const hunks = [
-    ...mine.map((hunk) => ({ ...hunk, side: "mine" as const, other: "theirs" as const })),
-    ...theirs.map((hunk) => ({ ...hunk, side: "theirs" as const, other: "mine" as const })),
-  ];
+): Change<Version>[] {
+  const names = Object.keys(versions) as Version[];
+  const hunks = names.flatMap((name) => versions[name].map((hunk) => ({ ...hunk, name })));
   hunks.sort((one, next) => one.from.start - next.from.start || one.from.end - next.from.end);
 
-  const changes: Change[] = [];
-  const last: { mine?: Hunk; theirs?: Hunk } = {};
-  const shift = { mine: 0, theirs: 0 }; // 直す前の行が、それぞれの中で、何行後ろにあるか
+  const changes: Change<Version>[] = [];
+  const last: Partial<Record<Version, Hunk>> = {};
+  /** 元の文章の行が、その版では、何行後ろにあるか */
+  const shiftIn = (name: Version) => (last[name] ? last[name].to.end - last[name].from.end : 0);
   for (const hunk of hunks) {
-    const { from, to, side, other } = hunk;
-    if (!last[other] || !joins(last[other], hunk)) {
+    const { from, name } = hunk;
+    if (!names.some((other) => other !== name && last[other] && joins(last[other], hunk))) {
+      const to = names.map((each) => [each, move(from, shiftIn(each))]);
       changes.push({
         from: { ...from },
-        mine: move(from, shift.mine),
-        theirs: move(from, shift.theirs),
-        byThem: false,
+        to: Object.fromEntries(to) as Record<Version, Lines>,
+        by: new Set(),
         known: false,
       });
     }
-    last[side] = hunk;
-    shift[side] = to.end - from.end;
+    last[name] = hunk;
 
     const change = changes.at(-1)!;
     change.from.end = Math.max(change.from.end, from.end);
-    change.mine.end = change.from.end + shift.mine;
-    change.theirs.end = change.from.end + shift.theirs;
-    change.byThem ||= side === "theirs";
+    for (const each of names) change.to[each].end = change.from.end + shiftIn(each);
+    change.by.add(name);
     change.known ||= hunk.known;
   }
   return changes;
