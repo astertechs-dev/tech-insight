@@ -1,6 +1,6 @@
 [project]
 name = "techinsight"
-version = "0.1.0"
+version = "1.0.0"
 description = "技術記事を書いて、読んで、探せるナレッジベースの API"
 requires-python = ">=3.14"
 dependencies = [
