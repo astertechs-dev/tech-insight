@@ -2,10 +2,11 @@
 
 import { useMemo } from "react";
 import type { Articles, Listing, Ranking } from "@/lib/api/queries";
+import type { Facet } from "@/lib/api/schema";
 import { type Conditions, isWhole } from "@/lib/conditions";
 import { CategoryStrip } from "../filters/category-strip";
 import { GrainCanvas } from "./grain-canvas";
-import { dunes, nearness } from "./layout";
+import { dunes, nearness, positionOf } from "./layout";
 
 type OverviewProps = {
   articles: Articles;
@@ -38,6 +39,7 @@ function hasFigure(articles: Articles): articles is Listing | Ranking {
 }
 
 function GrainFigure({ articles }: { articles: Listing | Ranking }) {
+  const { categories } = articles.facets;
   const asked = articles.kind === "ranking";
   const { unit, layout } = useMemo(
     () => (articles.kind === "ranking" ? nearness(articles) : dunes(articles.facets.categories)),
@@ -51,36 +53,55 @@ function GrainFigure({ articles }: { articles: Listing | Ranking }) {
           1 粒が記事 {unit} 件です。カテゴリで絞り込めます。
         </figcaption>
       )}
-      <div className={`px-4.5 ${asked ? "pt-3.5" : ""}`}>
-        <GrainCanvas
-          layout={layout}
-          categories={articles.facets.categories.map(({ name }) => name)}
-          label={
-            asked
-              ? "質問に近い記事ほど、右に積んだ図"
-              : "記事の数を、カテゴリごとの粒の山で表した図"
-          }
-        />
+      <div className={`px-4.5 ${asked ? "pt-5" : ""}`}>
+        <div className="relative z-0">
+          {asked && <NearEdge {...articles} />}
+          <GrainCanvas
+            layout={layout}
+            categories={categories.map(({ name }) => name)}
+            label={asked ? describe(articles) : "記事の数を、カテゴリごとの粒の山で表した図"}
+          />
+        </div>
       </div>
       {asked && (
-        <figcaption className="flex flex-wrap justify-between gap-x-3 border-t border-line px-4.5 py-2">
+        <figcaption className="grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-3 border-t border-line px-4.5 py-2">
           <span aria-hidden>遠い</span>
-          {/* 1 行に収まらなければ、図の両端の説明の下に送る */}
-          <span className="order-last basis-full @min-[22rem]:order-none @min-[22rem]:basis-auto">
+          <span className="text-center">
             1 粒が記事 {unit} 件
-            <span className="hidden @lg:inline">
-              です。同じ内容の記事は、1 件にまとめています。
-            </span>
+            <span className="hidden @lg:inline">。同じ内容の記事は、1 件にまとめています</span>
           </span>
-          <span>{nearEnd(articles)}</span>
+          <span aria-hidden>{articles.near.threshold === null ? "この中では近い" : "近い"}</span>
         </figcaption>
       )}
     </figure>
   );
 }
 
-/** 図の右の端が、何を表すか。 */
-function nearEnd({ near }: Ranking): string {
-  if (near.count > 0) return "濃い粒が、質問に近い記事";
-  return near.threshold === null ? "この中では近い" : "質問に近い";
+/** どこから右の記事が近いと言えるのかを示す線。粒の後ろに引く。 */
+function NearEdge({ near, distribution }: Ranking) {
+  if (near.threshold === null) return null;
+
+  return (
+    <div
+      aria-hidden
+      style={{ left: `${positionOf(near.threshold, distribution) * 100}%` }}
+      className="absolute -top-3.5 right-0 bottom-0 -z-10 border-l border-dashed border-line-strong pl-1.5"
+    >
+      <span className="hidden @4xl:inline">ここから右が、</span>近い記事
+    </div>
+  );
+}
+
+/** 図が伝えていることを、読み上げる言葉にする。 */
+function describe({ near, distribution, facets, conditions }: Ranking): string {
+  const figure = "質問に近い記事ほど、右に積んだ図。";
+  if (near.count === 0 || near.threshold === null) return `${figure}近いと言える記事はない`;
+
+  const edge = Math.round(positionOf(near.threshold, distribution) * 100);
+  // 絞り込んでいても、ほかのカテゴリの件数まで届く。図にあるものだけを伝える
+  const drawn = ({ name }: Facet) => !conditions.category || name === conditions.category;
+  const counts = facets.categories
+    .filter((category) => category.count > 0 && drawn(category))
+    .map(({ name, count }) => `${name} ${count.toLocaleString("ja-JP")} 件`);
+  return `${figure}左の端を 0、右の端を 100 とすると、${edge} から右が近い記事で、${counts.join("、")}`;
 }

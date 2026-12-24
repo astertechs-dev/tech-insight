@@ -240,7 +240,7 @@ describe("ArticleList", () => {
       );
 
       await vi.advanceTimersByTimeAsync(3_000);
-      expect(await screen.findByText("近い記事")).toBeVisible();
+      expect(await screen.findByRole("heading", { name: "近い記事" })).toBeVisible();
 
       await vi.advanceTimersByTimeAsync(10_000);
       expect(search).toHaveBeenCalledTimes(2);
