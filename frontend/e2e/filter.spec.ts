@@ -76,12 +76,12 @@ test.describe("絞り込むと、上にあった見出しと図を引っ込め�
   test("質問したあとは、上のものが変わらないので、送ったところに留まる", async ({ page }) => {
     await page.goto("/?q=データベースの検索が遅い");
     await expect(page.getByRole("heading", { name: /近い記事が/ })).toBeVisible();
-    await page.evaluate(() => window.scrollTo(0, 200));
+    await page.evaluate(() => window.scrollTo(0, 100));
 
     await link(page, /^Backend/).click();
 
-    await expect(link(page, "Backend を外す")).toBeVisible();
-    expect(await page.evaluate(() => window.scrollY)).toBe(200);
+    await expect(link(page, /^Backend/)).toHaveAttribute("aria-current", "true");
+    expect(await page.evaluate(() => window.scrollY)).toBe(100);
   });
 
   for (const { path, name } of [
