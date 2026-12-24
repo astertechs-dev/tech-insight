@@ -1,8 +1,9 @@
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import type { TextPart } from "@/lib/api/schema";
 import { languageOf } from "@/lib/article";
+import { contrast } from "@/lib/contrast";
 import type { Draft } from "@/lib/draft";
-import { type Clash, contrast } from "@/lib/merge";
+import type { Clash } from "@/lib/merge";
 import { Button } from "../button";
 import { Marked } from "../marked";
 import { Stopped } from "./stopped";
