@@ -1,4 +1,4 @@
-import { focusManager } from "@tanstack/react-query";
+import { focusManager, onlineManager } from "@tanstack/react-query";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -265,13 +265,16 @@ describe("EditArticle", () => {
     expect(localStorage).toHaveLength(0);
   });
 
-  it("書いている間は、画面に戻ってきても、記事を受け取り直さない", async () => {
+  it.each([
+    ["画面に戻ってきても", (on: boolean) => focusManager.setFocused(on)],
+    ["ネットワークにつながり直しても", (on: boolean) => onlineManager.setOnline(on)],
+  ])("書いている間は、%s、記事を受け取り直さない", async (_, turn) => {
     const { client } = await open();
     const comeBack = async () => {
       await client.invalidateQueries({ refetchType: "none" });
       await act(async () => {
-        focusManager.setFocused(false);
-        focusManager.setFocused(true);
+        turn(false);
+        turn(true);
       });
     };
     await comeBack();
