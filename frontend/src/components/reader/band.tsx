@@ -37,7 +37,7 @@ export function Band({ id, spot, conditions }: BandProps) {
             // 幅が足りなければ、右のボタンを次の行に送る
             className="ml-2 flex-1 text-ui break-keep text-ink-faint tabular-nums"
           >
-            {spot.near !== undefined && (spot.near ? "近い記事 " : "離れた記事 ")}
+            {spot.group && `${spot.group} `}
             <span aria-hidden className="whitespace-nowrap">
               {spot.number.toLocaleString("ja-JP")} / {spot.total.toLocaleString("ja-JP")}
             </span>

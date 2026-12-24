@@ -37,6 +37,18 @@ describe("Verdict", () => {
     expect(examples()).not.toBeInTheDocument();
   });
 
+  it("近いと言い切れなければ、「やや近い」と伝えて、ほかの探し方を案内する", () => {
+    renderVerdict({ titles: ["やや近い記事"], near: { count: 12, strong: false } });
+
+    expect(screen.getByRole("heading")).toHaveTextContent("やや近い記事が 12 件あります");
+    expect(screen.getByText(/^質問に合う記事は、ないかもしれません。/)).toBeVisible();
+    expect(screen.getByRole("link", { name: "キーワードで探す" })).toHaveAttribute(
+      "href",
+      `/?${new URLSearchParams({ q: "止めたくない", mode: "keyword" })}`,
+    );
+    expect(examples()).not.toBeInTheDocument();
+  });
+
   it("次の質問に移っていても、見せている答えの質問を書く", () => {
     const [asked, next] = ["止めたくない", "速くしたい"].map((q) => parseConditions({ q }));
     const ranking: Ranking = { kind: "ranking", conditions: asked!, ...semanticResults({}) };

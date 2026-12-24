@@ -422,6 +422,11 @@ export interface components {
              * @description 近さがこの値以上なら、近いとみなした。質問ごとに変わる。絞り込まなくても近い記事がなければ `null`
              */
             threshold: number | null;
+            /**
+             * Strong
+             * @description 近い記事があると言い切れるか。`false` なら、`count` 件の中にも、質問に合う記事はないかもしれない。絞り込んでも変わらない
+             */
+            strong: boolean;
         };
         /**
          * Problem

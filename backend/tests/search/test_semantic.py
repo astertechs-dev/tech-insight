@@ -29,6 +29,11 @@ def titles(found: dict[str, Any]) -> list[str]:
     return [item["article"]["title"] for item in found["items"]]
 
 
+def near(found: dict[str, Any]) -> tuple[int, float | None]:
+    """近いとした記事の件数と、その境目。"""
+    return found["near"]["count"], found["near"]["threshold"]
+
+
 def test_nearer_articles_come_first(client: TestClient, add_searchable: AddArticle) -> None:
     add_searchable("0.702")
     add_searchable("0.902")
@@ -51,7 +56,7 @@ def test_articles_close_to_the_best_one_are_near(
 
     found = search(client)
 
-    assert found["near"] == {"count": 3, "threshold": 0.75}
+    assert near(found) == (3, 0.75)
     assert found["total"] == 5
 
 
@@ -62,7 +67,7 @@ def test_fewer_articles_are_near_when_all_are_about_equally_close(
     for title in ("0.802", "0.782", "0.777", "0.702"):
         add_searchable(title)
 
-    assert search(client)["near"] == {"count": 2, "threshold": 0.78}
+    assert near(search(client)) == (2, 0.78)
 
 
 def test_short_article_does_not_decide_what_is_near(
@@ -74,7 +79,7 @@ def test_short_article_does_not_decide_what_is_near(
     add_searchable("0.772")
     add_searchable("0.302")
 
-    assert search(client)["near"] == {"count": 3, "threshold": 0.75}
+    assert near(search(client)) == (3, 0.75)
 
 
 def test_short_article_is_near_when_it_is_the_only_one(
@@ -83,7 +88,7 @@ def test_short_article_is_near_when_it_is_the_only_one(
     add_searchable("0.802", content="短い本文")
     add_searchable("0.377", content="長い本文" * 20)
 
-    assert search(client)["near"] == {"count": 1, "threshold": 0.75}
+    assert near(search(client)) == (1, 0.75)
 
 
 def test_nothing_is_near_when_the_best_article_is_far(
@@ -95,12 +100,27 @@ def test_nothing_is_near_when_the_best_article_is_far(
 
     found = search(client)
 
-    assert found["near"] == {"count": 0, "threshold": None}
+    assert near(found) == (0, None)
     assert titles(found) == ["0.377", "0.302"]
     assert {facet["count"] for facet in found["facets"]["categories"]} == {0}
 
     add_searchable("0.382")
-    assert search(client)["near"] == {"count": 2, "threshold": 0.365}
+    assert near(search(client)) == (2, 0.365)
+
+
+def test_near_articles_are_strong_when_the_best_one_is_close_enough(
+    client: TestClient, add_searchable: AddArticle
+) -> None:
+    """短い記事でも、いちばん近い記事が届けばよい。絞り込んでも変わらない。"""
+    add_searchable("0.377", category="Frontend")
+    assert search(client)["near"]["strong"] is False
+
+    add_searchable("0.447", category="Frontend")
+    assert search(client)["near"] == {"count": 1, "threshold": 0.435, "strong": False}
+
+    add_searchable("0.452", content="短い本文", category="Backend")
+    assert search(client)["near"]["strong"] is True
+    assert search(client, category="Frontend")["near"]["strong"] is True
 
 
 def test_filters_do_not_change_what_is_near(client: TestClient, add_searchable: AddArticle) -> None:
@@ -108,8 +128,8 @@ def test_filters_do_not_change_what_is_near(client: TestClient, add_searchable: 
     add_searchable("0.772", category="Frontend", author="Sato")
     add_searchable("0.302", category="Frontend", author="Suzuki")
 
-    assert search(client, category="Frontend")["near"] == {"count": 1, "threshold": 0.75}
-    assert search(client, author="Suzuki")["near"] == {"count": 0, "threshold": 0.75}
+    assert near(search(client, category="Frontend")) == (1, 0.75)
+    assert near(search(client, author="Suzuki")) == (0, 0.75)
 
 
 def test_facets_count_only_near_articles(client: TestClient, add_searchable: AddArticle) -> None:
@@ -197,7 +217,7 @@ def test_deleted_articles_do_not_affect_what_is_near(
     session.delete(deleted)
     session.commit()
 
-    assert search(client)["near"] == {"count": 1, "threshold": 0.75}
+    assert near(search(client)) == (1, 0.75)
 
 
 def test_reports_articles_not_yet_computed(

@@ -5,11 +5,16 @@ type Overrides<T> = Partial<Omit<T, "items">> & {
   titles?: string[];
 };
 
+type SemanticOverrides = Omit<Overrides<SemanticResults>, "near"> & {
+  near?: Partial<SemanticResults["near"]>;
+};
+
 /** 意味検索の返事を作る。前にある題名ほど、質問に近い。何も言わなければ、すべて質問に近い。 */
 export function semanticResults({
   titles = [],
+  near = {},
   ...others
-}: Overrides<SemanticResults>): SemanticResults {
+}: SemanticOverrides): SemanticResults {
   return {
     items: titles.map((title, i) => ({
       article: article(i + 1, title),
@@ -19,7 +24,7 @@ export function semanticResults({
     total: titles.length,
     page: 1,
     per_page: 20,
-    near: { count: titles.length, threshold: 0.4 },
+    near: { count: titles.length, threshold: 0.4, strong: near.threshold !== null, ...near },
     distribution: { start: 0.2, step: 0.1, categories: [{ name: "DevOps", counts: [0, 0, 1, 0] }] },
     facets: { categories: [], authors: [], years: [] },
     pending: 0,

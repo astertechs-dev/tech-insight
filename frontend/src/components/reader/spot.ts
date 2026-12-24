@@ -4,6 +4,7 @@ import { queryOptions, useQuery } from "@tanstack/react-query";
 import { articlesQuery, summariesOf } from "@/lib/api/queries";
 import type { ArticleSummary } from "@/lib/api/schema";
 import { type Conditions, hrefWith } from "@/lib/conditions";
+import { nearName } from "@/lib/nearness";
 import { useAnswer } from "../answer";
 import { lastPageOf } from "../list/pages";
 
@@ -16,6 +17,8 @@ export type Spot = {
   total: number;
   /** 質問に近いか。質問していなければ `undefined` */
   near?: boolean;
+  /** 質問との近さで分けた、記事の呼び方。質問していなければ `undefined` */
+  group?: string;
   /** 前後の記事の URL。ページの端なら、隣のページも開く。前後に記事がなければ `undefined` */
   previous?: string;
   next?: string;
@@ -62,6 +65,8 @@ export function useSpot(id: number, conditions: Conditions): Spot | undefined {
     number,
     total: articles.kind === "ranking" && near ? articles.near.count : articles.total,
     near,
+    group:
+      articles.kind === "ranking" ? (near ? nearName(articles.near) : "離れた記事") : undefined,
     previous:
       at > 0
         ? linkTo(listed[at - 1], page)

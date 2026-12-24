@@ -26,6 +26,7 @@ from techinsight.search.schemas import (
 STEP = 0.005
 # 近いと判断する境目。値の決め方は docs/adr/0002 に書いた。モデルを変えたら、測り直して決める
 NEAR_FLOOR = 76  # いちばん近い記事がこの段（0.38）に届かなければ、近い記事はないとする
+STRONG_FLOOR = 90  # いちばん近い記事がこの段（0.45）に届かなければ、近い記事があるとは言い切らない
 NEAR_STEPS = 10  # 基準の記事から、広くてもこの段数（0.05）だけ下までを近いとする
 NEAR_SHARE = 5  # どの記事とも近さが似ている質問では、最も遠い記事との差の 5 分の 1 までに狭める
 SHORT_BYTES = 200  # 本文がこれより短い記事は、ほかに近い記事があれば、基準にしない
@@ -58,6 +59,7 @@ def search_by_meaning(
         near=Near(
             count=sum(count for step, *_, count in counts if step >= near_from),
             threshold=_similarity(near_from) if near_from <= highest else None,
+            strong=highest >= STRONG_FLOOR,
         ),
         distribution=_distribution(counts, lowest, highest),
         facets=count_facets(

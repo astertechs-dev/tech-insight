@@ -33,6 +33,8 @@ export function ListHeader({ articles, conditions, onChoose }: ListHeaderProps) 
         conditions={conditions}
         // 並べただけのときは、この上の大きな枠で選べる
         withCategories={asked || reading}
+        // 記事を読んでいる間は、図を畳んでいる
+        legend={articles.kind === "ranking" && !reading}
         onChoose={onChoose}
       />
     </header>

@@ -36,6 +36,7 @@ class Questions(BaseModel):
 class Results:
     ids: Sequence[int]  # 記事の番号を、近い順に並べたもの
     near: set[int]  # そのうち「近い」としたもの
+    answer: str  # 近い記事があるかへの答え。「近い」「やや近い」「ない」のどれか
 
 
 class NoAnswerError(Exception):
@@ -59,9 +60,9 @@ def measure_accuracy(session: Session, embedder: Embedder, questions: Questions)
         q: _ask(session, embedder, q) for q in covered + questions.unrelated + questions.uncovered
     }
 
-    def judge(kind: str, asked: Sequence[str], *, near: bool, at_most: int) -> Measure:
-        mistaken = [q for q in asked if bool(results[q].near) != near]
-        name = f"{kind}（{len(asked)} 問）を「{'ない' if near else 'ある'}」とした"
+    def judge(kind: str, asked: Sequence[str], *mistakes: str, at_most: int) -> Measure:
+        mistaken = [q for q in asked if results[q].answer in mistakes]
+        name = f"{kind}（{len(asked)} 問）を「{'」か「'.join(mistakes)}」とした"
         return Measure(
             name, f"{len(mistaken)} 問", f"{at_most} 問まで", len(mistaken) <= at_most, mistaken
         )
@@ -85,9 +86,10 @@ def measure_accuracy(session: Session, embedder: Embedder, questions: Questions)
             ],
             at_least=0.62,
         ),
-        judge("記事のある話題", covered, near=True, at_most=1),
-        judge("関係のない話題", questions.unrelated, near=False, at_most=4),
-        judge("記事のない技術の話題", questions.uncovered, near=False, at_most=7),
+        judge("記事のある話題", covered, "ない", at_most=1),
+        judge("記事のある話題", covered, "やや近い", at_most=12),
+        judge("関係のない話題", questions.unrelated, "近い", "やや近い", at_most=4),
+        judge("記事のない技術の話題", questions.uncovered, "近い", at_most=8),
     ]
 
 
@@ -117,7 +119,8 @@ def _ask(session: Session, embedder: Embedder, q: str) -> Results:
         query = SemanticQuery(q=q, per_page=PER_PAGE, page=page)
         items += search_by_meaning(session, embedder, query).items
     ids = [item.article.id for item in items]
-    return Results(ids, near=set(ids[: results.near.count]))
+    answer = "近い" if results.near.strong else "やや近い" if results.near.count > 0 else "ない"
+    return Results(ids, near=set(ids[: results.near.count]), answer=answer)
 
 
 def _share(name: str, shares: Sequence[float], *, at_least: float) -> Measure:

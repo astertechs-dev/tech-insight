@@ -92,6 +92,13 @@ class Near(BaseModel):
             "絞り込まなくても近い記事がなければ `null`"
         ),
     ]
+    strong: Annotated[
+        bool,
+        Field(
+            description="近い記事があると言い切れるか。`false` なら、`count` 件の中にも、"
+            "質問に合う記事はないかもしれない。絞り込んでも変わらない"
+        ),
+    ]
 
 
 class CategoryCounts(BaseModel):

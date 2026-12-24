@@ -66,8 +66,9 @@ def test_perfect_results_pass(
 @pytest.mark.parametrize(
     ("similarity", "mistaken"),
     [
-        ("0.700", [[], ["関係のない話題"], ["記事のない話題"]]),
-        ("0.300", [["答えのある質問", "記事のある話題"], [], []]),
+        ("0.700", [[], [], ["関係のない話題"], ["記事のない話題"]]),
+        ("0.400", [[], ["答えのある質問", "記事のある話題"], ["関係のない話題"], []]),
+        ("0.300", [["答えのある質問", "記事のある話題"], [], [], []]),
     ],
 )
 def test_wrong_judgements_are_listed(
@@ -130,7 +131,7 @@ def test_supplied_questions_have_answers_in_the_supplied_articles() -> None:
 
     asked = [question.q for question in questions.answered]
     asked += questions.covered + questions.unrelated + questions.uncovered
-    assert (len(asked), len(set(asked))) == (136, 136)
+    assert (len(asked), len(set(asked))) == (171, 171)
 
 
 @pytest.mark.parametrize(("nearer", "exit_code"), [(0, 0), (10, 1)])

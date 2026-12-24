@@ -12,7 +12,7 @@ const asked = parseConditions({ q: "止めたくない" });
 
 /** 図の読み上げの言葉。図の横軸は、0.2 から 0.6 まで */
 function labelOf(
-  near: Ranking["near"],
+  near: Partial<Ranking["near"]>,
   counts: Record<string, number>,
   conditions: Conditions = asked,
   others: Partial<Ranking> = {},
@@ -30,6 +30,13 @@ describe("Overview", () => {
     expect(labelOf(near, { "AI/ML": 0, Backend: 3, DevOps: 1000 })).toBe(
       "質問に近い記事ほど、右に積んだ図。左の端を 0、右の端を 100 とすると、75 から右が近い記事で、Backend 3 件、DevOps 1,000 件",
     );
+  });
+
+  it("近いと言い切れなければ、図でも「やや近い」とする", () => {
+    const near = { count: 3, threshold: 0.5, strong: false };
+    expect(labelOf(near, { Backend: 3 })).toMatch(/75 から右がやや近い記事で、Backend 3 件$/);
+    expect(screen.getByText(/やや近い記事$/)).toBeInTheDocument();
+    expect(screen.getByText("やや近い")).toBeInTheDocument();
   });
 
   it("カテゴリで絞り込んでいれば、図にあるカテゴリの件数だけを伝える", () => {
