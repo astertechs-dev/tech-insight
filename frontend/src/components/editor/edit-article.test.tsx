@@ -432,6 +432,23 @@ describe("ほかの人が先に保存していたとき", () => {
     expect(body()).toHaveValue(CONTENT);
   });
 
+  it("ほかのタブで合わせた、新しい記事を、このタブで開いたときの内容に書き戻せる", async () => {
+    const { user } = await open();
+    saveByOther({ title: "ほかの人の題名" });
+    const written = { ...draftOf(article), title: "自分の題名" };
+    act(() => {
+      new DraftStore("7").write({ draft: written, base: { article, unsettled: [] } });
+      window.dispatchEvent(new StorageEvent("storage", { key: "draft:7" }));
+    });
+    await user.click(button("変更を取り消す"));
+    expect(title()).toHaveValue("ほかの人の題名");
+
+    write(title(), "題名");
+    await user.click(button("保存する"));
+    await returned();
+    expect(article.title).toBe("題名");
+  });
+
   it("何も書いていなければ、ほかの人の変更を受け取るたびに、今の記事の内容を見せる", async () => {
     const { client } = await open();
     saveByOther({ title: "ほかの人の題名" });

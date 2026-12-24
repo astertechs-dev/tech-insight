@@ -59,10 +59,17 @@ function Editor({ id }: { id: number }) {
     if (published) router.replace(back);
   }, [published, router, back]);
 
+  // 保存されている内容が、`latest` で分かるか。ほかのタブで新しい記事に合わせた後は、分からない
+  const known = article && latest && latest.version >= article.version;
+
   function change(changes: Partial<Draft>) {
     const next = rewrite(edited!, { ...draft, ...changes });
     // 何も書いていないのと同じになったら、残さない
-    store.write(isSame(next.draft, draftOf(latest!)) ? undefined : next);
+    store.write(known && isSame(next.draft, draftOf(latest)) ? undefined : next);
+  }
+
+  function cancel() {
+    store.replace(known ? undefined : rewrite(edited!, draftOf(article!)));
   }
 
   async function save() {
@@ -125,7 +132,7 @@ function Editor({ id }: { id: number }) {
           </Button>
         )}
         {changed ? (
-          <Button onClick={() => store.replace()} aria-disabled={sending}>
+          <Button onClick={cancel} aria-disabled={sending}>
             変更を取り消す
           </Button>
         ) : (
