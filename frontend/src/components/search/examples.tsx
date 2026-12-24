@@ -7,8 +7,8 @@ const EXAMPLES = {
     examples: [
       "デプロイ中にサービスを止めたくない",
       "データベースの検索が遅い",
-      "LLMの回答の良し悪しを確かめたい",
-      "ログインの仕組みを安全に作りたい",
+      "LLMの回答を評価したい",
+      "ログインを安全に作りたい",
     ],
   },
   keyword: {
@@ -27,9 +27,13 @@ type ExamplesProps = {
 export function Examples({ conditions, onAsk }: ExamplesProps) {
   const { name, examples } = EXAMPLES[conditions.mode];
   return (
-    <ul aria-label={name} className="mt-3.5 flex flex-wrap gap-2">
+    <ul
+      aria-label={name}
+      // 幅が狭いときは、記事を早く見せるために、横に送れる 1 行にする
+      className="mt-3 flex gap-2 py-1 max-sm:-mx-gutter max-sm:scrollbar-none max-sm:overflow-x-auto max-sm:px-gutter sm:flex-wrap"
+    >
       {examples.map((q) => (
-        <li key={q}>
+        <li key={q} className="flex-none">
           <SwitchLink
             href={hrefWith(conditions, { q })}
             onClick={onAsk}
