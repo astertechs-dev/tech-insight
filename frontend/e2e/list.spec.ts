@@ -31,6 +31,7 @@ test("キーボードだけで、並べ替えとページの移動ができる",
   await tabTo(page, "古い順");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: "古い記事" })).toBeVisible();
+  await expect(page.getByText("1,000 件のうち、古い順に 1〜20 件目")).toBeVisible();
   await expect(link(page, "古い順")).toBeFocused();
 
   await tabTo(page, "次へ");
