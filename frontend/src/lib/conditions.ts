@@ -101,6 +101,11 @@ export function filterName(filter: Filter, value: string | number): string {
   return filter === "year" ? `${value} 年` : `${value}`;
 }
 
+/** 質問も絞り込みもなく、すべての記事を見渡しているか */
+export function isWhole(conditions: Conditions): boolean {
+  return !conditions.q && chosenFilters(conditions).length === 0;
+}
+
 /** 選んでいる絞り込みを答える。 */
 export function chosenFilters(conditions: Conditions): { filter: Filter; name: string }[] {
   return FILTERS.flatMap((filter) => {

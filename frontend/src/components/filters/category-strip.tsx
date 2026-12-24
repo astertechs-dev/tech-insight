@@ -6,15 +6,17 @@ import { SwitchLink } from "../switch-link";
 import { type Option, optionsOf } from "./options";
 
 const CELL_CLASSES =
-  "relative flex h-full flex-wrap items-center gap-x-2 px-3 py-3.5 text-ui @xl:px-4.5";
+  "group/cell relative flex h-full flex-wrap items-center gap-x-2 px-3 py-3.5 text-ui @xl:px-4.5";
 
 type CategoryStripProps = {
   categories: Facet[];
   conditions: Conditions;
+  /** 選んだあとに呼ぶ */
+  onChoose: () => void;
 };
 
 /** カテゴリごとの件数を、1 つずつの枠に並べる。押すと、そのカテゴリに絞り込む。 */
-export function CategoryStrip({ categories, conditions }: CategoryStripProps) {
+export function CategoryStrip({ categories, conditions, onChoose }: CategoryStripProps) {
   if (categories.length === 0) return null;
 
   return (
@@ -22,7 +24,7 @@ export function CategoryStrip({ categories, conditions }: CategoryStripProps) {
       <ul className="-mt-px -ml-px grid @3xs:grid-cols-2 @xl:grid-cols-[repeat(auto-fit,minmax(8rem,1fr))]">
         {optionsOf("category", categories, conditions).map((option) => (
           <li key={option.name} className="min-w-0 border-t border-l border-line">
-            <Cell {...option} />
+            <Cell {...option} onChoose={onChoose} />
           </li>
         ))}
       </ul>
@@ -30,7 +32,9 @@ export function CategoryStrip({ categories, conditions }: CategoryStripProps) {
   );
 }
 
-function Cell({ name, count, chosen, href }: Option) {
+type CellProps = Option & Pick<CategoryStripProps, "onChoose">;
+
+function Cell({ name, count, chosen, href, onChoose }: CellProps) {
   const content = (
     <>
       <span className="flex min-w-0 flex-auto items-center gap-2">
@@ -49,16 +53,16 @@ function Cell({ name, count, chosen, href }: Option) {
   return (
     <SwitchLink
       href={href}
+      onClick={onChoose}
       aria-current={chosen ? "true" : undefined}
-      className={`${CELL_CLASSES} -outline-offset-2 hover:bg-hover aria-[current=true]:bg-control aria-[current=true]:font-bold`}
+      className={`${CELL_CLASSES} -outline-offset-2 hover:bg-control aria-[current=true]:bg-control aria-[current=true]:font-bold`}
     >
       {content}
-      {chosen && (
-        <span
-          aria-hidden
-          className={`absolute inset-x-0 bottom-0 h-0.75 bg-current ${categoryColor(name)}`}
-        />
-      )}
+      {/* 選んだときの線を、重ねたときにも薄く見せて、押せることを伝える */}
+      <span
+        aria-hidden
+        className={`absolute inset-x-0 bottom-0 h-0.75 bg-current ${categoryColor(name)} ${chosen ? "" : "opacity-0 group-hover/cell:opacity-45"}`}
+      />
     </SwitchLink>
   );
 }

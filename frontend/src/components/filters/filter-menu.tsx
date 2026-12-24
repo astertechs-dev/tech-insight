@@ -6,12 +6,19 @@ import { SummaryButton } from "../summary-button";
 import { SwitchLink } from "../switch-link";
 import type { Option } from "./options";
 
+type FilterMenuProps = {
+  label: string;
+  options: Option[];
+  /** 選んだあとに呼ぶ */
+  onChoose: () => void;
+};
+
 /**
  * 押すと開く選択肢の一覧。棒の長さで、件数を見比べられる。
  *
  * `<details>` なので、JavaScript が動く前でも、開いて選べる。
  */
-export function FilterMenu({ label, options }: { label: string; options: Option[] }) {
+export function FilterMenu({ label, options, onChoose }: FilterMenuProps) {
   const menu = useRef<HTMLDetailsElement>(null);
   const most = Math.max(1, ...options.map(({ count }) => count));
 
@@ -52,7 +59,10 @@ export function FilterMenu({ label, options }: { label: string; options: Option[
           <li key={name}>
             <SwitchLink
               href={href}
-              onClick={close}
+              onClick={() => {
+                close();
+                onChoose();
+              }}
               aria-current={chosen ? "true" : undefined}
               className="flex min-h-control flex-wrap items-center gap-x-2 rounded-control px-2.5 py-1 text-ui hover:bg-hover aria-[current=true]:font-bold"
             >

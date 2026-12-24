@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import type { Articles, Listing, Ranking } from "@/lib/api/queries";
-import type { Conditions } from "@/lib/conditions";
+import { type Conditions, isWhole } from "@/lib/conditions";
 import { CategoryStrip } from "../filters/category-strip";
 import { GrainCanvas } from "./grain-canvas";
 import { dunes, nearness } from "./layout";
@@ -10,15 +10,21 @@ import { dunes, nearness } from "./layout";
 type OverviewProps = {
   articles: Articles;
   conditions: Conditions;
+  /** 絞り込みを選んだあとに呼ぶ */
+  onChoose: () => void;
 };
 
 /** 並べた記事の全体を、1 件 1 粒の図で見せる。カテゴリの帯が、粒の色の説明を兼ねる。 */
-export function Overview({ articles, conditions }: OverviewProps) {
+export function Overview({ articles, conditions, onChoose }: OverviewProps) {
   const strip = (
-    <CategoryStrip key="strip" categories={articles.facets.categories} conditions={conditions} />
+    <CategoryStrip
+      key="strip"
+      categories={articles.facets.categories}
+      conditions={conditions}
+      onChoose={onChoose}
+    />
   );
-  // 語を含むかどうかには、図で見せるような違いがない。件数を伝える帯だけにして、記事を早く見せる
-  const figure = articles.kind !== "matches" && <GrainFigure key="figure" articles={articles} />;
+  const figure = hasFigure(articles) && <GrainFigure key="figure" articles={articles} />;
 
   return (
     <div className="divide-y divide-line overflow-hidden rounded-card border border-line">
@@ -27,13 +33,19 @@ export function Overview({ articles, conditions }: OverviewProps) {
   );
 }
 
+/**
+ * 図で見せるものがあるか。
+ *
+ * 見渡せる全体も、質問との近さもなければ、件数を伝える帯だけにして、記事を早く見せる。
+ */
+function hasFigure(articles: Articles): articles is Listing | Ranking {
+  return articles.kind === "ranking" || isWhole(articles.conditions);
+}
+
 function GrainFigure({ articles }: { articles: Listing | Ranking }) {
   const asked = articles.kind === "ranking";
   const { unit, layout } = useMemo(
-    () =>
-      articles.kind === "ranking"
-        ? nearness(articles)
-        : dunes(articles.facets.categories, articles.conditions.category),
+    () => (articles.kind === "ranking" ? nearness(articles) : dunes(articles.facets.categories)),
     [articles],
   );
 
@@ -41,6 +53,7 @@ function GrainFigure({ articles }: { articles: Listing | Ranking }) {
     <figure>
       <figcaption className="px-4.5 pt-3.5 pb-1 text-data text-ink-faint">
         1 粒が{asked && "、内容の違う"}記事 {unit} 件です。
+        {!asked && "カテゴリで絞り込めます。"}
       </figcaption>
       <div className="px-4.5">
         <GrainCanvas

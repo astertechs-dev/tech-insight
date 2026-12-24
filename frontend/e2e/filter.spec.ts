@@ -33,6 +33,74 @@ test("件数を見てから絞り込み、1 つずつ外せる", async ({ page }
   await expect(page.getByText("1,000 件のうち、新しい順に 1〜20 件目")).toBeVisible();
 });
 
+test.describe("絞り込むと、上にあった見出しと図を引っ込めて、記事を見せる", () => {
+  const rows = (page: Page) =>
+    page.getByRole("group", { name: "一覧" }).getByRole("listitem").filter({ hasText: "DevOps" });
+
+  for (const { name, size, least } of [
+    { name: "ノートパソコン", size: { width: 1280, height: 720 }, least: 3 },
+    { name: "スマートフォン", size: { width: 390, height: 844 }, least: 1 },
+  ]) {
+    test(`${name}の画面でも、送らずに、${least} 件以上が見える`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await page.goto("/");
+
+      await link(page, "DevOps 246 件").click();
+      await expect(page.getByText("246 件のうち、新しい順に 1〜20 件目")).toBeVisible();
+      await expect(link(page, "DevOps 246 件")).toBeFocused();
+
+      const seen = await rows(page).evaluateAll(
+        (rows) =>
+          rows
+            .map((row) => row.getBoundingClientRect())
+            .filter(({ top, bottom }) => top >= 0 && bottom <= window.innerHeight).length,
+      );
+      expect(seen).toBeGreaterThanOrEqual(least);
+    });
+  }
+
+  test("下まで送ってから選んでも、始めから見せる", async ({ page }) => {
+    await page.goto("/");
+    // 送ったところを自動で合わせる機能のない、Safari と同じ条件にする
+    await page.addStyleTag({ content: "* { overflow-anchor: none }" });
+    await menu(page, "公開した年").evaluate((menu) => menu.scrollIntoView());
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(300);
+
+    await menu(page, "公開した年").click();
+    await link(page, /^2025 年/).click();
+
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("2025 年 の記事");
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  });
+
+  test("質問したあとは、上のものが変わらないので、送ったところに留まる", async ({ page }) => {
+    await page.goto("/?q=データベースの検索が遅い");
+    await expect(page.getByRole("heading", { name: /近い記事が/ })).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, 200));
+
+    await link(page, /^Backend/).click();
+
+    await expect(link(page, "Backend を外す")).toBeVisible();
+    expect(await page.evaluate(() => window.scrollY)).toBe(200);
+  });
+
+  for (const { path, name } of [
+    { path: "/?category=DevOps", name: "DevOps 246 件" },
+    { path: "/?category=DevOps", name: "DevOps を外す" },
+    { path: "/?category=DevOps&year=2025", name: "すべて外す" },
+  ]) {
+    test(`低い画面で「${name}」を押しても、現在地が画面の中に残る`, async ({ page }) => {
+      await page.setViewportSize({ width: 640, height: 360 }); // 1280×720 を 2 倍に拡大した広さ
+      await page.goto(path);
+
+      await link(page, name).click();
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("何を解決したいですか？");
+
+      await expect(page.locator(":focus")).toBeInViewport();
+    });
+  }
+});
+
 test("キーボードだけで、絞り込みを選んで外せる", async ({ page }) => {
   await page.goto("/");
 

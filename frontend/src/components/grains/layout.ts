@@ -27,13 +27,13 @@ const LARGEST_PITCH = 9;
 const SMALLEST_PITCH = 1;
 const FAINT = 0.34;
 
-/** カテゴリごとの件数を、カテゴリの数だけの山にする。選んでいるカテゴリがあれば、ほかを薄くする。 */
-export function dunes(categories: Facet[], chosen?: string): Figure {
+/** カテゴリごとの件数を、カテゴリの数だけの山にする。 */
+export function dunes(categories: Facet[]): Figure {
   const unit = articlesPerGrain(sum(categories.map(({ count }) => count)));
 
   const fill = (columns: Loose[][]) =>
     categories.forEach(({ name, count }, i) => {
-      const grain = { category: name, opacity: chosen && chosen !== name ? FAINT : 1 };
+      const grain = { category: name, opacity: 1 };
       // 山の形は正規分布。列ごとの高さを足すと、ちょうど件数になる
       const width = columns.length / categories.length;
       const heights = columns.map((_, column) =>

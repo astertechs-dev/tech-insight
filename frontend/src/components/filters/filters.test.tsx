@@ -1,6 +1,6 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ArticleFacets } from "@/lib/api/schema";
 import { type Conditions, parseConditions } from "@/lib/conditions";
 import { renderInApp } from "@/test/render";
@@ -22,14 +22,19 @@ const facets: ArticleFacets = {
   ],
 };
 
-afterEach(() => window.history.replaceState(null, "", "/"));
+const onChoose = vi.fn<() => void>();
+
+afterEach(() => {
+  window.history.replaceState(null, "", "/");
+  onChoose.mockClear();
+});
 
 /** 絞り込みに使う部品を、まとめて描く。 */
 function filters(facets: ArticleFacets, conditions: Conditions) {
   return (
     <>
-      <CategoryStrip categories={facets.categories} conditions={conditions} />
-      <FilterBar facets={facets} conditions={conditions} />
+      <CategoryStrip categories={facets.categories} conditions={conditions} onChoose={onChoose} />
+      <FilterBar facets={facets} conditions={conditions} onChoose={onChoose} />
     </>
   );
 }
@@ -67,6 +72,15 @@ describe("絞り込み", () => {
     expect(link(/^2025 年/)).toHaveTextContent("2025 年200 件");
     expect(link(/^2025 年/)).toHaveAttribute("href", "/?year=2025&sort=oldest");
     expect(screen.queryByRole("group", { name: "選んでいる絞り込み" })).not.toBeInTheDocument();
+  });
+
+  it("カテゴリを選んだら、知らせる", async () => {
+    const { choose } = renderFilters();
+
+    await choose(categories().getByRole("link", { name: /^Backend/ }));
+
+    expect(window.location.search).toBe("?category=Backend");
+    expect(onChoose).toHaveBeenCalledOnce();
   });
 
   it("公開した年は、新しい順に並べる", () => {

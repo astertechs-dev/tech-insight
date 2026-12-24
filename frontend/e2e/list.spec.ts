@@ -31,6 +31,7 @@ test("キーボードだけで、並べ替えとページの移動ができる",
   await tabTo(page, "古い順");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: "古い記事" })).toBeVisible();
+  await expect(page.getByText("1,000 件のうち、古い順に 1〜20 件目")).toBeVisible();
   await expect(link(page, "古い順")).toBeFocused();
 
   await tabTo(page, "次へ");
@@ -39,6 +40,27 @@ test("キーボードだけで、並べ替えとページの移動ができる",
   const list = page.getByRole("group", { name: "一覧" });
   await expect(list).toBeFocused();
   await expect(titles(page).first()).toBeInViewport();
+});
+
+test("書体が遅れて届いても、見ているものが大きく動かない", async ({ page }) => {
+  await page.route("**/*.woff2", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    await route.continue();
+  });
+  await page.goto("/");
+  await page.evaluate(() => document.fonts.ready);
+
+  const shift = await page.evaluate(
+    () =>
+      new Promise<number>((resolve) => {
+        new PerformanceObserver((list) => {
+          const shifts = list.getEntries() as (PerformanceEntry & { value: number })[];
+          resolve(shifts.reduce((total, { value }) => total + value, 0));
+        }).observe({ type: "layout-shift", buffered: true });
+        setTimeout(() => resolve(0), 500);
+      }),
+  );
+  expect(shift).toBeLessThan(0.1); // 「良い」とされる CLS の上限
 });
 
 test.describe("画面が動き出した直後に押しても、取りこぼさない", () => {

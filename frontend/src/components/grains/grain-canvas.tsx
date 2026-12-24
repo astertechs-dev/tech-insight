@@ -62,7 +62,7 @@ export function GrainCanvas({ layout, categories, label }: GrainCanvasProps) {
   }, [layout]);
 
   return (
-    <canvas ref={canvas} role="img" aria-label={label} className="block h-36 w-full">
+    <canvas ref={canvas} role="img" aria-label={label} className="block h-24 w-full @lg:h-32">
       {/* 見えないが、配色に合わせた色を、ここから読み取る */}
       {categories.map((name) => (
         <span key={name} data-category={name} className={categoryColor(name)} />

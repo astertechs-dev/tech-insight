@@ -5,6 +5,7 @@ import {
   type Conditions,
   editHref,
   hrefWith,
+  isWhole,
   NO_FILTERS,
   parseConditions,
 } from "./conditions";
@@ -130,6 +131,22 @@ describe("記事を開いている URL", () => {
   ])("%s は、記事の URL として扱わない", (pathname) => {
     expect(articleIn(pathname)).toBeUndefined();
   });
+});
+
+describe("isWhole", () => {
+  it.each(["/", "/?sort=oldest&page=2", "/?mode=keyword"])(
+    "%s は、すべての記事を見渡す",
+    (href) => {
+      expect(isWhole(open(href))).toBe(true);
+    },
+  );
+
+  it.each(["/?q=%E9%81%85%E3%81%84", "/?category=Backend", "/?author=Sato", "/?year=2025"])(
+    "%s は、一部の記事を見せる",
+    (href) => {
+      expect(isWhole(open(href))).toBe(false);
+    },
+  );
 });
 
 describe("chosenFilters", () => {
