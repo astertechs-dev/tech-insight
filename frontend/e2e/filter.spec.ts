@@ -84,6 +84,21 @@ test.describe("絞り込むと、上にあった見出しと図を引っ込め�
     expect(await page.evaluate(() => window.scrollY)).toBe(200);
   });
 
+  for (const { path, name } of [
+    { path: "/?category=DevOps", name: "DevOps 246 件" },
+    { path: "/?category=DevOps", name: "DevOps を外す" },
+    { path: "/?category=DevOps&year=2025", name: "すべて外す" },
+  ]) {
+    test(`低い画面で「${name}」を押しても、現在地が画面の中に残る`, async ({ page }) => {
+      await page.setViewportSize({ width: 640, height: 360 }); // 1280×720 を 2 倍に拡大した広さ
+      await page.goto(path);
+
+      await link(page, name).click();
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("何を解決したいですか？");
+
+      await expect(page.locator(":focus")).toBeInViewport();
+    });
+  }
 });
 
 test("キーボードだけで、絞り込みを選んで外せる", async ({ page }) => {
