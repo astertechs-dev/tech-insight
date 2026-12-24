@@ -6,5 +6,13 @@ import { afterEach } from "vitest";
 HTMLCanvasElement.prototype.getContext = () => null;
 window.scrollTo = () => {};
 Element.prototype.scrollIntoView = () => {};
+// 確かめる枠も、開くか閉じるかだけを真似る。後ろを押せなくすることや、現在地の移り方は、e2e テストで確かめる
+HTMLDialogElement.prototype.showModal = function () {
+  this.open = true;
+};
+HTMLDialogElement.prototype.close = function () {
+  this.open = false;
+  this.dispatchEvent(new Event("close"));
+};
 
 afterEach(cleanup);

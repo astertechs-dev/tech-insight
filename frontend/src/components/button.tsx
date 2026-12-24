@@ -1,18 +1,22 @@
 import type { ComponentProps, MouseEvent } from "react";
 
-type Look = "primary" | "plain" | "quiet";
+type Look = "primary" | "danger" | "plain" | "quiet";
 
 export const BUTTON_CLASSES =
   "inline-flex min-h-control items-center justify-center gap-2 rounded-control text-ui font-bold wrap-anywhere break-keep";
 
 export const LOOK_CLASSES: Record<Look, string> = {
   primary: "bg-action text-on-action hover:bg-action/86 forced-colors:border",
+  danger: "bg-danger text-on-action hover:bg-danger/86 forced-colors:border",
   plain: "bg-control inset-ring inset-ring-line hover:inset-ring-line-strong",
   quiet: "text-ink-muted hover:bg-control hover:text-ink",
 };
 
 type ButtonProps = ComponentProps<"button"> & {
-  /** `primary` は、その画面でいちばん押してほしいもの 1 つに使う。上の帯の「記事を書く」は、別に数える */
+  /**
+   * `primary` は、その画面でいちばん押してほしいもの 1 つに使う。上の帯の「記事を書く」は、別に数える。
+   * `danger` は、押すと元に戻せないものに使う
+   */
   look?: Look;
   /** 絵だけのボタン。縦と横を同じ長さにする */
   square?: boolean;

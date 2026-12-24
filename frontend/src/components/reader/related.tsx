@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useLayoutEffect, useRef } from "react";
+import type { ReactNode } from "react";
 import { relatedQuery } from "@/lib/api/queries";
 import type { ArticleSummary } from "@/lib/api/schema";
 import { dateOf } from "@/lib/article";
@@ -18,14 +18,8 @@ type RelatedProps = {
   conditions: Conditions;
 };
 
-/** 読んでいる記事から、続けて読める記事。広ければ本文の横に留まり、狭ければ本文の下に並ぶ。 */
+/** 読んでいる記事から、続けて読める記事。 */
 export function Related({ id, conditions }: RelatedProps) {
-  const column = useRef<HTMLElement>(null);
-  // 横に留まる間は中だけを送れる。別の記事に移ったら、前の記事で送ったところではなく、上から見せる
-  useLayoutEffect(() => {
-    if (column.current) column.current.scrollTop = 0;
-  }, [id]);
-
   const linkTo = (article: ArticleSummary) => ({
     id: `related-${article.id}`,
     href: hrefWith(conditions, { article: article.id }),
@@ -33,11 +27,7 @@ export function Related({ id, conditions }: RelatedProps) {
   });
 
   return (
-    <aside
-      ref={column}
-      aria-label="関連する記事"
-      className="mt-12 border-t border-line pt-7 @3xl:sticky @3xl:top-19.5 @3xl:-mx-2.5 @3xl:mt-0 @3xl:max-h-[calc(100dvh-6rem)] @3xl:scrollbar-thin @3xl:overflow-y-auto @3xl:border-0 @3xl:px-2.5 @3xl:pt-0"
-    >
+    <aside aria-label="関連する記事">
       <Answer query={relatedQuery(id)}>
         {(related) => (
           <div className="grid grid-cols-1 gap-x-8 gap-y-7 @xl:grid-cols-2 @3xl:grid-cols-1">

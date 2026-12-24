@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { articleQuery, relatedQuery, relatedTo } from "@/lib/api/queries";
 import type { Conditions } from "@/lib/conditions";
 import { Answer, useAnswer } from "../answer";
@@ -8,6 +8,7 @@ import { PageTitle } from "../page-title";
 import { ArticleBody, type WithMarkdown } from "./article-body";
 import { ArticleHead } from "./article-head";
 import { Band } from "./band";
+import { DeleteArticle } from "./delete-article";
 import { Related } from "./related";
 import { useSpot } from "./spot";
 
@@ -63,10 +64,40 @@ export function Reader({ id, conditions, Markdown }: ReaderProps) {
               );
             }}
           </Answer>
-          {/* 記事を受け取れなければ、関連する記事も出さず、理由だけを伝える */}
-          {article && <Related id={id} conditions={conditions} />}
+          {/* 記事を受け取れなければ、理由だけを伝える */}
+          {article && (
+            <Column id={id}>
+              <Related id={id} conditions={conditions} />
+              {/* 次の記事が届くまでは、見えている前の記事のものを残す */}
+              <DeleteArticle key={article.id} article={article} conditions={conditions} />
+            </Column>
+          )}
         </div>
       </div>
     </article>
+  );
+}
+
+type ColumnProps = {
+  /** 開いている記事の番号 */
+  id: number;
+  children: ReactNode;
+};
+
+/** 本文に添えるもの。広ければ本文の横に留まり、狭ければ本文の下に並ぶ。 */
+function Column({ id, children }: ColumnProps) {
+  const column = useRef<HTMLDivElement>(null);
+  // 横に留まる間は中だけを送れる。別の記事に移ったら、前の記事で送ったところではなく、上から見せる
+  useLayoutEffect(() => {
+    if (column.current) column.current.scrollTop = 0;
+  }, [id]);
+
+  return (
+    <div
+      ref={column}
+      className="mt-12 border-t border-line pt-7 @3xl:sticky @3xl:top-19.5 @3xl:-mx-2.5 @3xl:mt-0 @3xl:max-h-[calc(100dvh-6rem)] @3xl:scrollbar-thin @3xl:overflow-y-auto @3xl:border-0 @3xl:px-2.5 @3xl:pt-0"
+    >
+      {children}
+    </div>
   );
 }

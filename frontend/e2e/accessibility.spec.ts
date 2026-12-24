@@ -23,6 +23,11 @@ const PAGES: [name: string, path: string, prepare?: (page: Page) => Promise<void
     (page) => page.setViewportSize({ width: 1440, height: 500 }),
   ],
   [
+    "記事を削除する前に、確かめている画面",
+    "/articles/940",
+    (page) => page.getByRole("button", { name: "この記事を削除" }).click(),
+  ],
+  [
     "記事を書いている画面",
     "/articles/new",
     async (page) => {
