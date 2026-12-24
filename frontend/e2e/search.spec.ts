@@ -134,6 +134,11 @@ test("スマートフォンの画面でも、いちばん近い記事が、送�
     .first();
   await expect(first).toBeInViewport({ ratio: 1 });
   expect(await top(first)).toBeLessThan(560);
+  // 近い記事のないカテゴリも、図の粒の色が何を表すのか分かるように、名前を見せる
+  const chips = page.getByRole("group", { name: "カテゴリ" });
+  for (const name of ["AI/ML", "Backend", "DevOps", "Frontend"]) {
+    await expect(chips.getByText(name, { exact: true })).toBeVisible();
+  }
 });
 
 test("合う記事がないかもしれないときは、「やや近い」と呼び、キーワードで探せる", async ({
@@ -159,7 +164,9 @@ test("近い記事がなければそう伝え、頼まれたときだけ、近�
     page.getByRole("heading", { name: "この質問に近い記事は、見当たりません" }),
   ).toBeVisible();
   await expect(titles(page)).toHaveCount(0);
-  await expect(page.getByRole("group", { name: "カテゴリ" })).toHaveCount(0);
+  const chips = page.getByRole("group", { name: "カテゴリ" });
+  await expect(chips.getByText("Frontend", { exact: true })).toBeVisible(); // 図の粒の色の説明
+  await expect(chips.getByRole("link")).toHaveCount(0);
 
   const more = page.getByText("それでも、近い順に見る");
   await more.click();

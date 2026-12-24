@@ -238,6 +238,22 @@ describe("探した結果の絞り込み", () => {
     expect(categories().getByRole("link", { name: /^Backend/ })).toHaveAttribute("href", "/");
   });
 
+  it("図の粒の色の説明を兼ねるときは、どのカテゴリも 0 件でも並べる", () => {
+    const none = facets.categories.map((category) => ({ ...category, count: 0 }));
+    renderInApp(
+      <FilterBar
+        facets={{ ...facets, categories: none }}
+        conditions={parseConditions({ q: "止めたくない" })}
+        withCategories
+        legend
+        onChoose={onChoose}
+      />,
+    );
+
+    expect(categories().queryByRole("link")).not.toBeInTheDocument(); // 選べるものはない
+    for (const { name } of none) expect(categories().getByText(name)).toBeInTheDocument();
+  });
+
   it("並べるカテゴリにない名前で絞り込んでいても、外せる", () => {
     renderBar({ category: "Mobile" });
 
