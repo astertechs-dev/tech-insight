@@ -6,7 +6,7 @@ import { SwitchLink } from "../switch-link";
 import { type Option, optionsOf } from "./options";
 
 const CELL_CLASSES =
-  "relative flex h-full flex-wrap items-center gap-x-2 px-3 py-3.5 text-ui @xl:px-4.5";
+  "group/cell relative flex h-full flex-wrap items-center gap-x-2 px-3 py-3.5 text-ui @xl:px-4.5";
 
 type CategoryStripProps = {
   categories: Facet[];
@@ -50,15 +50,14 @@ function Cell({ name, count, chosen, href }: Option) {
     <SwitchLink
       href={href}
       aria-current={chosen ? "true" : undefined}
-      className={`${CELL_CLASSES} -outline-offset-2 hover:bg-hover aria-[current=true]:bg-control aria-[current=true]:font-bold`}
+      className={`${CELL_CLASSES} -outline-offset-2 hover:bg-control aria-[current=true]:bg-control aria-[current=true]:font-bold`}
     >
       {content}
-      {chosen && (
-        <span
-          aria-hidden
-          className={`absolute inset-x-0 bottom-0 h-0.75 bg-current ${categoryColor(name)}`}
-        />
-      )}
+      {/* 選んだときの線を、重ねたときにも薄く見せて、押せることを伝える */}
+      <span
+        aria-hidden
+        className={`absolute inset-x-0 bottom-0 h-0.75 bg-current ${categoryColor(name)} ${chosen ? "" : "opacity-0 group-hover/cell:opacity-45"}`}
+      />
     </SwitchLink>
   );
 }

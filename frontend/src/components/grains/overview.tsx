@@ -41,6 +41,7 @@ function GrainFigure({ articles }: { articles: Listing | Ranking }) {
     <figure>
       <figcaption className="px-4.5 pt-3.5 pb-1 text-data text-ink-faint">
         1 粒が{asked && "、内容の違う"}記事 {unit} 件です。
+        {!asked && "カテゴリで絞り込めます。"}
       </figcaption>
       <div className="px-4.5">
         <GrainCanvas
