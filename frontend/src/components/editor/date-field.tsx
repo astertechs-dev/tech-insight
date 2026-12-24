@@ -36,7 +36,7 @@ export function DateField({ optional, value, onChange, error }: DateFieldProps) 
   if (!optional) return field;
 
   return (
-    <Choices label="公開日時">
+    <Choices label="公開日時" preset>
       <div className={SEGMENTS_CLASSES}>
         <Choice name="date" checked={!chosen} onChange={() => onChange(undefined)}>
           公開したとき

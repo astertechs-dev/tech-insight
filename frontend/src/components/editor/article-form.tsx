@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { type Draft, EMPTY_DRAFT, type Refusal } from "@/lib/draft";
+import { useModifierKey } from "@/lib/modifier-key";
 import { Button } from "../button";
 import { Failure } from "../failure";
 import { AuthorField } from "./author-field";
@@ -8,12 +9,17 @@ import { CategoryField } from "./category-field";
 import { DateField } from "./date-field";
 import { TitleField } from "./title-field";
 
-/** 送るボタンの文字と、返事を待つ間の文字 */
+/**
+ * 送るボタンの文字と、返事を待つ間の文字と、近道のキーでできること
+ *
+ * 保存を断られたことに気づかずに、続けてキーを押すことがある。ほかの人が消したものを公開し直したり、変えたものを
+ * 上書きしたりしないように、その 2 つには、近道を用意しない。
+ */
 const ACTIONS = {
-  publish: ["公開する", "公開しています…"],
-  republish: ["新しい記事として公開する", "公開しています…"],
-  save: ["保存する", "保存しています…"],
-  overwrite: ["上書きして保存する", "保存しています…"],
+  publish: ["公開する", "公開しています…", "公開できます"],
+  republish: ["新しい記事として公開する", "公開しています…", undefined],
+  save: ["保存する", "保存しています…", "保存できます"],
+  overwrite: ["上書きして保存する", "保存しています…", undefined],
 } as const;
 
 type ArticleFormProps = {
@@ -29,6 +35,8 @@ type ArticleFormProps = {
   refusal: Refusal | undefined;
   /** 送っている間は、書き換えられない */
   sending: boolean;
+  /** 上に、同じことをする目立つボタンがあるか。あれば、こちらは控えめにする */
+  secondary?: boolean;
   onSubmit: () => void;
 };
 
@@ -40,9 +48,14 @@ export function ArticleForm({
   onChange,
   refusal,
   sending,
+  secondary,
   onSubmit,
 }: ArticleFormProps) {
   const form = useRef<HTMLFormElement>(null);
+  /** 送ろうとしたときに、現在地があったところ。送る間は欄に書けなくするので、欄にあった現在地は外れる */
+  const place = useRef<HTMLElement>(null);
+  const modifier = useModifierKey();
+  const [name, waiting, shortcut] = ACTIONS[action];
   const [side, setSide] = useState<Side>("source");
   const locked = !ready || sending;
 
@@ -67,14 +80,16 @@ export function ArticleForm({
     }
   }, [action, ready]);
 
-  // 断られたら、また書けるようになったところで、最初の間違いへ移る
+  // 断られたら、また書けるようになったところで、最初の間違いへ移る。どの項目のことでもなければ、書いていたところに
+  // 戻して、理由を見せる
   useEffect(() => {
     if (locked || !refusal) return;
-    form.current
-      ?.querySelector<HTMLElement>(
-        ':is(input, textarea)[aria-invalid="true"], fieldset[aria-invalid="true"] input',
-      )
-      ?.focus();
+    const mistake = form.current?.querySelector<HTMLElement>(
+      ':is(input, textarea)[aria-invalid="true"], fieldset[aria-invalid="true"] input',
+    );
+    if (mistake) return mistake.focus();
+    if (document.activeElement === document.body) place.current?.focus({ preventScroll: true });
+    form.current?.querySelector('[role="alert"]')?.scrollIntoView({ block: "nearest" });
   }, [locked, refusal]);
 
   return (
@@ -84,7 +99,9 @@ export function ArticleForm({
       autoComplete="off"
       onSubmit={(event) => {
         event.preventDefault();
-        if (!locked) onSubmit();
+        if (locked) return;
+        place.current = document.activeElement as HTMLElement;
+        onSubmit();
       }}
       className="@container mt-6"
     >
@@ -130,14 +147,21 @@ export function ArticleForm({
             />
           </fieldset>
           {general && <Failure reason={refusal!.reason} />}
-          <Button
-            type="submit"
-            look="primary"
-            aria-disabled={locked}
-            className="@3xl:min-w-50 @3xl:justify-self-end @editor:justify-self-stretch"
-          >
-            {ACTIONS[action][sending ? 1 : 0]}
-          </Button>
+          <div className="grid gap-2 @3xl:min-w-50 @3xl:justify-self-end @editor:justify-self-stretch">
+            <Button
+              type="submit"
+              look={secondary ? "plain" : "primary"}
+              aria-disabled={locked}
+              aria-keyshortcuts={shortcut && "Control+Enter Meta+Enter"}
+            >
+              {sending ? waiting : name}
+            </Button>
+            {modifier && shortcut && (
+              <p className="hidden text-center text-data text-ink-faint pointer-fine:block">
+                {modifier} + Enter キーでも{shortcut}
+              </p>
+            )}
+          </div>
         </div>
       </div>
     </form>

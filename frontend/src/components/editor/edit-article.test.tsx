@@ -78,6 +78,8 @@ beforeEach(() => {
 const title = () => screen.getByRole("textbox", { name: "タイトル" });
 const body = () => screen.getByRole("textbox", { name: "本文" });
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
+/** 欄の近くにある、保存のボタン。見比べる枠にも、同じことをするボタンがある */
+const submit = () => screen.getAllByRole("button", { name: /保存する$/ }).at(-1)!;
 const write = (field: HTMLElement, value: string) => fireEvent.change(field, { target: { value } });
 const notice = () => screen.getByRole("region", { name: "お知らせ" });
 
@@ -85,6 +87,11 @@ const notice = () => screen.getByRole("region", { name: "お知らせ" });
 const panel = () => screen.queryByRole("region", { name: /違うところがあります/ });
 const comparison = (name: string) =>
   within(within(panel()!).getByRole("heading", { name }).closest("li")!);
+
+/** すべて選び終えたことを伝える枠 */
+const settled = () => screen.queryByRole("region", { name: "違うところは、すべて決まりました" });
+const inPanel = (panel: HTMLElement | null, name: string) =>
+  within(panel!).getByRole("button", { name });
 
 /** 見比べるところの見出し */
 const headings = () =>
@@ -256,6 +263,8 @@ describe("EditArticle", () => {
     expect(body()).toHaveValue("書き直した本文");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "すべて消す" })).not.toBeInTheDocument();
+    // 近道のキーを続けて押しただけでは、公開しない
+    expect(button("新しい記事として公開する")).not.toHaveAttribute("aria-keyshortcuts");
     expect(screen.getByRole("radio", { name: "選ぶ" })).toBeChecked();
     expect(kept()).toMatchObject({ content: "書き直した本文" });
 
@@ -288,7 +297,7 @@ describe("保存しようとして、返事がなかったとき", () => {
       if (saved) save(update);
       throw new TypeError("Failed to fetch");
     });
-    await user.click(button(/保存する$/));
+    await user.click(submit());
     await waitFor(() => expect(title()).toBeEnabled());
     expect(screen.getByRole("alert")).toHaveTextContent("API から返事がありません");
   }
@@ -499,8 +508,11 @@ describe("ほかの人が先に保存していたとき", () => {
     expect(body()).toHaveValue(CONTENT.replace("準備", "支度"));
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^すべて/ })).not.toBeInTheDocument();
+    // 近道のキーを続けて押しただけでは、上書きしない
+    expect(submit()).toHaveTextContent("上書きして保存する");
+    expect(submit()).not.toHaveAttribute("aria-keyshortcuts");
 
-    await user.click(button("上書きして保存する"));
+    await user.click(inPanel(panel(), "上書きして保存する"));
     await returned();
     expect(article.content).toBe(CONTENT.replace("準備", "支度"));
   });
@@ -529,11 +541,11 @@ describe("ほかの人が先に保存していたとき", () => {
 
     // 上書きしようとしたときに、また同じところが変わっていたら、見せる
     saveByOther({ title: "また変わった題名" });
-    await user.click(button("上書きして保存する"));
+    await user.click(submit());
     await waitFor(() => expect(current("タイトル")).toHaveTextContent("また変わった題名"));
     expect(title()).toHaveValue("題名");
 
-    await user.click(button("上書きして保存する"));
+    await user.click(submit());
     await returned();
     expect(article).toMatchObject({ title: "題名", content: CONTENT, author: "Mori" });
   });
@@ -573,7 +585,7 @@ describe("ほかの人が先に保存していたとき", () => {
     await receive(client);
     expect(main.innerHTML).toBe(before);
 
-    await user.click(button(/保存する$/));
+    await user.click(submit());
     await returned();
     expect(article).toMatchObject({
       title: "ほかの人の題名",
@@ -656,13 +668,13 @@ describe("ほかの人が先に保存していたとき", () => {
 
     // 見せた後で、また同じところと、違うところが変わった
     saveByOther({ content: CONTENT.replace("準備", "段取り").replace("切り替える", "入れ替える") });
-    await user.click(button("上書きして保存する"));
+    await user.click(submit());
     await waitFor(() => expect(current("本文の 3 行目")).toHaveTextContent("段取りをする。"));
     expect(panel()).toHaveFocus();
     expect(put).toHaveBeenCalledTimes(2);
 
     saveByOther({ title: "ほかの人の題名" });
-    await user.click(button("上書きして保存する"));
+    await user.click(submit());
     await returned();
     expect(article).toMatchObject({
       title: "ほかの人の題名",
@@ -703,18 +715,79 @@ describe("ほかの人が先に保存していたとき", () => {
     await user.click(comparison("本文の 3 行目").getByRole("button", { name: "両方を残す" }));
     expect(body()).toHaveValue(both);
     expect(panel()).not.toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "記事を編集" })).toHaveFocus();
+    expect(settled()).toHaveFocus();
+    expect(settled()).toHaveTextContent("まだ保存していません");
 
     await user.click(button("合わせる前に戻す"));
+    expect(settled()).not.toBeInTheDocument();
     expect(title()).toHaveValue("自分の題名");
     expect(body()).toHaveValue(CONTENT.replace("準備", "支度"));
     expect(headings()).toEqual(["タイトル", "本文の 3 行目"]);
 
     await user.click(comparison("本文の 3 行目").getByRole("button", { name: "両方を残す" }));
     expect(screen.getByRole("heading", { name: "タイトル" })).toHaveFocus();
-    await user.click(button("上書きして保存する"));
+    await user.click(submit());
     await returned();
     expect(article).toMatchObject({ title: "自分の題名", content: both });
+  });
+
+  it("すべて選び終えたら、そこで保存できる。断られたら、理由を伝えるところで保存し直せる", async () => {
+    const { user } = await openEdited();
+    saveByOther({ content: CONTENT.replace("準備", "用意") });
+    await user.click(button("保存する"));
+    await waitFor(() => expect(panel()).toHaveFocus());
+    await user.click(button("両方を残す"));
+
+    put.mockImplementationOnce(() => refuse(503, "database-unavailable", "つながりません"));
+    await user.click(inPanel(settled(), "保存する"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("つながりません");
+    expect(settled()).not.toBeInTheDocument();
+    await user.click(button("保存する"));
+    await returned();
+    expect(article.content).toBe(CONTENT.replace("準備をする。", "用意をする。\n支度をする。"));
+  });
+
+  it("1 か所を選んだ後、残りを手で直し終えても、そのまま続きを書ける", async () => {
+    const { user } = await openEdited();
+    write(title(), "自分の題名");
+    saveByOther({ title: "ほかの人の題名", content: CONTENT.replace("準備", "用意") });
+    await user.click(button("保存する"));
+    await waitFor(() => expect(panel()).toHaveFocus());
+
+    await user.click(comparison("タイトル").getByRole("button", { name: "今の記事に合わせる" }));
+    await user.click(body());
+    write(body(), CONTENT.replace("準備", "用意"));
+    expect(panel()).not.toBeInTheDocument();
+    expect(settled()).not.toBeInTheDocument();
+    expect(body()).toHaveFocus();
+  });
+
+  it("選び終えてから、合わせる前に戻し、手で直しても、そのまま続きを書ける", async () => {
+    const { user } = await openEdited();
+    saveByOther({ content: CONTENT.replace("準備", "用意") });
+    await user.click(button("保存する"));
+    await waitFor(() => expect(panel()).toHaveFocus());
+
+    await user.click(button("両方を残す"));
+    await user.click(button("合わせる前に戻す"));
+    await user.click(body());
+    write(body(), CONTENT.replace("準備", "用意"));
+    expect(panel()).not.toBeInTheDocument();
+    expect(settled()).not.toBeInTheDocument();
+    expect(body()).toHaveFocus();
+  });
+
+  it("すべて選び終えた後で変更を取り消すと、選び終えたことを伝えるのをやめる", async () => {
+    const { user } = await openEdited();
+    saveByOther({ content: CONTENT.replace("準備", "用意") });
+    await user.click(button("保存する"));
+    await waitFor(() => expect(panel()).toHaveFocus());
+    await user.click(button("両方を残す"));
+    expect(settled()).toBeInTheDocument();
+
+    await user.click(button("変更を取り消す"));
+    expect(settled()).not.toBeInTheDocument();
+    expect(body()).toHaveValue(article.content);
   });
 
   it("ダブルクリックしても、同じ場所に来た次のところまでは選ばない", async () => {
@@ -724,16 +797,18 @@ describe("ほかの人が先に保存していたとき", () => {
     await user.click(button("保存する"));
     await waitFor(() => expect(panel()).toHaveFocus());
 
-    const choose = (name: string, detail: number) =>
-      fireEvent.click(comparison(name).getByRole("button", { name: /合わせる/ }), { detail });
-    choose("タイトル", 1);
-    choose("本文の 3 行目", 2);
+    const choose = (name: string, how: RegExp, detail: number) =>
+      fireEvent.click(comparison(name).getByRole("button", { name: how }), { detail });
+    choose("タイトル", /合わせる/, 1);
+    choose("本文の 3 行目", /合わせる/, 2);
     expect(headings()).toEqual(["本文の 3 行目"]);
     expect(body()).toHaveValue(CONTENT.replace("準備", "支度"));
 
-    // 最後のところを選ぶと、枠が消えて、欄が上がってくる
-    choose("本文の 3 行目", 1);
+    // 最後のところを選ぶと、保存のボタンや、ほかの欄が上がってくる
+    choose("本文の 3 行目", /両方/, 1);
+    fireEvent.click(inPanel(settled(), "保存する"), { detail: 2 });
     fireEvent.click(screen.getByRole("radio", { name: "Backend" }), { detail: 2 });
+    expect(put).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("radio", { name: "DevOps" })).toBeChecked();
   });
 
@@ -748,7 +823,8 @@ describe("ほかの人が先に保存していたとき", () => {
     expect(panel()).not.toBeInTheDocument();
     expect(title()).toHaveValue("ほかの人の題名");
     expect(body()).toHaveValue(article.content);
-    expect(button("保存する")).toBeEnabled();
+    expect(settled()).toHaveTextContent("保存するものはありません");
+    expect(within(settled()!).queryByRole("button")).not.toBeInTheDocument();
 
     await user.click(button("取り消した変更を元に戻す"));
     expect(mine("タイトル")).toHaveTextContent("自分の題名");

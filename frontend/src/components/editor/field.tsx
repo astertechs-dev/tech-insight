@@ -5,8 +5,6 @@ import { type ReactNode, useId } from "react";
 export const INPUT_CLASSES =
   "block min-h-control w-full rounded-control bg-panel px-3 py-1.5 inset-ring inset-ring-line-strong focus:outline-hidden focus:inset-ring-2 focus:inset-ring-focus aria-[invalid=true]:not-focus:inset-ring-danger";
 
-const LABEL_CLASSES = "mb-2 block text-ui font-bold";
-
 type FieldProps = {
   label: string;
   /** すぐ上に同じ名前が見えているときに、読み上げだけで伝える */
@@ -31,9 +29,12 @@ export function Field({ label, labelHidden, hint, error, children }: FieldProps)
   const id = useId();
   return (
     <div>
-      <label htmlFor={id} className={labelHidden ? "sr-only" : LABEL_CLASSES}>
-        {label}
-      </label>
+      <div className={labelHidden ? "sr-only" : "mb-2 text-ui"}>
+        <label htmlFor={id} className="font-bold">
+          {label}
+        </label>
+        <Required />
+      </div>
       {children({
         id,
         required: true,
@@ -57,12 +58,14 @@ export function Field({ label, labelHidden, hint, error, children }: FieldProps)
 }
 
 type ChoicesProps = Pick<FieldProps, "label"> & {
+  /** はじめから 1 つを選んであるか。選ばなくても送れるので、「必須」とは書かない */
+  preset?: boolean;
   error?: string;
   children: ReactNode;
 };
 
 /** 名前と、直してほしいことを添えた、ラジオボタンの組。 */
-export function Choices({ label, error, children }: ChoicesProps) {
+export function Choices({ label, preset, error, children }: ChoicesProps) {
   const id = useId();
   return (
     <fieldset
@@ -72,7 +75,10 @@ export function Choices({ label, error, children }: ChoicesProps) {
       aria-describedby={error && id}
       className="min-w-0"
     >
-      <legend className={LABEL_CLASSES}>{label}</legend>
+      <legend className="mb-2 text-ui">
+        <span className="font-bold">{label}</span>
+        {!preset && <Required />}
+      </legend>
       {children}
       {error && (
         <Mistake id={id} className="mt-1.5">
@@ -80,6 +86,15 @@ export function Choices({ label, error, children }: ChoicesProps) {
         </Mistake>
       )}
     </fieldset>
+  );
+}
+
+/** 名前の隣に出す、書かないと送れないことを示す印。読み上げでは、欄の `required` が伝える。 */
+export function Required() {
+  return (
+    <span aria-hidden className="ml-2 text-data font-normal text-ink-faint">
+      必須
+    </span>
   );
 }
 

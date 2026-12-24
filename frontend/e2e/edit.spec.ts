@@ -10,6 +10,9 @@ const button = (page: Page, name: string) => page.getByRole("button", { name, ex
 const notice = (page: Page) => page.getByRole("region", { name: "お知らせ" });
 /** ほかの人が先に保存した内容と、違うところを見せる枠 */
 const panel = (page: Page) => page.getByRole("region", { name: /違うところがあります/ });
+/** どうするかを、すべて選び終えたことを伝える枠 */
+const settled = (page: Page) =>
+  page.getByRole("region", { name: "違うところは、すべて決まりました" });
 
 /** ほかの人が、先に保存する。 */
 async function saveByOther(
@@ -39,6 +42,7 @@ test("読んでいる記事を直して保存すると、同じ一覧の横に�
   await link(page, "編集").click();
   await expect(page).toHaveURL(`${path}/edit?sort=oldest`);
   await expect(page).toHaveTitle("「止めずにリリースする」を編集 | TechInsight");
+  await expect(link(page, "記事を書く")).toHaveCount(0); // ほかの記事を書き始めるリンクは、出さない
   await expect(title(page)).toHaveValue("止めずにリリースする");
   await expect(body(page)).toHaveValue(CONTENT);
   await expect(page.getByRole("combobox", { name: "著者" })).toHaveValue("Tanaka");
@@ -140,12 +144,16 @@ test("ほかの人が、同じところを先に直していたら、両方の�
   await tabTo(page, button(page, "両方を残す"));
   await page.keyboard.press("Enter");
   await expect(panel(page)).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "記事を編集" })).toBeFocused();
   await expect(body(page)).toHaveValue(
     CONTENT.replace("30 秒だけ待つ。", "ログが出てから待つ。\n60 秒だけ待つ。"),
   );
 
-  await button(page, "保存する").click();
+  // 選び終えたところで、そのまま保存できる
+  await expect(settled(page)).toBeFocused();
+  await expect(settled(page)).toBeInViewport({ ratio: 1 });
+  await expectAccessible(page);
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
   await expect(heading(page)).toHaveText("ほかの人の題名");
   await expect(reader(page)).toContainText("ログが出てから待つ。 60 秒だけ待つ。");
 });
@@ -194,6 +202,7 @@ test("両方の内容を見せた後に、書き戻しても、ダブルクリ�
   await expect(body(page)).toHaveValue(CONTENT.replace("30 秒", "300 秒"));
   await choose.dblclick();
   await expect(panel(page)).toHaveCount(0);
+  await expect(settled(page)).toContainText("保存するものはありません");
   await expect(body(page)).toHaveValue(CONTENT.replace("30 秒", "90 秒"));
   await expect(page.getByRole("radio", { name: "DevOps" })).toBeChecked();
 });
@@ -307,7 +316,7 @@ test("狭い画面でも、横にはみ出さずに、編集して、両方の�
   // 文字を 2 倍に拡大しても、はみ出さない。保存した後の知らせも、同じ
   await page.addStyleTag({ content: "html { font-size: 200% }" });
   expect(await width(page)).toBe(320);
-  await button(page, "上書きして保存する").click();
+  await panel(page).getByRole("button", { name: "上書きして保存する" }).click();
   await expect(notice(page)).toContainText("保存しました");
   await expect(page.getByRole("button", { name: "お知らせを閉じる" })).toBeInViewport({ ratio: 1 });
   await expect(reader(page)).toContainText("a".repeat(100));

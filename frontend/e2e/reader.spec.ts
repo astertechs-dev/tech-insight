@@ -140,6 +140,8 @@ for (const id of ["999999999", "0", "abc"]) {
 
     expect(response?.status()).toBe(404);
     await expect(page.getByRole("heading", { name: "このページはありません" })).toBeVisible();
+    await link(page, "記事を探す").click();
+    await expect(box(page)).toBeVisible();
   });
 }
 

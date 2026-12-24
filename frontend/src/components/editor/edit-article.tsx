@@ -22,6 +22,7 @@ import { ArticleForm } from "./article-form";
 import { Clashes } from "./clashes";
 import { EditorHead } from "./editor-head";
 import { NewArticle } from "./new-article";
+import { Stopped } from "./stopped";
 
 /** 公開した記事を編集する画面。 */
 export function EditArticle({ id }: { id: number }) {
@@ -54,6 +55,11 @@ function Editor({ id }: { id: number }) {
   const draft = edited?.draft ?? EMPTY_DRAFT;
   const clashes = edited ? clashesIn(edited) : [];
   const changed = article !== undefined && !isSame(draft, draftOf(article));
+  // ぶつかったところを選び終えたら、その場で保存できるようにする。断られたら、理由の近くのボタンで保存し直す
+  const [chosen, setChosen] = useState(false);
+  // まだ残っていれば、手で直し終えることもある。そこで枠を出すと、書いている欄から現在地を奪う
+  if (chosen && clashes.length > 0) setChosen(false);
+  const settled = chosen && clashes.length === 0 && !refusal;
 
   useEffect(() => {
     if (published) router.replace(back);
@@ -70,6 +76,7 @@ function Editor({ id }: { id: number }) {
   }
 
   function cancel() {
+    setChosen(false);
     store.replace(known ? undefined : rewrite(edited!, draftOf(article!)));
   }
 
@@ -164,8 +171,30 @@ function Editor({ id }: { id: number }) {
           <Clashes
             key={article?.version}
             clashes={clashes}
-            locked={sending}
-            onSettle={(settled, choose) => store.replace(settle(edited!, settled, choose))}
+            sending={sending}
+            onSettle={(settled, choose) => {
+              setChosen(true);
+              store.replace(settle(edited!, settled, choose));
+            }}
+            onSave={save}
+          />
+        )}
+        {settled && (
+          <Stopped
+            settled
+            title="違うところは、すべて決まりました"
+            text={
+              changed
+                ? "まだ保存していません。"
+                : "今の記事と同じになったので、保存するものはありません。"
+            }
+            button={
+              changed && (
+                <Button look="primary" onClick={save} aria-disabled={sending}>
+                  {sending ? "保存しています…" : "保存する"}
+                </Button>
+              )
+            }
           />
         )}
       </KeepPlace>
@@ -178,6 +207,7 @@ function Editor({ id }: { id: number }) {
             onChange={change}
             refusal={refusal}
             sending={sending}
+            secondary={clashes.length > 0 || (settled && changed)}
             onSubmit={save}
           />
         )}

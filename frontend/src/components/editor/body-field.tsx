@@ -2,7 +2,7 @@ import { ExternalLink } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import { Choice } from "../choice";
 import { SEGMENTS_CLASSES } from "../segments";
-import { Mistake } from "./field";
+import { Mistake, Required } from "./field";
 import { lineAt } from "./follow";
 import { Preview } from "./preview";
 import { Toolbar } from "./toolbar";
@@ -40,9 +40,12 @@ export function BodyField({ value, onChange, error, side, onTurn }: BodyFieldPro
       <div className="grid grid-cols-1 rounded-t-card border-b border-line bg-panel @3xl:grid-cols-2">
         <div className="flex min-h-12 flex-wrap items-center gap-x-4 py-1 pr-2 pl-4">
           <div className="mr-auto flex flex-wrap items-center gap-x-3">
-            <label htmlFor={id} className="text-ui font-bold">
-              本文
-            </label>
+            <div className="text-ui">
+              <label htmlFor={id} className="font-bold">
+                本文
+              </label>
+              <Required />
+            </div>
             {/* 欄の下に出すと、欄が高いので、画面の外になる */}
             {error && <Mistake id={`${id}-error`}>{error}</Mistake>}
           </div>
@@ -99,12 +102,12 @@ export function BodyField({ value, onChange, error, side, onTurn }: BodyFieldPro
           href={GUIDE_URL}
           target="_blank"
           rel="noreferrer"
-          className="inline-flex items-center gap-1.5 underline underline-offset-3 hover:text-ink"
+          className="inline-flex min-h-6 items-center gap-1.5 underline underline-offset-3 hover:text-ink pointer-coarse:min-h-control"
         >
           Markdown の書き方
           <ExternalLink size={13} role="img" aria-label="（新しいタブで開く）" />
         </a>
-        <span>{[...value].length.toLocaleString("ja-JP")} 字</span>
+        <span className="self-center">{[...value].length.toLocaleString("ja-JP")} 字</span>
       </div>
     </div>
   );

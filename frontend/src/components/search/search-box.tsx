@@ -3,6 +3,7 @@
 import { Search, X } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { type Conditions, hrefWith, parseConditions, QUESTION_MAX_LENGTH } from "@/lib/conditions";
+import { useModifierKey } from "@/lib/modifier-key";
 import { Button } from "../button";
 import { SwitchLink, useSwitchTo } from "../switch-link";
 import { ModeSwitch } from "./mode-switch";
@@ -31,6 +32,7 @@ type SearchBoxProps = {
 /** 探したいことを書く欄。JavaScript が動く前でも、普通のフォームとして送れる。 */
 export function SearchBox({ conditions, compact, onAsk, onReturn }: SearchBoxProps) {
   const switchTo = useSwitchTo();
+  const modifier = useModifierKey();
   const form = useRef<HTMLFormElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const { q = "", mode, category, author, year, article } = conditions;
@@ -55,9 +57,16 @@ export function SearchBox({ conditions, compact, onAsk, onReturn }: SearchBoxPro
     return { q, mode };
   }
 
+  /** 欄を、これから開く条件に、先に合わせておく。画面が変わるまでの間に、続けて書いたものを消さない。 */
+  function show({ q = "", mode }: Pick<Conditions, "q" | "mode">) {
+    input.current!.value = q;
+    shown.current = { q, mode };
+  }
+
   function submit(event: FormEvent) {
     event.preventDefault();
     const asked = read();
+    show(asked);
     switchTo(hrefWith(conditions, asked));
     if (asked.q) onAsk();
     else startOver();
@@ -66,6 +75,7 @@ export function SearchBox({ conditions, compact, onAsk, onReturn }: SearchBoxPro
   /** 探し方を選ぶと、すぐに探し直す。続けて選び直せるように、現在地は動かさない。 */
   function searchAgain() {
     const asked = read();
+    show(asked);
     if (asked.q || q) {
       switchTo(hrefWith(conditions, asked));
       onReturn();
@@ -103,6 +113,7 @@ export function SearchBox({ conditions, compact, onAsk, onReturn }: SearchBoxPro
             setLimit({ q, reached: value.length >= QUESTION_MAX_LENGTH })
           }
           aria-label="解決したいこと"
+          aria-keyshortcuts="Control+K Meta+K"
           placeholder={placeholder}
           enterKeyHint="search"
           autoCorrect="off"
@@ -118,12 +129,23 @@ export function SearchBox({ conditions, compact, onAsk, onReturn }: SearchBoxPro
         {conditions.q && (
           <SwitchLink
             href={hrefWith(conditions, { q: undefined })}
-            onClick={startOver}
+            onClick={() => {
+              show({ mode });
+              startOver();
+            }}
             aria-label="質問を消して、一覧に戻る"
             className="grid size-control flex-none place-items-center rounded-control text-ink-faint hover:bg-hover hover:text-ink"
           >
             <X size={18} aria-hidden />
           </SwitchLink>
+        )}
+        {modifier && !compact && (
+          <kbd
+            aria-hidden
+            className="hidden flex-none rounded-control px-1.5 font-sans text-data text-ink-faint inset-ring inset-ring-line lg:pointer-fine:peer-placeholder-shown:block"
+          >
+            {modifier} + K
+          </kbd>
         )}
       </div>
       <div className="flex grow flex-wrap items-center gap-2">

@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import type { ReactNode } from "react";
 import { DraftProvider } from "@/components/draft-provider";
 import { Header } from "@/components/header";
+import { Keyboard } from "@/components/keyboard";
 import { NoticeProvider } from "@/components/notice-provider";
 import { QueryProvider } from "@/components/query-provider";
 import { parseTheme, THEME_COOKIE } from "@/lib/theme";
@@ -25,6 +26,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             <DraftProvider>
               <Header />
               {children}
+              <Keyboard />
             </DraftProvider>
           </NoticeProvider>
         </QueryProvider>

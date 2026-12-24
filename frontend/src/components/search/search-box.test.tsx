@@ -183,6 +183,26 @@ describe("SearchBox", () => {
     expect(input()).toHaveValue("安全に作りたい");
   });
 
+  it("探した直後や、× を押した直後に書いたものは、画面が変わっても消えない", async () => {
+    const { open } = renderBox("/");
+    await userEvent.type(input(), " Redis {Enter}");
+    expect(input()).toHaveValue("Redis"); // 探したものと同じになる
+    await userEvent.type(input(), " cluster");
+    open(window.location.href);
+    expect(input()).toHaveValue("Redis cluster");
+
+    await userEvent.click(screen.getByRole("link", { name: "質問を消して、一覧に戻る" }));
+    await userEvent.type(input(), "検索が遅い");
+    open(window.location.href);
+    expect(input()).toHaveValue("検索が遅い");
+
+    await userEvent.click(mode("キーワード"));
+    await userEvent.type(input(), "ので直したい");
+    open(window.location.href);
+    expect(input()).toHaveValue("検索が遅いので直したい");
+    expect(mode("キーワード")).toBeChecked();
+  });
+
   it("質問がそのままなら、書きかけのものを消さない", async () => {
     const { open } = renderBox("/");
     await userEvent.type(input(), "書きかけ");

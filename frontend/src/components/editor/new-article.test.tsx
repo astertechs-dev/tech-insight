@@ -240,11 +240,25 @@ describe("NewArticle", () => {
     expect(kept()).toMatchObject({ category: "DevOps", author: "Mori" });
   });
 
+  it("書かなければ公開できない項目には、「必須」と添える", () => {
+    open();
+    const marks = screen.getAllByText("必須").map((mark) => mark.parentElement!.textContent);
+    expect(marks).toEqual(["タイトル必須", "本文必須", "著者必須", "カテゴリ必須"]);
+  });
+
   it("題名に改行を貼り付けても、1 行にする", async () => {
     const { user } = open();
     act(() => title().focus());
 
     await user.paste("1 行目\n2 行目\r\n");
     expect(title()).toHaveValue("1 行目2 行目");
+  });
+
+  it("題名の欄で Enter キーを押しても、選んでいた文字は、改行に置き換わらない", async () => {
+    const { user } = open();
+    await user.type(title(), "題名");
+    await user.tripleClick(title());
+    await user.keyboard("{Enter}");
+    expect(title()).toHaveValue("題名");
   });
 });

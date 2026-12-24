@@ -10,10 +10,15 @@ export function Choice({ className = "", children, ...props }: ChoiceProps) {
       <input
         type="radio"
         // 見えるのは、現在地の枠だけになる
-        className="absolute inset-0 size-full cursor-pointer appearance-none rounded-control"
+        className="peer absolute inset-0 size-full cursor-pointer appearance-none rounded-control"
         {...props}
       />
-      <span className={`${SEGMENT_CLASSES} group-hover:text-ink`}>{children}</span>
+      <span
+        // 薄くすると、ボタンより手前に描かれる。押している途中で、押しているものが変わらないように、名前は押せなくする
+        className={`pointer-events-none ${SEGMENT_CLASSES} group-hover:text-ink peer-active:opacity-60`}
+      >
+        {children}
+      </span>
     </label>
   );
 }

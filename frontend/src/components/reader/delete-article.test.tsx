@@ -110,6 +110,16 @@ describe("DeleteArticle", () => {
     expect(answer).toHaveBeenCalledTimes(1);
   });
 
+  it("閉じてすぐに、もう一度押しても、開き直す", async () => {
+    const { user } = open();
+    await user.click(start());
+    const frame = dialog() as HTMLDialogElement;
+    frame.open = false; // ブラウザーが、閉じたことを知らせてくるのは、ボタンに現在地が戻った後
+    await user.click(start());
+    fireEvent(frame, new Event("close"));
+    expect(dialog()).toHaveTextContent("記事 5: 副題");
+  });
+
   it("読んだときの版を添えて消し、同じ条件の一覧に、履歴を増やさずに戻って伝える", async () => {
     const { user, ask } = open();
     const entries = window.history.length;
