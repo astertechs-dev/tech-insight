@@ -2,6 +2,9 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { Keyboard } from "./keyboard";
 
+const route = vi.hoisted(() => ({ pathname: "/" }));
+vi.mock("next/navigation", () => ({ usePathname: () => route.pathname }));
+
 describe("近道のキー", () => {
   function open() {
     const onNext = vi.fn();
@@ -87,5 +90,34 @@ describe("近道のキー", () => {
     render(<dialog open>確かめる枠</dialog>);
     press("ArrowRight");
     expect(onNext).not.toHaveBeenCalled();
+  });
+});
+
+describe("記事の画面へ移ったとき", () => {
+  const view = () => (
+    <>
+      <button>一覧のボタン</button>
+      <article tabIndex={-1}>記事</article>
+      <Keyboard />
+    </>
+  );
+
+  it("操作していたものが消えていたら、現在地を記事へ移す。画面を開いたときは、移さない", () => {
+    route.pathname = "/articles/new";
+    const { rerender } = render(view());
+    expect(document.body).toHaveFocus();
+
+    route.pathname = "/articles/7";
+    rerender(view());
+    expect(screen.getByRole("article")).toHaveFocus();
+  });
+
+  it("まだ操作しているものがあれば、現在地を動かさない", () => {
+    const { rerender } = render(view());
+    screen.getByRole("button").focus();
+
+    route.pathname = "/articles/8";
+    rerender(view());
+    expect(screen.getByRole("button")).toHaveFocus();
   });
 });

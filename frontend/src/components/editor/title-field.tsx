@@ -17,7 +17,10 @@ export function TitleField({ value, onChange, error }: TitleFieldProps) {
             rows={1}
             value={value}
             onChange={(event) => onChange(event.target.value.replace(/[\r\n]+/g, ""))}
-            onKeyDown={(event) => event.key === "Enter" && event.preventDefault()}
+            onKeyDown={(event) => {
+              // Ctrl キーか ⌘ キーと一緒に押したときは、送るボタンの近道になる
+              if (event.key === "Enter" && !event.ctrlKey && !event.metaKey) event.preventDefault();
+            }}
             className={`col-start-1 row-start-1 h-full resize-none overflow-hidden text-head ${INPUT_CLASSES}`}
           />
           {/* 同じ文字を、同じ幅で、見えないように置き、欄をその高さに合わせる */}

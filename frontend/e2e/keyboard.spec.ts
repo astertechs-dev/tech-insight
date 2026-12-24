@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { box, heading, link, pathTo, reader, results, rows, test } from "./support";
+import { box, heading, link, pathTo, reader, results, rows, tabTo, test } from "./support";
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 
@@ -88,4 +88,41 @@ test("開いているものは、Esc キーで 1 つずつ閉じる", async ({ p
   await expect(results(page).getByText("著者", { exact: true })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(reader(page)).toHaveCount(0);
+});
+
+test("書き終えたら、Ctrl キーと Enter で公開でき、公開した記事から続けて操作できる", async ({
+  page,
+  discard,
+}) => {
+  await page.goto("/articles/new");
+  await page.getByRole("combobox", { name: "著者" }).fill("Tanaka");
+  await page.getByRole("radio", { name: "DevOps" }).check();
+  await page.getByRole("textbox", { name: "本文" }).fill("本文");
+  await page.getByRole("textbox", { name: "タイトル" }).fill("キーボードで公開した記事");
+  await page.keyboard.press("Enter"); // ここでは、まだ公開しない
+  await expect(button(page, "公開する")).toBeVisible();
+  await page.keyboard.press("Control+Enter");
+
+  await expect(heading(page)).toHaveText("キーボードで公開した記事");
+  discard(new URL(page.url()).pathname);
+  await expect(reader(page)).toBeFocused();
+  await tabTo(page, link(page, "編集"));
+  await page.keyboard.press("Enter");
+
+  // 編集した後も、同じ
+  await page.getByRole("textbox", { name: "本文" }).fill("直した本文");
+  await page.keyboard.press("Control+Enter");
+  await expect(reader(page)).toContainText("直した本文");
+  await expect(reader(page)).toBeFocused();
+});
+
+test("どこから公開しようとしても、できなかったわけが見える", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 600 });
+  await page.route("**/api/v1/articles", (route) => route.abort());
+  await page.goto("/articles/new");
+  await page.getByRole("textbox", { name: "タイトル" }).fill("題名");
+  await expect(button(page, "公開する")).not.toBeInViewport();
+  await page.keyboard.press("Control+Enter");
+
+  await expect(page.getByRole("main").getByRole("alert")).toBeInViewport({ ratio: 1 });
 });

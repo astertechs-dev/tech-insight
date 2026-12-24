@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect } from "react";
+import { usePathname } from "next/navigation";
+import { useEffect, useRef } from "react";
 
 /** 矢印キーや Esc キーに、もともとの働きがあるところ */
 const TYPING = "input, textarea, select";
@@ -10,6 +11,7 @@ const SCROLLING = '[tabindex="0"]';
 /** どの画面も、キーボードで操作しやすくする。 */
 export function Keyboard() {
   useShortcuts();
+  useArrival();
   return null;
 }
 
@@ -46,4 +48,16 @@ function useShortcuts() {
     window.addEventListener("keydown", press);
     return () => window.removeEventListener("keydown", press);
   }, []);
+}
+
+/** 公開や保存をして記事の画面へ移ると、押したボタンが消えて、現在地がなくなる。続けて読めるように、記事へ移す。 */
+function useArrival() {
+  const pathname = usePathname();
+  const last = useRef(pathname);
+  useEffect(() => {
+    if (pathname === last.current) return;
+    last.current = pathname;
+    if (document.activeElement !== document.body) return;
+    document.querySelector("article")?.focus({ preventScroll: true });
+  }, [pathname]);
 }
