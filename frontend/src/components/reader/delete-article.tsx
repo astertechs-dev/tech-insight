@@ -17,7 +17,7 @@ import { Failure } from "../failure";
 import { useNotify } from "../notice-provider";
 
 /**
- * 枠を開いてから、「削除する」を受け付け始めるまでの時間（ミリ秒）。
+ * 枠を開いた後、触れるのをやめてから、「削除する」を受け付け始めるまでの時間（ミリ秒）。
  *
  * 画面の大きさによっては、押したボタンの真上に「削除する」が開く。同じ場所に続けて触れても、消えないようにする。
  */
@@ -39,6 +39,7 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
   // 見せている間にほかの人が更新しても、見せたものと違う内容を消さないように、押したときの記事を取っておく
   const [asked, ask] = useState<ArticleDetail>();
   const [held, setHeld] = useState(false);
+  const holding = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState<ApiError>();
   const outdated = !!failure && isConflict(failure);
@@ -47,8 +48,6 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
     if (!asked) return;
     dialog.current!.showModal();
     dialog.current!.scrollTop = 0; // 低い画面では、現在地の移ったボタンまで送られるので、題名から見せる
-    const timer = setTimeout(() => setHeld(false), HOLD);
-    return () => clearTimeout(timer);
   }, [asked]);
 
   // 消した記事は、閉じた後で忘れる。見えている間に忘れると、もう一度受け取ろうとする
@@ -62,8 +61,15 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
 
   function open() {
     setFailure(undefined);
-    setHeld(true);
+    hold();
     ask(article);
+  }
+
+  /** 「削除する」を、しばらく受け付けない。その間に続けて呼ぶと、始めから数え直す。 */
+  function hold() {
+    setHeld(true);
+    clearTimeout(holding.current);
+    holding.current = setTimeout(() => setHeld(false), HOLD);
   }
 
   const close = () => dialog.current?.close();
@@ -121,6 +127,9 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
           if (sending) event.preventDefault();
         }}
         onClose={() => ask(undefined)}
+        onClickCapture={() => {
+          if (held) hold();
+        }}
         className="m-auto w-full max-w-[min(28rem,calc(100%-2rem))] rounded-card bg-popover p-5 text-ink shadow-popover inset-ring inset-ring-line-strong"
       >
         {asked && (

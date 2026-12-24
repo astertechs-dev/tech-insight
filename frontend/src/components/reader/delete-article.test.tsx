@@ -92,19 +92,21 @@ describe("DeleteArticle", () => {
     expect(place()).toBe("/articles/5?category=Backend&page=2");
   });
 
-  it("枠を開いてから少しの間は、押したボタンの上に重なった「削除する」に触れても、消さない", async () => {
+  it("枠を開いてから、続けて触れている間は、「削除する」に当たっても消さない", async () => {
     const { user } = open();
-    for (let i = 0; i < 2; i++) {
-      await user.click(start());
-      act(() => vi.advanceTimersByTime(500));
+    const press = async (wait: number) => {
+      act(() => vi.advanceTimersByTime(wait));
       await user.click(button("削除する"));
-      expect(answer).not.toHaveBeenCalled();
-      await user.click(button("キャンセル")); // 開き直したら、また待つ
-    }
-
+    };
     await user.click(start());
+    for (const wait of [300, 500, 500]) await press(wait);
+    await user.click(button("キャンセル"));
+
     act(() => vi.advanceTimersByTime(700));
-    await user.click(button("削除する"));
+    await user.click(start());
+    await press(500); // 開き直したときも、受け付けるまで待つ
+    expect(answer).not.toHaveBeenCalled();
+    await press(700);
     expect(answer).toHaveBeenCalledTimes(1);
   });
 

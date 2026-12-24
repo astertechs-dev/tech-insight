@@ -67,9 +67,12 @@ test("続けて押しても、確かめる前には消えない", async ({ page,
   await expect(dialog(page)).toBeHidden();
   await expect(start(page)).toBeFocused();
 
-  // 開いてすぐは、同じ場所に続けて触れた 2 回目が「削除する」に当たっても、受け付けない
+  // 同じ場所に続けて触れた 2 回目からが「削除する」に当たっても、触れるのをやめるまでは、受け付けない
   await start(page).click();
-  await choice(page, "削除する").click({ force: true });
+  for (let i = 0; i < 3; i++) {
+    await choice(page, "削除する").click({ force: true });
+    await page.waitForTimeout(400);
+  }
   await expect(choice(page, "削除する")).toBeEnabled();
   expect((await page.request.get(`/api/v1${path}`)).status()).toBe(200);
 });
