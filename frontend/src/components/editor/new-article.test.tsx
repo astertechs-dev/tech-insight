@@ -253,4 +253,12 @@ describe("NewArticle", () => {
     await user.paste("1 行目\n2 行目\r\n");
     expect(title()).toHaveValue("1 行目2 行目");
   });
+
+  it("題名の欄で Enter キーを押しても、選んでいた文字は、改行に置き換わらない", async () => {
+    const { user } = open();
+    await user.type(title(), "題名");
+    await user.tripleClick(title());
+    await user.keyboard("{Enter}");
+    expect(title()).toHaveValue("題名");
+  });
 });
