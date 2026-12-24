@@ -45,6 +45,17 @@ describe("RankedArticles", () => {
     expect(screen.queryByText("一番: 近いの書き出し")).not.toBeInTheDocument();
   });
 
+  it("何番目に近いかと、図の横の位置を、読み上げで伝える", () => {
+    // 図は 0.2 から 0.6 までで、記事の近さは、上から 0.6、0.59、0.58
+    renderInApp(articles({ titles: three, page: 2, near: { count: 21, threshold: 0.4 } }));
+
+    expect(screen.getAllByText(/^近い順に/).map(({ textContent }) => textContent)).toEqual([
+      "近い順に 21 番目、近さ 100",
+      "近い順に 22 番目、近さ 97",
+      "近い順に 23 番目、近さ 95",
+    ]);
+  });
+
   it("次のページでは、残っている近い記事の数で分ける", () => {
     const { rerender } = renderInApp(
       articles({ titles: three, page: 2, near: { count: 21, threshold: 0.4 } }),
@@ -139,6 +150,12 @@ describe("RankedArticles", () => {
       await userEvent.click(button());
       expect(screen.getByText("一番")).toBeVisible();
       expect(screen.getByText("続きのページ")).toBeVisible();
+    });
+
+    it("何番目かだけを読み上げで伝え、近いと取り違える数は言わない", () => {
+      renderInApp(articles(none));
+      const spoken = screen.getAllByText(/^近い順に \d/).map(({ textContent }) => textContent);
+      expect(spoken).toEqual(["近い順に 1 番目", "近い順に 2 番目", "近い順に 3 番目"]);
     });
 
     it("続きのページは開いておき、最初のページに戻っても畳まない", () => {

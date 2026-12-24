@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { categoryColor } from "../category";
-import type { Box, Grain } from "./layout";
+import { type Box, FAINT, type Grain } from "./layout";
 import { flightsBetween, inFlight } from "./motion";
 
 const DURATION_MS = 950;
@@ -13,13 +13,17 @@ type GrainCanvasProps = {
   categories: string[];
   /** 図が伝えていること */
   label: string;
+  /** 目立たせるカテゴリ。ほかの粒を薄くする */
+  emphasized?: string;
 };
 
 /** 粒の図。粒が多いので、1 つずつ要素にせずに、canvas に描く。 */
-export function GrainCanvas({ layout, categories, label }: GrainCanvasProps) {
+export function GrainCanvas({ layout, categories, label, emphasized }: GrainCanvasProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   /** 今見えている粒。次に動くときは、ここから動き出す */
   const visible = useRef<Grain[]>([]);
+  /** 今の `emphasized`。粒が動いている途中で変わっても、動きを止めない */
+  const emphasis = useRef<string>(undefined);
 
   useEffect(() => {
     const context = canvas.current?.getContext("2d");
@@ -28,7 +32,7 @@ export function GrainCanvas({ layout, categories, label }: GrainCanvasProps) {
 
     const show = (grains: Grain[]) => {
       visible.current = grains;
-      paint(context, grains);
+      paint(context, grains, emphasis.current);
     };
 
     /** 動かさずに、置き終わった形を描く。 */
@@ -61,6 +65,12 @@ export function GrainCanvas({ layout, categories, label }: GrainCanvasProps) {
     };
   }, [layout]);
 
+  useEffect(() => {
+    emphasis.current = emphasized;
+    const context = canvas.current?.getContext("2d");
+    if (context) paint(context, visible.current, emphasized);
+  }, [emphasized]);
+
   return (
     <canvas ref={canvas} role="img" aria-label={label} className="block h-24 w-full @lg:h-32">
       {/* 見えないが、配色に合わせた色を、ここから読み取る */}
@@ -82,7 +92,7 @@ function fit(context: CanvasRenderingContext2D): Box {
   return { width, height };
 }
 
-function paint(context: CanvasRenderingContext2D, grains: Grain[]) {
+function paint(context: CanvasRenderingContext2D, grains: Grain[], emphasized?: string) {
   const { canvas } = context;
   const colors = new Map(
     [...canvas.querySelectorAll("span")].map((sample) => [
@@ -92,7 +102,7 @@ function paint(context: CanvasRenderingContext2D, grains: Grain[]) {
   );
   context.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight);
   for (const { category, x, y, radius, opacity } of grains) {
-    context.globalAlpha = opacity;
+    context.globalAlpha = emphasized && category !== emphasized ? FAINT : opacity;
     context.fillStyle = colors.get(category) ?? "";
     context.beginPath();
     context.arc(x, y, radius, 0, 2 * Math.PI);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Box, dunes, type Grain, nearness } from "./layout";
+import { type Box, dunes, type Grain, grainAt, nearness, peakOf, positionOf } from "./layout";
 
 const categories = [
   { name: "AI/ML", count: 255 },
@@ -108,6 +108,16 @@ describe("nearness", () => {
     );
   });
 
+  it("粒には、カテゴリの中で何番目に近い記事かを、右から順に付ける", () => {
+    const grains = nearness(ranking).layout(box);
+
+    const backend = grains.filter(({ category }) => category === "Backend");
+    const nearestFirst = backend.sort((a, b) => a.rank! - b.rank!);
+    expect(nearestFirst.map(({ rank }) => rank)).toEqual([...Array(38).keys()]);
+    const positions = nearestFirst.map(({ x }) => x);
+    expect(positions).toEqual([...positions].sort((a, b) => b - a));
+  });
+
   it("いくつかを 1 粒にまとめても、割合は変わらず、いちばん近い記事の粒は残る", () => {
     const counts = Array<number>(100).fill(63);
     const grains = nearness({
@@ -139,5 +149,52 @@ describe("nearness", () => {
     expect(unit).toBe(5);
     expect(grains).toHaveLength(2000);
     expect(misplaced(grains, box)).toEqual([]);
+  });
+});
+
+describe("positionOf", () => {
+  it("図の左端を 0、右端を 1 として、近さの位置を答える", () => {
+    const distribution = {
+      start: 0.2,
+      step: 0.1,
+      categories: [{ name: "Backend", counts: [1, 0, 0, 1] }],
+    };
+
+    expect(positionOf(0.2, distribution)).toBe(0);
+    expect(positionOf(0.4, distribution)).toBeCloseTo(0.5);
+    expect(positionOf(0.6, distribution)).toBeCloseTo(1);
+  });
+});
+
+const grain = (category: string, x: number, y: number): Grain => ({
+  category,
+  x,
+  y,
+  radius: 4,
+  opacity: 1,
+});
+
+describe("grainAt", () => {
+  const [left, right] = [grain("", 10, 10), grain("", 20, 10)];
+
+  it("いちばん近い粒を答える", () => {
+    expect(grainAt([left, right], { x: 14, y: 12 }, 12)).toBe(left);
+    expect(grainAt([left, right], { x: 16, y: 12 }, 12)).toBe(right);
+  });
+
+  it("どの粒からも離れていれば、触れていないとみなす", () => {
+    expect(grainAt([left, right], { x: 20, y: 22 }, 12)).toBe(right);
+    expect(grainAt([left, right], { x: 20, y: 23 }, 12)).toBeUndefined();
+    expect(grainAt([], { x: 0, y: 0 }, 12)).toBeUndefined();
+  });
+});
+
+describe("peakOf", () => {
+  it("同じカテゴリの山の、いちばん高いところの真ん中を答える", () => {
+    const foot = grain("Backend", 0, 20);
+    const middle = grain("Backend", 20, 10);
+    const others = [grain("Backend", 10, 10), grain("Backend", 30, 10), grain("DevOps", 40, 0)];
+
+    expect(peakOf(foot, [foot, others[0]!, middle, ...others.slice(1)])).toBe(middle);
   });
 });

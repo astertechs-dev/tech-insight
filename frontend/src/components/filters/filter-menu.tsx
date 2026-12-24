@@ -50,10 +50,11 @@ export function FilterMenu({ label, options, onChoose }: FilterMenuProps) {
       className="group/details @lg:relative"
     >
       <SummaryButton>{label}</SummaryButton>
-      {/* 余白やスクロールバーを押すと、現在地は、押したところを囲む要素に移る。tabIndex で、一覧の中に留める */}
+      {/* 余白やスクロールバーを押すと、現在地は、押したところを囲む要素に移る。tabIndex で、一覧の中に留める。
+          すぐ下の図に触れても、図の後ろに隠れないように、図の吹き出しよりも手前に出す */}
       <ul
         tabIndex={-1}
-        className="absolute inset-x-0 z-10 mt-1.5 max-h-80 overflow-y-auto rounded-card bg-popover p-1.5 shadow-popover inset-ring inset-ring-line-strong @lg:right-auto @lg:w-72"
+        className="absolute inset-x-0 z-15 mt-1.5 max-h-80 overflow-y-auto rounded-card bg-popover p-1.5 shadow-popover inset-ring inset-ring-line-strong @lg:right-auto @lg:w-72"
       >
         {options.map(({ name, count, chosen, href }) => (
           <li key={name}>

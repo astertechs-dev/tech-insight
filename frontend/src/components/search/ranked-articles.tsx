@@ -3,9 +3,10 @@
 import { usePathname } from "next/navigation";
 import { type CSSProperties, type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import type { Ranking } from "@/lib/api/queries";
-import type { Distribution, SemanticHit } from "@/lib/api/schema";
-import { articleIn, type Conditions } from "@/lib/conditions";
+import type { SemanticHit } from "@/lib/api/schema";
+import { articleIn } from "@/lib/conditions";
 import { Grain } from "../category";
+import { positionOf } from "../grains/layout";
 import { SummaryButton } from "../summary-button";
 import { HitRow } from "./hit-row";
 
@@ -17,12 +18,12 @@ type RankedArticlesProps = {
 
 /** 質問に近い順に並べる。近い記事と、そうでない記事を分けて見せる。 */
 export function RankedArticles({ ranking, children }: RankedArticlesProps) {
-  const { items, near, page, per_page, distribution, conditions } = ranking;
+  const { items, near, page, per_page, distribution } = ranking;
   const reading = articleIn(usePathname()) !== undefined;
 
   if (near.count === 0 || near.threshold === null) {
     return (
-      <FarArticles key={conditions.q} ranking={ranking}>
+      <FarArticles key={ranking.conditions.q} ranking={ranking}>
         {children}
       </FarArticles>
     );
@@ -35,12 +36,10 @@ export function RankedArticles({ ranking, children }: RankedArticlesProps) {
     <>
       {close.length > 0 && (
         <NearArticles
+          ranking={ranking}
           hits={close}
-          conditions={conditions}
-          startsWithNearest={page === 1}
           belowFigure={!reading}
           edge={positionOf(near.threshold, distribution)}
-          distribution={distribution}
         />
       )}
       {others.length > 0 && (
@@ -48,7 +47,7 @@ export function RankedArticles({ ranking, children }: RankedArticlesProps) {
           <h2 className="px-4.5 text-ui text-ink-faint">ここからは、質問から離れた記事です</h2>
           <ol>
             {others.map((hit) => (
-              <HitRow key={hit.article.id} hit={hit} conditions={conditions} />
+              <HitRow key={hit.article.id} {...rowOf(hit, ranking)} />
             ))}
           </ol>
         </section>
@@ -58,32 +57,40 @@ export function RankedArticles({ ranking, children }: RankedArticlesProps) {
   );
 }
 
+/** 1 件を並べるのに要るもの。近さは、図の横の位置と同じ物差しにして、読み上げで伝える。 */
+function rowOf(hit: SemanticHit, ranking: Ranking) {
+  const { items, page, per_page, near, distribution, conditions } = ranking;
+  const rank = `近い順に ${((page - 1) * per_page + items.indexOf(hit) + 1).toLocaleString("ja-JP")} 番目`;
+  const closeness = Math.round(positionOf(hit.similarity, distribution) * 100);
+  // 近いと言える記事がなければ、いちばん右でも近くない。数を言うと、近いと取り違える
+  const spoken = near.count === 0 ? rank : `${rank}、近さ ${closeness}`;
+  return { hit, conditions, spoken };
+}
+
 type NearArticlesProps = {
+  ranking: Ranking;
+  /** `ranking` の記事のうち、近いもの */
   hits: SemanticHit[];
-  conditions: Conditions;
-  startsWithNearest: boolean;
   /** すぐ上に図があるか。記事を読んでいる間は、図を畳んでいる */
   belowFigure: boolean;
   /** 図の横軸での、近いと言えるところの左端 */
   edge: number;
-  distribution: Distribution;
 };
 
 /** 近い記事。図とほぼ同じ横の位置に粒を置き、図から線でつなぐ。 */
-function NearArticles(props: NearArticlesProps) {
-  const { hits, conditions, startsWithNearest, belowFigure, edge, distribution } = props;
+function NearArticles({ ranking, hits, belowFigure, edge }: NearArticlesProps) {
   // 近い記事が図で占める幅。広すぎるときは、文字に場所を残すために縮める
   const lane = `${Math.min(0.45, 1 - edge) * 100}%`;
   const spots = hits.map(
-    ({ similarity }) => ((positionOf(similarity, distribution) - edge) / (1 - edge)) * 100,
+    ({ similarity }) => ((positionOf(similarity, ranking.distribution) - edge) / (1 - edge)) * 100,
   );
 
   return (
     <ol style={{ "--lane": lane } as CSSProperties}>
       {hits.map((hit, i) => {
-        const nearest = startsWithNearest && i === 0;
+        const nearest = ranking.page === 1 && i === 0;
         return (
-          <HitRow key={hit.article.id} hit={hit} conditions={conditions} large={nearest}>
+          <HitRow key={hit.article.id} {...rowOf(hit, ranking)} large={nearest}>
             <Trail spots={spots} at={i} fromAbove={belowFigure || i > 0} />
             <Grain
               category={hit.article.category}
@@ -95,12 +102,6 @@ function NearArticles(props: NearArticlesProps) {
       })}
     </ol>
   );
-}
-
-/** 図の横軸での位置。左端が 0、右端が 1 */
-function positionOf(similarity: number, { start, step, categories }: Distribution): number {
-  const bins = categories[0]?.counts.length ?? 1;
-  return (similarity - start) / (step * bins);
 }
 
 type TrailProps = {
@@ -139,7 +140,8 @@ function Trail({ spots, at, fromAbove }: TrailProps) {
 }
 
 /** 近いと言える記事がないときの一覧。頼まれるまでは畳んでおき、答えと取り違えないようにする。 */
-function FarArticles({ ranking: { items, page, conditions }, children }: RankedArticlesProps) {
+function FarArticles({ ranking, children }: RankedArticlesProps) {
+  const { items, page } = ranking;
   const details = useRef<HTMLDetailsElement>(null);
   const reading = articleIn(usePathname());
   // 続きのページや、この中の記事を開いたときに畳むと、見ているものがどこにあるのか分からない
@@ -154,7 +156,7 @@ function FarArticles({ ranking: { items, page, conditions }, children }: RankedA
       <SummaryButton>それでも、近い順に見る</SummaryButton>
       <ol className="mt-3">
         {items.map((hit) => (
-          <HitRow key={hit.article.id} hit={hit} conditions={conditions} />
+          <HitRow key={hit.article.id} {...rowOf(hit, ranking)} />
         ))}
       </ol>
       {children}
