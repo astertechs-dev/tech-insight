@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { type ApiError, isConflict, isNotFound, isUnanswered } from "@/lib/api/error";
 import { putArticle } from "@/lib/api/mutations";
-import { articleQuery } from "@/lib/api/queries";
+import { articleQuery, getArticle } from "@/lib/api/queries";
 import type { ArticleUpdate } from "@/lib/api/schema";
 import { editHref, hrefWith, parseConditions } from "@/lib/conditions";
 import { type Draft, draftOf, EMPTY_DRAFT, isSame, toUpdate, type Written } from "@/lib/draft";
@@ -85,7 +85,9 @@ function Editor({ id }: { id: number }) {
           if (!isConflict(error as ApiError)) throw error;
         }
       }
-      const latest = await client.fetchQuery({ ...query, staleTime: 0 });
+      // `fetchQuery` は、待つ間に画面を離れると受け取るのをやめて、前に受け取った記事を答える
+      const latest = await getArticle(id);
+      client.setQueryData(query.queryKey, latest);
       // 見せたところは、上書きすると決めて押している。見せた後の変更とだけ合わせる
       const again = merge({ draft, base: { ...edited!.base, unsettled: [] } }, latest);
       if (again.base.unsettled.length) return again;

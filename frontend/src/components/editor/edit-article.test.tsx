@@ -375,6 +375,23 @@ describe("保存しようとして、返事がなかったとき", () => {
     await saveAsShown(user);
   });
 
+  it("保存されたかを確かめている間に、ほかの画面へ移っても、確かめ終えてから保存する", async () => {
+    const { user, rerender } = await open();
+    write(title(), "新しい題名");
+    get.mockImplementation(() => Response.error());
+    await sendUnanswered(user);
+
+    write(title(), "題名");
+    const latest = deferred<Response>();
+    get.mockReturnValueOnce(latest.promise);
+    await user.click(button("保存する"));
+    rerender(null);
+    await act(async () => latest.resolve(Response.json(article)));
+    await waitFor(() => expect(notice()).toHaveTextContent(/^保存しました$/));
+    expect(article).toMatchObject({ title: "題名", version: 3 });
+    expect(localStorage).toHaveLength(0);
+  });
+
   it("上書きしようとしたのなら、また保存すると、見えているとおりになる", async () => {
     const { user, client } = await open();
     write(body(), mine);
@@ -568,6 +585,19 @@ describe("ほかの人が先に保存していたとき", () => {
     await user.click(button("変更を取り消す"));
     expect(title()).toHaveValue("ほかの人の題名");
     expect(body()).toHaveValue(CONTENT);
+  });
+
+  it("両方の内容を見せた後で、変更を取り消すと、見せた今の記事に戻り、書きかけは残らない", async () => {
+    const { user } = await openEdited();
+    saveByOther({ content: CONTENT.replace("準備", "用意") });
+    get.mockImplementation(() => Response.error());
+    get.mockImplementationOnce(() => Response.json(article));
+    await user.click(button("保存する"));
+    await waitFor(() => expect(panel()).toHaveFocus());
+
+    await user.click(button("変更を取り消す"));
+    expect(body()).toHaveValue(article.content);
+    expect(kept()).toBeUndefined();
   });
 
   it("ほかのタブで合わせた、新しい記事を、このタブで開いたときの内容に書き戻せる", async () => {
