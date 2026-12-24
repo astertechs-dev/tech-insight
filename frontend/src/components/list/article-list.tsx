@@ -40,7 +40,10 @@ export function ArticleList({ conditions, scrollTo }: ArticleListProps) {
       {!conditions.article && (
         <PageTitle name={details.length > 0 ? `${name}（${details.join("、")}）` : name} />
       )}
-      <Answer query={articlesQuery(conditions)}>
+      <Answer
+        query={articlesQuery(conditions)}
+        waiting={conditions.q ? "探しています…" : "記事を読み込んでいます…"}
+      >
         {(articles) => (
           <>
             {articles && (

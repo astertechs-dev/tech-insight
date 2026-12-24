@@ -50,20 +50,22 @@ export function Reader({ id, conditions, Markdown }: ReaderProps) {
       {/* 上に留まる帯に、移った先が隠れないようにする */}
       <div className="@container px-gutter pt-6.5 pb-14 **:scroll-mt-18">
         <div className="@3xl:grid @3xl:grid-cols-[minmax(0,1fr)_14.5rem] @3xl:items-start @3xl:gap-x-8">
-          <Answer query={articleQuery(id)}>
-            {(article) => {
-              const known = article ?? opened;
-              return (
-                <>
-                  {known && <ArticleHead article={known} />}
-                  <div className="mt-6">
-                    {/* ほかの記事に移ったら、横に送った表やコードを、はじめの位置に戻す */}
-                    <ArticleBody key={article?.id} text={article?.content} Markdown={Markdown} />
-                  </div>
-                </>
-              );
-            }}
-          </Answer>
+          <div>
+            <Answer query={articleQuery(id)} waiting="記事を読み込んでいます…">
+              {(article) => {
+                const known = article ?? opened;
+                return (
+                  <>
+                    {known && <ArticleHead article={known} />}
+                    <div className="mt-6">
+                      {/* ほかの記事に移ったら、横に送った表やコードを、はじめの位置に戻す */}
+                      <ArticleBody key={article?.id} text={article?.content} Markdown={Markdown} />
+                    </div>
+                  </>
+                );
+              }}
+            </Answer>
+          </div>
           {/* 記事を受け取れなければ、理由だけを伝える */}
           {article && (
             <Column id={id}>

@@ -1,21 +1,29 @@
 import { onlineManager, queryOptions } from "@tanstack/react-query";
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api/error";
 import { deferred } from "@/test/deferred";
 import { renderInApp } from "@/test/render";
 import { Answer } from "./answer";
+import { PATIENCE_MS } from "./waiting";
 
 const ask = vi.fn<() => Promise<string>>();
 const unreachable = new ApiError(new TypeError("fetch failed"));
 
 beforeEach(() => vi.spyOn(console, "error").mockImplementation(() => {}));
-afterEach(() => onlineManager.setOnline(true));
+afterEach(() => {
+  onlineManager.setOnline(true);
+  vi.useRealTimers();
+});
 
 function Page({ number }: { number: number }) {
   const query = queryOptions({ queryKey: ["page", number], queryFn: ask });
-  return <Answer query={query}>{(text = "読み込み中") => <button>{text}</button>}</Answer>;
+  return (
+    <Answer query={query} waiting="探しています…">
+      {(text = "読み込み中") => <button>{text}</button>}
+    </Answer>
+  );
 }
 
 function renderPage() {
@@ -112,6 +120,52 @@ describe("Answer", () => {
     second.resolve("次のもの");
     await waitFor(() => expect(shown).toHaveTextContent("次のもの"));
     expect(boxOf(shown)).toHaveAttribute("aria-busy", "false");
+  });
+
+  it("次のものを長く待つときは、待っていることを、届くまで伝える", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const second = deferred<string>();
+    ask
+      .mockResolvedValueOnce("前のもの")
+      .mockReturnValueOnce(second.promise)
+      .mockReturnValueOnce(deferred<string>().promise);
+    const { move } = renderPage();
+    const shown = await screen.findByText("前のもの");
+
+    move(2);
+    await act(() => vi.advanceTimersByTimeAsync(PATIENCE_MS - 100));
+    expect(screen.queryByText("探しています…")).not.toBeInTheDocument();
+    await act(() => vi.advanceTimersByTimeAsync(100));
+    const waiting = screen.getByText("探しています…");
+    // 読み上げは、忙しいと印の付いたところの中で起きたことを、伝えないことがある
+    expect(boxOf(shown)).not.toContainElement(waiting);
+    expect(waiting.closest("[aria-live=polite]")).toBeInTheDocument();
+
+    second.resolve("次のもの");
+    await waitFor(() => expect(shown).toHaveTextContent("次のもの"));
+    expect(waiting).not.toBeInTheDocument();
+    move(3); // 次に待つときは、また少し様子を見てから伝える
+    expect(screen.queryByText("探しています…")).not.toBeInTheDocument();
+  });
+
+  it("短く待つことが続いても、待っていることは伝えない", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const [second, third] = [deferred<string>(), deferred<string>()];
+    ask
+      .mockResolvedValueOnce("前のもの")
+      .mockReturnValueOnce(second.promise)
+      .mockReturnValueOnce(third.promise);
+    const { move } = renderPage();
+    const shown = await screen.findByText("前のもの");
+
+    move(2);
+    await act(() => vi.advanceTimersByTimeAsync(PATIENCE_MS - 100));
+    second.resolve("次のもの");
+    await waitFor(() => expect(shown).toHaveTextContent("次のもの"));
+    move(3);
+    await act(() => vi.advanceTimersByTimeAsync(PATIENCE_MS - 100));
+
+    expect(screen.queryByText("探しています…")).not.toBeInTheDocument();
   });
 
   it("前のものを受け取ってあっても、受け取れなかったら理由を伝え、試している間も見せ続ける", async () => {
