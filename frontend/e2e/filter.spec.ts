@@ -72,6 +72,18 @@ test.describe("絞り込むと、上にあった見出しと図を引っ込め�
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("2025 年 の記事");
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
   });
+
+  test("質問したあとは、上のものが変わらないので、送ったところに留まる", async ({ page }) => {
+    await page.goto("/?q=データベースの検索が遅い");
+    await expect(page.getByRole("heading", { name: /近い記事が/ })).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, 200));
+
+    await link(page, /^Backend/).click();
+
+    await expect(link(page, "Backend を外す")).toBeVisible();
+    expect(await page.evaluate(() => window.scrollY)).toBe(200);
+  });
+
 });
 
 test("キーボードだけで、絞り込みを選んで外せる", async ({ page }) => {

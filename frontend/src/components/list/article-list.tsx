@@ -2,7 +2,7 @@
 
 import { type ReactNode, useRef } from "react";
 import { type Articles, articlesQuery } from "@/lib/api/queries";
-import { chosenFilters, type Conditions, listName } from "@/lib/conditions";
+import { chosenFilters, type Conditions, isWhole, listName } from "@/lib/conditions";
 import { Answer } from "../answer";
 import { Overview } from "../grains/overview";
 import { PageTitle } from "../page-title";
@@ -34,6 +34,11 @@ export function ArticleList({ conditions, scrollTo }: ArticleListProps) {
     scrollTo(list.current);
   }
 
+  /** すべての記事から絞り込むと、上の見出しと図がなくなる。留まると、並んだ記事の始めが隠れる。 */
+  function showFromTop() {
+    if (isWhole(conditions)) scrollTo();
+  }
+
   return (
     <>
       {/* 記事を読んでいる間は、記事の題名を出す */}
@@ -44,8 +49,7 @@ export function ArticleList({ conditions, scrollTo }: ArticleListProps) {
         {(articles) => (
           <>
             {articles && (
-              // 絞り込むと、上にあった見出しと図がなくなる。送ったところに留まると、並んだ記事の始めが隠れる
-              <Summary articles={articles} conditions={conditions} onChoose={() => scrollTo()} />
+              <Summary articles={articles} conditions={conditions} onChoose={showFromTop} />
             )}
             <div ref={list} role="group" aria-label="一覧" tabIndex={-1} className="outline-none">
               <ListStatus articles={articles} />
