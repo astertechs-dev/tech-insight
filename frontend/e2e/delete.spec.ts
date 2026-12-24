@@ -66,6 +66,11 @@ test("続けて押しても、確かめる前には消えない", async ({ page,
   await page.keyboard.press("Enter");
   await expect(dialog(page)).toBeHidden();
   await expect(start(page)).toBeFocused();
+
+  // 開いてすぐは、同じ場所に続けて触れた 2 回目が「削除する」に当たっても、受け付けない
+  await start(page).click();
+  await choice(page, "削除する").click({ force: true });
+  await expect(choice(page, "削除する")).toBeEnabled();
   expect((await page.request.get(`/api/v1${path}`)).status()).toBe(200);
 });
 
@@ -96,6 +101,7 @@ test("キーボードだけで消せる。確かめている間は、後ろの�
     await expect(outside).toHaveCount(0);
   }
   await choice(page, "削除する").focus();
+  await expect(choice(page, "削除する")).toBeEnabled();
   await page.keyboard.press("Enter");
 
   await expect(page).toHaveURL("/");

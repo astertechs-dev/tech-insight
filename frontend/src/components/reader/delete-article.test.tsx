@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { articleQuery } from "@/lib/api/queries";
@@ -32,6 +32,7 @@ const NOT_FOUND = refused(404, "article-not-found");
 const answer = vi.fn<(url: string) => Response | Promise<Response>>();
 
 beforeEach(() => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
   answer.mockImplementation(DELETED);
   vi.stubGlobal("fetch", async ({ url, method }: Request) => {
     expect(method).toBe("DELETE");
@@ -39,7 +40,10 @@ beforeEach(() => {
   });
   window.history.replaceState(null, "", "/articles/5?category=Backend&page=2");
 });
-afterEach(() => vi.resetAllMocks());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.resetAllMocks();
+});
 
 function open(article = ARTICLE) {
   const conditions = parseConditions({ category: "Backend", page: "2" });
@@ -49,9 +53,15 @@ function open(article = ARTICLE) {
     </article>
   );
   const { client, rerender } = renderInApp(reader(article));
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
   return {
     client,
-    user: userEvent.setup(),
+    user,
+    /** 枠を開き、「削除する」を受け付けるようになるまで待つ */
+    async ask() {
+      await user.click(start());
+      act(() => vi.advanceTimersByTime(700));
+    },
     receive: (article: ArticleDetail) => rerender(reader(article)),
     leave: () => rerender(null),
   };
@@ -82,10 +92,26 @@ describe("DeleteArticle", () => {
     expect(place()).toBe("/articles/5?category=Backend&page=2");
   });
 
-  it("読んだときの版を添えて消し、同じ条件の一覧に、履歴を増やさずに戻って伝える", async () => {
+  it("枠を開いてから少しの間は、押したボタンの上に重なった「削除する」に触れても、消さない", async () => {
     const { user } = open();
-    const entries = window.history.length;
+    for (let i = 0; i < 2; i++) {
+      await user.click(start());
+      act(() => vi.advanceTimersByTime(500));
+      await user.click(button("削除する"));
+      expect(answer).not.toHaveBeenCalled();
+      await user.click(button("キャンセル")); // 開き直したら、また待つ
+    }
+
     await user.click(start());
+    act(() => vi.advanceTimersByTime(700));
+    await user.click(button("削除する"));
+    expect(answer).toHaveBeenCalledTimes(1);
+  });
+
+  it("読んだときの版を添えて消し、同じ条件の一覧に、履歴を増やさずに戻って伝える", async () => {
+    const { user, ask } = open();
+    const entries = window.history.length;
+    await ask();
     await user.click(button("削除する"));
 
     await waitFor(() => expect(notice()).toHaveTextContent(/^削除しました$/));
@@ -96,8 +122,8 @@ describe("DeleteArticle", () => {
   });
 
   it("確かめている間に記事が更新されても、見せたものを変えず、その版だけを消そうとする", async () => {
-    const { user, receive } = open();
-    await user.click(start());
+    const { user, ask, receive } = open();
+    await ask();
     receive({ ...ARTICLE, title: "書き換えた題名", version: 4 });
     expect(dialog()).toHaveTextContent("記事 5: 副題");
     await user.click(button("削除する"));
@@ -110,9 +136,9 @@ describe("DeleteArticle", () => {
 
   it("ほかの人が更新していたら、消さずに理由を伝え、最新の内容を先に読んでもらう", async () => {
     answer.mockImplementation(refused(409, "article-conflict"));
-    const { client, user } = open();
+    const { client, user, ask } = open();
     client.setQueryData(articleQuery(5).queryKey, ARTICLE);
-    await user.click(start());
+    await ask();
     await user.click(button("削除する"));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("article-conflict の理由");
@@ -133,8 +159,8 @@ describe("DeleteArticle", () => {
 
   it("返事がなければ、もう一度試せる。先に消えていたら、そう伝えて一覧に戻る", async () => {
     answer.mockRejectedValueOnce(new TypeError("offline"));
-    const { user } = open();
-    await user.click(start());
+    const { user, ask } = open();
+    await ask();
     await user.click(button("削除する"));
     expect(await screen.findByRole("alert")).toHaveTextContent("削除できたか、分かりません");
     expect(place()).toBe("/articles/5?category=Backend&page=2");
@@ -149,8 +175,8 @@ describe("DeleteArticle", () => {
   it("返事を待つ間は、続けて送らず、やめたように見せない", async () => {
     const waiting = deferred<Response>();
     answer.mockReturnValue(waiting.promise);
-    const { user } = open();
-    await user.click(start());
+    const { user, ask } = open();
+    await ask();
     expect(fireEvent(dialog()!, new Event("cancel", { cancelable: true }))).toBe(true);
     await user.click(button("削除する"));
 
@@ -174,9 +200,9 @@ describe("DeleteArticle", () => {
     async (_, result, text, kept) => {
       const waiting = deferred<Response>();
       answer.mockReturnValue(waiting.promise);
-      const { client, user, leave } = open();
+      const { client, user, ask, leave } = open();
       client.setQueryData(articleQuery(5).queryKey, ARTICLE);
-      await user.click(start());
+      await ask();
       await user.click(button("削除する"));
       window.history.replaceState(null, "", "/articles/8");
       leave();

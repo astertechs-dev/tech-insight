@@ -16,6 +16,13 @@ import { CategoryTag } from "../category";
 import { Failure } from "../failure";
 import { useNotify } from "../notice-provider";
 
+/**
+ * 枠を開いてから、「削除する」を受け付け始めるまでの時間（ミリ秒）。
+ *
+ * 画面の大きさによっては、押したボタンの真上に「削除する」が開く。同じ場所に続けて触れても、消えないようにする。
+ */
+const HOLD = 700;
+
 type DeleteArticleProps = {
   /** 画面に見えている記事 */
   article: ArticleDetail;
@@ -31,6 +38,7 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   // 見せている間にほかの人が更新しても、見せたものと違う内容を消さないように、押したときの記事を取っておく
   const [asked, ask] = useState<ArticleDetail>();
+  const [held, setHeld] = useState(false);
   const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState<ApiError>();
   const outdated = !!failure && isConflict(failure);
@@ -39,6 +47,8 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
     if (!asked) return;
     dialog.current!.showModal();
     dialog.current!.scrollTop = 0; // 低い画面では、現在地の移ったボタンまで送られるので、題名から見せる
+    const timer = setTimeout(() => setHeld(false), HOLD);
+    return () => clearTimeout(timer);
   }, [asked]);
 
   // 消した記事は、閉じた後で忘れる。見えている間に忘れると、もう一度受け取ろうとする
@@ -52,6 +62,7 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
 
   function open() {
     setFailure(undefined);
+    setHeld(true);
     ask(article);
   }
 
@@ -145,7 +156,12 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
                   最新の内容を確かめる
                 </Button>
               ) : (
-                <Button look="danger" onClick={() => remove(asked)} aria-disabled={sending}>
+                <Button
+                  look="danger"
+                  onClick={() => remove(asked)}
+                  aria-disabled={held || sending}
+                  className={`transition-opacity ${held ? "opacity-50" : ""}`}
+                >
                   {sending ? "削除しています…" : "削除する"}
                 </Button>
               )}
