@@ -406,11 +406,14 @@ describe("送ったものに返事がなかったとき", () => {
   it.each<[string, Partial<Draft>, Partial<ArticleUpdate>]>([
     ["前後の空白", { title: " 自分の題名 " }, { title: "自分の題名" }],
     ["空の行", { content: `\n${ARTICLE.content}` }, { content: `\n${ARTICLE.content}` }],
-  ])("%sを足して送ったときも、書き戻したことを、自分の変更とみなす", (_, changes, stored) => {
-    const merged = merge(writeOn(send(changes), draftOf(ARTICLE)), save(stored));
+  ])("%sを足して送ったときも、書いたものを変えない", (_, changes, stored) => {
+    for (const later of [{}, draftOf(ARTICLE)]) {
+      const edited = writeOn(send(changes), later);
+      const merged = merge(edited, save(stored));
 
-    expect(merged.draft).toEqual(draftOf(ARTICLE));
-    expect(clashed(merged)).toEqual([]);
+      expect(merged.draft).toEqual(edited.draft);
+      expect(clashed(merged)).toEqual([]);
+    }
   });
 
   it("1 つ後の版が、送ったものと違えば、保存できていないので、ほかの人も直したところだけがぶつかる", () => {

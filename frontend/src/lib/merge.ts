@@ -47,8 +47,8 @@ export function merge({ draft, base }: Edited, article: ArticleUpdate): Edited {
 /** 2 人が直す前の内容。どちらだったのかが分からなければ、ありえるものをすべて答える。 */
 function originsOf({ article, sent }: Base, latest: ArticleUpdate): Draft[] {
   if (!sent) return [draftOf(article)];
-  // 送ったものと同じ内容なら、保存できていた
-  if (!toUpdate(sent, { article: latest, unsettled: [] })) return [sent];
+  // 送ったものと同じ内容なら、保存できていて、ほかの人の変更はない
+  if (!toUpdate(sent, { article: latest, unsettled: [] })) return [draftOf(latest)];
   // 版は、内容が変わるたびに 1 つ進む。1 つしか進んでいないのに、送ったものと違うなら、変えたのは、ほかの人である
   if (latest.version === article.version + 1) return [draftOf(article)];
   return [sent, draftOf(article)];

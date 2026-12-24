@@ -392,6 +392,13 @@ describe("保存しようとして、返事がなかったとき", () => {
     expect(localStorage).toHaveLength(0);
   });
 
+  it("題名の前後に空白を付けて送っていても、ほかの人の変更があったとは伝えない", async () => {
+    const { user } = await open();
+    write(title(), " 新しい題名 ");
+    await sendUnanswered(user);
+    await saveAsShown(user);
+  });
+
   it("上書きしようとしたのなら、また保存すると、見えているとおりになる", async () => {
     const { user, client } = await open();
     write(body(), mine);
