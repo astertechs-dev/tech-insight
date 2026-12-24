@@ -59,6 +59,16 @@ describe("Verdict", () => {
     expect(onAsk).toHaveBeenCalledOnce();
   });
 
+  it("絞り込んでいても、質問の例は、すべての記事から探す", () => {
+    renderVerdict({ near: { count: 0, threshold: null } }, { category: "Frontend" });
+
+    const [example] = within(examples()!).getAllByRole("link");
+    expect(example).toHaveAttribute(
+      "href",
+      `/?${new URLSearchParams({ q: example!.textContent })}`,
+    );
+  });
+
   it("絞り込んだためにないだけなら、質問を残して、絞り込みを外せるようにする", () => {
     renderVerdict(
       { titles: ["遠い記事"], near: { count: 0, threshold: 0.4 } },
