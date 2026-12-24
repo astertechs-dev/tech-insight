@@ -36,6 +36,42 @@ http://localhost:3000 を開いて上から順に試すと、主な機能をひ�
 7. **編集する。** 記事の上の「編集」を押す。シークレットウィンドウでも同じ記事を編集し、同じ行を違う内容に直して順に保存すると、ほかの人の変更とぶつかったときの動きも試せる。
 8. **削除する。** 記事の横の列の、いちばん下にある「この記事を削除」を押す。
 
+## 全体の構成
+
+`docker compose up` で、次の 5 つのサービスが動く。
+
+```mermaid
+flowchart LR
+    browser["ブラウザー"] --> web["web<br>画面"]
+    web --> api["api<br>API と意味検索"]
+    api --> db[("db<br>記事とベクトル")]
+    migrate["migrate<br>表の形を最新にして、終わる"] --> db
+    import["import<br>まだない記事を CSV から入れて、終わる"] --> db
+```
+
+| 場所         | 使っているもの                                                   |
+| ------------ | ---------------------------------------------------------------- |
+| 画面         | Next.js 16、React 19、TypeScript、Tailwind CSS 4、TanStack Query |
+| API          | Python 3.14、FastAPI、SQLAlchemy、Alembic                        |
+| データベース | PostgreSQL 18、pgvector、pg_trgm                                 |
+| 意味検索     | EmbeddingGemma 2、ONNX Runtime（CPU だけで動く）                 |
+| テスト       | pytest、Vitest、Playwright、axe                                  |
+
+```text
+backend/           API と意味検索
+  src/techinsight/ 記事、検索、ベクトル、取り込み、測定のように、機能ごとに分ける
+  migrations/      表の形を変える手順
+  tests/           本物の PostgreSQL を使うテスト
+frontend/          画面
+  src/app/         URL ごとの画面
+  src/components/  画面を組み立てる部品
+  src/lib/         部品に依存しない処理
+  e2e/             本物のブラウザーを使うテスト
+data/              はじめに取り込む記事
+docs/              設計書と、選んだ理由の記録
+scripts/           CI で使うスクリプト
+```
+
 ## 開発
 
 Docker のほかに、[uv](https://docs.astral.sh/uv/) と Node.js 26 を使う。
