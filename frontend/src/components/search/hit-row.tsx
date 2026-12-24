@@ -13,12 +13,14 @@ type HitRowProps = {
   conditions: Conditions;
   /** 文字を大きくして、本文の一部も見せる */
   large?: boolean;
+  /** 目で見れば分かるので、読み上げだけで伝えること */
+  spoken?: string;
   /** 右の空きに置くもの。空きの幅は、広い画面では `--lane` で決める */
   children?: ReactNode;
 };
 
 /** 探して見つかった記事の 1 件。一致した語が分かっていれば、題名と、その前後の本文で目立たせる。 */
-export function HitRow({ hit, conditions, large, children }: HitRowProps) {
+export function HitRow({ hit, conditions, large, spoken, children }: HitRowProps) {
   const { article, same_content } = hit;
   const { open, link } = useArticleLink(article.id, conditions);
   const matched = "highlight" in hit;
@@ -44,6 +46,7 @@ export function HitRow({ hit, conditions, large, children }: HitRowProps) {
           {same_content > 0 && (
             <span>同じ内容の記事が、ほかに {same_content.toLocaleString("ja-JP")} 件</span>
           )}
+          {spoken && <span className="sr-only">{spoken}</span>}
         </ArticleFacts>
       </div>
       {children && <div className="relative">{children}</div>}

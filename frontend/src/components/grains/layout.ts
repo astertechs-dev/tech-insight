@@ -1,5 +1,5 @@
 import type { Ranking } from "@/lib/api/queries";
-import type { Facet } from "@/lib/api/schema";
+import type { Distribution, Facet } from "@/lib/api/schema";
 
 /** 記事を表す粒。位置と大きさは、図の左上から測った px */
 export type Grain = {
@@ -82,6 +82,12 @@ export function nearness({
     }
   };
   return { unit, layout: (box) => pile(box, fill) };
+}
+
+/** 近さが、`nearness` の図の横軸のどこに当たるか。左端が 0、右端が 1 */
+export function positionOf(similarity: number, { start, step, categories }: Distribution): number {
+  const bins = categories[0]?.counts.length ?? 1;
+  return (similarity - start) / (step * bins);
 }
 
 /** 粒が多すぎて、見分けられず、動きも重くなることがないように、いくつかの記事を 1 粒にまとめる。 */

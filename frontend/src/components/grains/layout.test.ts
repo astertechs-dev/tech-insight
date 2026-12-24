@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Box, dunes, type Grain, nearness } from "./layout";
+import { type Box, dunes, type Grain, nearness, positionOf } from "./layout";
 
 const categories = [
   { name: "AI/ML", count: 255 },
@@ -139,5 +139,19 @@ describe("nearness", () => {
     expect(unit).toBe(5);
     expect(grains).toHaveLength(2000);
     expect(misplaced(grains, box)).toEqual([]);
+  });
+});
+
+describe("positionOf", () => {
+  it("図の左端を 0、右端を 1 として、近さの位置を答える", () => {
+    const distribution = {
+      start: 0.2,
+      step: 0.1,
+      categories: [{ name: "Backend", counts: [1, 0, 0, 1] }],
+    };
+
+    expect(positionOf(0.2, distribution)).toBe(0);
+    expect(positionOf(0.4, distribution)).toBeCloseTo(0.5);
+    expect(positionOf(0.6, distribution)).toBeCloseTo(1);
   });
 });
