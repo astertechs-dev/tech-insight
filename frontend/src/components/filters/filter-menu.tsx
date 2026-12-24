@@ -47,7 +47,7 @@ export function FilterMenu({ label, options, onChoose }: FilterMenuProps) {
     <details
       ref={menu}
       onKeyDown={(event) => event.key === "Escape" && close()}
-      className="group @lg:relative"
+      className="group/details @lg:relative"
     >
       <SummaryButton>{label}</SummaryButton>
       {/* 余白やスクロールバーを押すと、現在地は、押したところを囲む要素に移る。tabIndex で、一覧の中に留める */}
