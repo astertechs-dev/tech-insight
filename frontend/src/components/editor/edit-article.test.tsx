@@ -286,7 +286,8 @@ describe("保存しようとして、返事がなかったとき", () => {
       throw new TypeError("Failed to fetch");
     });
     await user.click(button(/保存する$/));
-    expect(await screen.findByRole("alert")).toHaveTextContent("API から返事がありません");
+    await waitFor(() => expect(title()).toBeEnabled());
+    expect(screen.getByRole("alert")).toHaveTextContent("API から返事がありません");
   }
 
   /** 見えているとおりに保存され、自分が保存したものを、ほかの人の変更だとは伝えない。 */
@@ -335,6 +336,25 @@ describe("保存しようとして、返事がなかったとき", () => {
       await prepare(opened);
       await saveAsShown(opened.user);
     });
+
+    it.each([
+      ["できていても", true],
+      ["できていなくても", false],
+    ])(
+      "変更を取り消して保存し、また返事がなければ、その保存が%s、次は見えているとおりに保存される",
+      async (_, savedAgain) => {
+        const { user } = await open();
+        write(title(), "新しい題名");
+        write(body(), mine);
+        await sendUnanswered(user, saved);
+
+        await user.click(button("変更を取り消す"));
+        await sendUnanswered(user, savedAgain);
+        expect(title()).toHaveValue("題名");
+        expect(body()).toHaveValue(CONTENT);
+        await saveAsShown(user);
+      },
+    );
   });
 
   it("保存されたかを確かめられない間は、書いたものを残し、確かめられるようになったら保存する", async () => {

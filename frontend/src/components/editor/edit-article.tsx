@@ -76,11 +76,14 @@ function Editor({ id }: { id: number }) {
   async function save() {
     let notice = "保存しました";
     const done = await store.publish(draft, async (revise) => {
-      try {
-        await send(edited!, revise);
-        return id;
-      } catch (error) {
-        if (!isConflict(error as ApiError)) throw error;
+      // 前に送ったものに返事がなければ、保存できていたかを、先に今の記事で確かめる
+      if (!edited!.base.sent) {
+        try {
+          await send(edited!, revise);
+          return id;
+        } catch (error) {
+          if (!isConflict(error as ApiError)) throw error;
+        }
       }
       const latest = await client.fetchQuery({ ...query, staleTime: 0 });
       // 見せたところは、上書きすると決めて押している。見せた後の変更とだけ合わせる
