@@ -263,6 +263,8 @@ describe("EditArticle", () => {
     expect(body()).toHaveValue("書き直した本文");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "すべて消す" })).not.toBeInTheDocument();
+    // 近道のキーを続けて押しただけでは、公開しない
+    expect(button("新しい記事として公開する")).not.toHaveAttribute("aria-keyshortcuts");
     expect(screen.getByRole("radio", { name: "選ぶ" })).toBeChecked();
     expect(kept()).toMatchObject({ content: "書き直した本文" });
 
