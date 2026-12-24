@@ -40,18 +40,6 @@ describe("ArticleTip", () => {
     });
   });
 
-  it("通り過ぎただけの粒については、尋ねない", async () => {
-    ask.mockImplementation(async (params) =>
-      Response.json(semanticResults({ titles: [`${params.get("page")} ページ目`] })),
-    );
-    const { rerender } = renderInApp(tip(0));
-    rerender(tip(20));
-    rerender(tip(40));
-
-    expect(await screen.findByRole("link", { name: "3 ページ目" })).toBeVisible();
-    expect(ask).toHaveBeenCalledOnce();
-  });
-
   it("いくつかの記事を 1 粒にまとめていれば、ほかにもあることを伝える", async () => {
     ask.mockResolvedValueOnce(Response.json(semanticResults({ titles: ["一番"] })));
     renderInApp(tip(0, 5));

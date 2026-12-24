@@ -126,6 +126,33 @@ test("吹き出しは、上まで移っても消えず、Esc を押すか、図�
   await expect(heading(page)).toHaveText(nearest);
 });
 
+test("図の上を通り過ぎるだけなら、何も出さず、題名も尋ねない", async ({ page }) => {
+  await page.goto(pathTo({ q: DEPLOY }));
+  await expect(titles(page).first()).toBeVisible();
+  const asked: string[] = [];
+  page.on("request", (request) => void asked.push(request.url()));
+
+  // 一覧から、粒の多いところを横切って、図の上にある絞り込みを押しに行く
+  const [x, y] = await pointIn(page, 0.35, 1.2);
+  const author = page.locator("summary", { hasText: "著者" });
+  const to = (await author.boundingBox())!;
+  await page.mouse.move(x, y);
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 25 });
+  await expect(tip(page)).toHaveCount(0);
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(author.locator("..")).toHaveAttribute("open");
+  expect(asked.filter((url) => url.includes("/search/"))).toEqual([]);
+});
+
+test("止まる前に押しても、前に止まった粒ではなく、押した山に絞り込む", async ({ page }) => {
+  await page.goto("/");
+  await page.mouse.move(...(await pointIn(page, 0.12, 0.9)));
+  await expect(tip(page)).toHaveText("AI/ML");
+  await page.mouse.click(...(await pointIn(page, 0.88, 0.9)));
+  await expect(page).toHaveURL(pathTo({ category: "Frontend" }));
+});
+
 test("はじめの画面の図で、山に重ねるとカテゴリと件数が出て、押すと絞り込む", async ({ page }) => {
   await page.goto("/");
   await expect.poll(async () => (await vivid(page))[1]).toBeGreaterThan(0.9);

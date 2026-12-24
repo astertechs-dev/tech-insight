@@ -8,10 +8,13 @@ import {
   useRef,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
 import { type Figure, type Grain, grainAt } from "./layout";
 
 /** 粒からこの px まで離れていても、触れたとみなす。指は、粒よりずっと太い */
 const REACH = { mouse: 12, finger: 24 };
+/** マウスは、この ms だけ止まったら、触れたとみなす。通り過ぎるだけで、まわりのボタンを吹き出しで覆わないようにする */
+const REST_MS = 120;
 /** 吹き出しの幅。図のほうが狭ければ、図の幅にする */
 const TIP_WIDTH = 304;
 /** 図の上に、この px の空きがなければ、吹き出しを下に出す。上に留まる入力欄に隠れないようにする */
@@ -40,7 +43,7 @@ type Pointed = Pick<TouchableProps, "layout"> & {
 /**
  * 粒の図に触れると、触れた粒が何かを、吹き出しで伝える。
  *
- * マウスなら、重ねると出て、押すと吹き出しのリンクへ移る。指なら、触れると出て、吹き出しを押すと移る。
+ * マウスなら、止めると出て、押すと吹き出しのリンクへ移る。指なら、触れると出て、吹き出しを押すと移る。
  * どちらも近道である。同じことが、一覧と、図の下の件数でもできるので、キーボードでは触れられなくてよい。
  */
 export function Touchable({ layout, standIn, describe, children }: TouchableProps) {
@@ -48,6 +51,7 @@ export function Touchable({ layout, standIn, describe, children }: TouchableProp
   /** 図に置いた粒。触れるたびに置き直すと重いので、置き方と幅が同じなら、使い回す */
   const placed = useRef<{ layout: unknown; width: number; grains: Grain[] }>(null);
   const byFinger = useRef(false);
+  const resting = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [last, setPointed] = useState<Pointed>();
   // 粒が並び直したら、前に触れた粒は、もうそこにない
   const pointed = last?.layout === layout ? last : undefined;
@@ -92,17 +96,27 @@ export function Touchable({ layout, standIn, describe, children }: TouchableProp
   const inTip = (event: MouseEvent) => tip.current?.contains(event.target as Node);
 
   function hover(event: PointerEvent<HTMLDivElement>) {
+    clearTimeout(resting.current);
     if (event.pointerType === "touch" || inTip(event)) return;
     const found = find(event, REACH.mouse);
     event.currentTarget.style.cursor = found ? "pointer" : "";
-    // 粒のないところへ動いても残し、吹き出しまでたどれるようにする
-    if (found && found.grain !== pointed?.grain) setPointed(found);
+    // 粒のないところで止まっても残し、吹き出しまでたどれるようにする
+    if (found) resting.current = setTimeout(() => setPointed(found), REST_MS);
+  }
+
+  function leave(event: PointerEvent) {
+    clearTimeout(resting.current);
+    if (event.pointerType !== "touch") setPointed(undefined);
   }
 
   function press(event: MouseEvent<HTMLDivElement>) {
     if (inTip(event)) return;
+    clearTimeout(resting.current);
     if (byFinger.current) return setPointed(find(event, REACH.finger));
-    if (!find(event, REACH.mouse)) return;
+    const found = find(event, REACH.mouse);
+    if (!found) return;
+    // 止まる前に押しても、前に止まった粒ではなく、押した粒のリンクへ移る
+    flushSync(() => setPointed(found));
     // 新しいタブで開くために一緒に押したキーも、リンクに伝える
     const { ctrlKey, metaKey, shiftKey, altKey } = event;
     const keys = { ctrlKey, metaKey, shiftKey, altKey };
@@ -114,7 +128,7 @@ export function Touchable({ layout, standIn, describe, children }: TouchableProp
     <div
       onPointerDown={(event) => void (byFinger.current = event.pointerType === "touch")}
       onPointerMove={hover}
-      onPointerLeave={(event) => event.pointerType !== "touch" && setPointed(undefined)}
+      onPointerLeave={leave}
       onClick={press}
       className={`relative ${shown ? "z-10" : "z-0"}`}
     >

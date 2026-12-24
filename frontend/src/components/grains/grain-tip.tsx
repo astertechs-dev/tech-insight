@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
 import { articlesQuery, type Listing, type Ranking } from "@/lib/api/queries";
 import { hrefWith } from "@/lib/conditions";
 import { ArticleTitle } from "../article-title";
@@ -7,9 +6,6 @@ import { Grain } from "../category";
 import { SwitchLink } from "../switch-link";
 import { ArticleFacts } from "../article-facts";
 import type { Grain as Drawn } from "./layout";
-
-/** この時間とどまった粒の記事だけを尋ねる。図の上を通り過ぎるだけで、何十回も尋ねることがないようにする */
-const PAUSE_MS = 100;
 
 type ArticleTipProps = {
   ranking: Ranking;
@@ -28,17 +24,8 @@ export function ArticleTip({ ranking, grain, unit }: ArticleTipProps) {
   const { category, rank = 0 } = grain;
   // カテゴリで絞り込むと、同じカテゴリの中での番号が、そのまま並ぶ順になる
   const page = Math.floor(rank / per_page) + 1;
-  const [paused, setPaused] = useState<Drawn>();
-  const { data, isError } = useQuery({
-    ...articlesQuery({ ...conditions, category, page }),
-    enabled: paused === grain,
-  });
+  const { data, isError } = useQuery(articlesQuery({ ...conditions, category, page }));
   const hit = data?.kind === "ranking" ? data.items[rank % per_page] : undefined;
-
-  useEffect(() => {
-    const timer = setTimeout(() => setPaused(grain), PAUSE_MS);
-    return () => clearTimeout(timer);
-  }, [grain]);
 
   if (isError) return <p className="text-ui">題名を受け取れませんでした</p>;
   if (!hit) return <Skeleton />;
