@@ -129,12 +129,12 @@ test("吹き出しは、上まで移っても消えず、Esc を押すか、図�
 test("はじめの画面の図で、山に重ねるとカテゴリと件数が出て、押すと絞り込む", async ({ page }) => {
   await page.goto("/");
   await expect.poll(async () => (await vivid(page))[1]).toBeGreaterThan(0.9);
-  const point = await pointIn(page, 0.38, 0.9);
+  const point = await pointIn(page, 0.3, 0.9);
   await page.mouse.move(...point);
   await expect(tip(page)).toHaveText("Backend");
   await expect(figure(page)).toContainText("252 件");
 
-  // 裾の重なった 4 つの山のうち、触れた山だけが濃いまま残り、輪がその頂上を指す
+  // 裾の重なった 4 つの山のうち、触れた山だけが濃いまま残り、輪は、触れた裾ではなく頂上を指す
   const [left, right] = await vivid(page);
   expect(right - left).toBeLessThan(0.4);
   const canvas = (await figure(page).locator("canvas").boundingBox())!;
@@ -143,6 +143,18 @@ test("はじめの画面の図で、山に重ねるとカテゴリと件数が�
 
   await page.mouse.click(...point);
   await expect(page).toHaveURL(pathTo({ category: "Backend" }));
+});
+
+test("図の上にはみ出した吹き出しへも、途中で消えずに移れる", async ({ page }) => {
+  await page.goto("/");
+  await page.mouse.move(...(await pointIn(page, 0.12, 0.5)));
+  await expect(tip(page)).toHaveText("AI/ML");
+
+  const { x, y, width, height } = (await tip(page).boundingBox())!;
+  await page.mouse.move(x + width / 2, y + height / 2, { steps: 20 });
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(page).toHaveURL(pathTo({ category: "AI/ML" }));
 });
 
 test("新しいタブで開くキーを押しながら粒を押すと、新しいタブで開く", async ({ page }) => {
