@@ -12,7 +12,10 @@ export type Spot = {
   article: ArticleSummary;
   /** 一覧の先頭から数えた番号 */
   number: number;
+  /** 一覧の件数。質問に近い記事なら、近い記事だけの件数 */
   total: number;
+  /** 質問に近いか。質問していなければ `undefined` */
+  near?: boolean;
   /** 前後の記事の URL。ページの端なら、隣のページも開く。前後に記事がなければ `undefined` */
   previous?: string;
   next?: string;
@@ -50,12 +53,15 @@ export function useSpot(id: number, conditions: Conditions): Spot | undefined {
 
   if (!articles || !article) return undefined;
 
+  const number = (page - 1) * articles.per_page + at + 1;
+  const near = articles.kind === "ranking" ? number <= articles.near.count : undefined;
   const linkTo = (neighbor: ArticleSummary | undefined, page: number) =>
     neighbor && hrefWith(shown, { article: neighbor.id, page });
   return {
     article,
-    number: (page - 1) * articles.per_page + at + 1,
-    total: articles.total,
+    number,
+    total: articles.kind === "ranking" && near ? articles.near.count : articles.total,
+    near,
     previous:
       at > 0
         ? linkTo(listed[at - 1], page)

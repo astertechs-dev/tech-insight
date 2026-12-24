@@ -32,8 +32,12 @@ export function Band({ id, spot, conditions }: BandProps) {
           <Step href={spot.previous} name="前の記事" icon={ChevronUp} />
           <Step href={spot.next} name="次の記事" icon={ChevronDown} />
           {/* 移ると現在地はボタンに残るので、どの記事になったのかを読み上げで伝える */}
-          <p aria-live="polite" className="ml-2 text-ui text-ink-faint tabular-nums">
-            <span aria-hidden>
+          <p
+            aria-live="polite"
+            className="ml-2 min-w-0 flex-1 text-ui break-keep text-ink-faint tabular-nums"
+          >
+            {spot.near !== undefined && (spot.near ? "近い記事 " : "離れた記事 ")}
+            <span aria-hidden className="whitespace-nowrap">
               {spot.number.toLocaleString("ja-JP")} / {spot.total.toLocaleString("ja-JP")}
             </span>
             <span className="sr-only">
