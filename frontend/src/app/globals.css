@@ -167,6 +167,7 @@
   /* 角の丸みと影 */
   --shadow-*: initial;
   --shadow-popover: 0 16px 40px -16px light-dark(rgb(23 28 35 / 0.3), rgb(0 0 0 / 0.8));
+  --shadow-box: 0 10px 28px -14px light-dark(rgb(23 28 35 / 0.24), rgb(0 0 0 / 0.8));
   --radius-*: initial;
   --radius-control: 0.5rem;
   --radius-card: 0.75rem;

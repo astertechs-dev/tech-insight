@@ -14,7 +14,7 @@ export const LOOK_CLASSES: Record<Look, string> = {
 
 type ButtonProps = ComponentProps<"button"> & {
   /**
-   * `primary` は、その画面でいちばん押してほしいもの 1 つに使う。上の帯の「記事を書く」は、別に数える。
+   * `primary` は、その画面でいちばん押してほしいもの 1 つに使う。
    * `danger` は、押すと元に戻せないものに使う
    */
   look?: Look;

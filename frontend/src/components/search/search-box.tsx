@@ -89,7 +89,7 @@ export function SearchBox({ conditions, compact, onAsk, onReturn }: SearchBoxPro
       // 前に来たときの入力を、ブラウザーが書き戻さないようにする。URL の条件と合わなくなる
       autoComplete="off"
       onSubmit={submit}
-      className={`relative flex flex-wrap items-center gap-2 rounded-card bg-panel pr-2.5 pl-4.5 ${compact ? "py-1.5" : "py-2.5"}`}
+      className={`relative flex flex-wrap items-center gap-2 rounded-card bg-popover pr-2.5 pl-4.5 shadow-box ${compact ? "py-1.5" : "py-2.5"}`}
     >
       <div className="flex min-w-0 grow-999 basis-72 items-center gap-2">
         <Search size={20} aria-hidden className="flex-none text-ink-faint" />

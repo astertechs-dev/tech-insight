@@ -37,7 +37,7 @@ export function Examples({ conditions, onAsk }: ExamplesProps) {
           <SwitchLink
             href={hrefWith(conditions, { q })}
             onClick={onAsk}
-            className="flex min-h-8 items-center rounded-control bg-focus/13 px-3 text-ui hover:bg-focus/24 pointer-coarse:min-h-control"
+            className="flex min-h-8 items-center rounded-control bg-control px-3 text-ui inset-ring inset-ring-transparent hover:inset-ring-line-strong pointer-coarse:min-h-control"
           >
             {q}
           </SwitchLink>
