@@ -145,6 +145,17 @@ test("図の上を通り過ぎるだけなら、何も出さず、題名も尋�
   expect(asked.filter((url) => url.includes("/search/"))).toEqual([]);
 });
 
+test("絞り込みの一覧を開いたまま図に触れても、一覧が手前に残り、選べる", async ({ page }) => {
+  await page.goto(pathTo({ q: DEPLOY }));
+  const author = page.locator("details", { hasText: "著者" });
+  await author.locator("summary").click();
+  await page.mouse.move(...(await pointIn(page, ...NEAREST)));
+  await expect(tip(page)).toBeVisible();
+
+  await author.getByRole("link").nth(2).click();
+  await expect(page).toHaveURL(/author=/);
+});
+
 test("止まる前に押しても、前に止まった粒ではなく、押した山に絞り込む", async ({ page }) => {
   await page.goto("/");
   await page.mouse.move(...(await pointIn(page, 0.12, 0.9)));
