@@ -102,17 +102,20 @@ test("答えを受け取れなくても、質問した画面のまま、やり�
   await expect(near(page)).toBeVisible();
 });
 
-test("答えが届くのが遅いと、探していることを伝える", async ({ page }) => {
+test("答えが届くのが遅いと、一覧が見えていない低い画面でも、探していることを伝える", async ({
+  page,
+}) => {
   const answer = deferred<void>();
   await page.route("**/api/v1/search/semantic?*", async (route) => {
     await answer.promise;
     await route.continue();
   });
+  await page.setViewportSize({ width: 640, height: 400 }); // 1280×800 を 2 倍に拡大した広さ
   await page.goto("/");
 
   await link(page, DEPLOY).click();
-  const waiting = results(page).getByText("探しています…");
-  await expect(waiting).toBeInViewport();
+  const waiting = page.getByText("探しています…");
+  await expect(waiting).toBeInViewport({ ratio: 1 });
 
   answer.resolve();
   await expect(near(page)).toBeVisible();
