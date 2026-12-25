@@ -1,7 +1,8 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { reload } from "@/lib/reload";
-import { useCatchUp } from "./switch-link";
+import { renderInApp } from "@/test/render";
+import { SwitchLink, useCatchUp } from "./switch-link";
 
 // 画面が見せている条件。Next.js が URL の変化を見落とすと、ここだけが古いまま残る
 vi.mock("next/navigation", () => ({
@@ -94,6 +95,20 @@ it("待っている間にほかのリンクを押したら、邪魔をしない"
   vi.runAllTimers();
   expect(told).not.toHaveBeenCalled();
   expect(reload).not.toHaveBeenCalled();
+});
+
+it("画面が動き出した直後に押した SwitchLink が届かなければ、画面に知らせる", () => {
+  window.history.pushState(null, "", "/articles?sort=oldest");
+  renderInApp(
+    <>
+      <Screen />
+      <SwitchLink href="/articles?sort=newest">新しい順</SwitchLink>
+    </>,
+  );
+  fireEvent.click(screen.getByText("新しい順"));
+  const told = vi.spyOn(window.history, "replaceState");
+  vi.runAllTimers();
+  expect(told).toHaveBeenCalledOnce();
 });
 
 it("新しいタブで開いただけなら、続けて待つ", () => {
