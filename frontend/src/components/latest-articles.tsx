@@ -116,19 +116,25 @@ function Card({ article, conditions, onOpen }: ItemProps) {
   );
 }
 
-/** 絵を付けない 1 行。幅があれば、題名、本文の書き出し、カテゴリなどを横に並べる。 */
+/** 小さな絵の付いた 1 行。幅があれば、本文の書き出しを右に置く。 */
 function Row({ article, conditions, onOpen }: ItemProps) {
   return (
     <li
-      className={`${ROW_CLASSES} grid gap-x-8 gap-y-1 border-b border-line px-3 py-3 @4xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)_14rem] @4xl:items-center`}
+      className={`${ROW_CLASSES} flex items-start gap-4 border-b border-line px-3 py-3 @3xl:items-center @3xl:gap-5`}
     >
-      <ArticleTitle
-        as="h3"
-        title={article.title}
-        link={{ ...articleLink(article.id, conditions), onClick: onOpen }}
-      />
-      <Excerpt text={article.excerpt} className="line-clamp-2" />
-      <ArticleFacts article={article} className="@4xl:text-right" />
+      {/* 文字を大きくしても、題名の場所が残るようにする */}
+      <Thumbnail article={article} className="w-[min(7rem,30%)] flex-none" />
+      <div className="grid min-w-0 flex-1 gap-x-8 gap-y-1 @3xl:grid-cols-2 @3xl:items-center">
+        <div className="min-w-0">
+          <ArticleTitle
+            as="h3"
+            title={article.title}
+            link={{ ...articleLink(article.id, conditions), onClick: onOpen }}
+          />
+          <ArticleFacts article={article} className="mt-0.5" />
+        </div>
+        <Excerpt text={article.excerpt} className="line-clamp-2 @3xl:line-clamp-3" />
+      </div>
     </li>
   );
 }

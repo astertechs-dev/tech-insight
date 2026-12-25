@@ -1,5 +1,6 @@
 import { render } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { reload } from "@/lib/reload";
 import { useCatchUp } from "./switch-link";
 
 // 画面が見せている条件。Next.js が URL の変化を見落とすと、ここだけが古いまま残る
@@ -7,6 +8,8 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/articles",
   useSearchParams: () => new URLSearchParams("sort=oldest"),
 }));
+
+vi.mock("@/lib/reload", () => ({ reload: vi.fn() }));
 
 function Screen() {
   useCatchUp();
@@ -25,17 +28,24 @@ it.each([
   render(<Screen />);
   vi.runAllTimers();
   window.history.pushState({ chosen: "article-5" }, "", href);
+  vi.mocked(reload).mockClear();
   const told = vi.spyOn(window.history, "replaceState");
 
   window.dispatchEvent(new PopStateEvent("popstate"));
-  vi.runAllTimers();
+  vi.advanceTimersByTime(500);
   if (tells) {
     expect(told).toHaveBeenCalledExactlyOnceWith(
       { chosen: "article-5" },
       "",
       `${window.location.origin}${href}`,
     );
+    expect(reload).not.toHaveBeenCalled();
+    // 知らせても画面が変わらなければ、読み込み直す
+    vi.runAllTimers();
+    expect(reload).toHaveBeenCalledOnce();
   } else {
+    vi.runAllTimers();
+    expect(reload).not.toHaveBeenCalled();
     expect(told).not.toHaveBeenCalled();
   }
 });
