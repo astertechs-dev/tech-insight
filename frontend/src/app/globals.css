@@ -183,8 +183,8 @@
   --radius-card: 0.75rem;
 }
 
-/* いくつかから 1 つを選ぶ部品の中の、選んでいるもの。リンクでも、ラジオボタンの隣の文字でも使える */
-@custom-variant chosen (&:is([aria-current="true"], input:checked + *));
+/* いくつかから 1 つを選ぶ部品の中の、選んでいるもの。リンクでも、ボタンでも、ラジオボタンの隣の文字でも使える */
+@custom-variant chosen (&:is([aria-current="true"], [aria-pressed="true"], input:checked + *));
 
 /* 枠は影で描いているので、OS の高コントラストでは消える。そのときは、本物の線で描く */
 @utility inset-ring {

@@ -1,5 +1,16 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { cards, heading, link, reader, results, rows, scrolled, tabTo, width } from "./support";
+import {
+  cards,
+  heading,
+  link,
+  reader,
+  results,
+  rows,
+  scrolled,
+  tabTo,
+  width,
+  view,
+} from "./support";
 
 const titles = (page: Page) => rows(page);
 
@@ -165,6 +176,47 @@ test.describe("はじめの画面", () => {
 
     await page.goBack();
     await expect(cards(page).nth(4)).toHaveText(name!);
+  });
+
+  test("一覧に切り替えると、20 件を縦に並べる。開き直しても、記事から戻っても、一覧のまま", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await expect(view(page, "カード")).toHaveAttribute("aria-pressed", "true");
+    await view(page, "一覧").click();
+    await expect(cards(page)).toHaveCount(20);
+    const columns = await cards(page).evaluateAll((links) =>
+      links.map((link) => link.closest("li")!.getBoundingClientRect().left),
+    );
+    expect(new Set(columns).size).toBe(1);
+
+    await page.reload();
+    await expect(cards(page)).toHaveCount(20);
+
+    // カードでは出ない、10 件目より後の記事からも、続けられる
+    const row = cards(page).nth(14);
+    const name = await row.textContent();
+    await row.click();
+    await expect(heading(page)).toHaveText(name!);
+    await page.goBack();
+    await expect(row).toBeFocused();
+    await expect(row).toBeInViewport();
+
+    await page.setViewportSize({ width: 320, height: 640 });
+    expect(await width(page)).toBe(320);
+    await view(page, "カード").click();
+    await expect(cards(page)).toHaveCount(9);
+    expect(await width(page)).toBe(320);
+  });
+
+  test.describe("JavaScript が動く前", () => {
+    test.use({ javaScriptEnabled: false });
+
+    test("一覧を選んであれば、サーバーが最初から一覧で返す", async ({ page, context, baseURL }) => {
+      await context.addCookies([{ name: "home-view", value: "list", url: baseURL! }]);
+      await page.goto("/");
+      await expect(cards(page)).toHaveCount(20);
+    });
   });
 
   test("すべての記事へ移ると、一覧の見出しから続けて操作できる", async ({ page }) => {

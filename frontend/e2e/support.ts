@@ -48,6 +48,9 @@ export const method = (page: Page, name: "意味" | "キーワード") =>
 /** はじめの画面に並んだ、新しい記事のリンク */
 export const cards = (page: Page) =>
   page.getByRole("region", { name: "新しい記事" }).getByRole("heading").getByRole("link");
+/** はじめの画面の、新しい記事の並べ方 */
+export const view = (page: Page, name: "カード" | "一覧") =>
+  page.getByRole("group", { name: "並べ方" }).getByRole("button", { name, exact: true });
 /** 画面の左の、見出し、一覧、質問を書く欄 */
 export const results = (page: Page) => page.getByRole("region", { name: "記事の一覧" });
 /** 一覧に並んだ記事のリンク */

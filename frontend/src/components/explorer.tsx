@@ -4,6 +4,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useLayoutEffect, useRef, useState } from "react";
 import { articlesQuery, firstOf, summariesOf } from "@/lib/api/queries";
 import { articleIn, isHome, parseConditions } from "@/lib/conditions";
+import type { HomeView } from "@/lib/home-view";
 import { useAnswer } from "./answer";
 import { Home } from "./home";
 import { ArticleList } from "./list/article-list";
@@ -15,8 +16,13 @@ import { SearchBox } from "./search/search-box";
 import { Split } from "./split";
 import { chosenLink, useCatchUp } from "./switch-link";
 
+type ExplorerProps = WithMarkdown & {
+  /** サーバーで読んだ、はじめの画面での並べ方 */
+  homeView?: HomeView;
+};
+
 /** 記事を探して、読む画面。URL が変わると、開き直さずに中身を入れ替える。 */
-export function Explorer({ Markdown }: WithMarkdown) {
+export function Explorer({ Markdown, homeView = "cards" }: ExplorerProps) {
   const split = useRef<Split>(null);
   const pathname = usePathname();
   const article = articleIn(pathname);
@@ -60,6 +66,7 @@ export function Explorer({ Markdown }: WithMarkdown) {
       <Home
         conditions={conditions}
         listing={data}
+        view={homeView}
         waiting={outdated}
         onLeave={() => void (leaving.current = "start")}
         onOpen={() => void (leaving.current = "startReading")}
