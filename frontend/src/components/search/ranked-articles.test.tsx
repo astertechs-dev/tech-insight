@@ -43,6 +43,13 @@ describe("RankedArticles", () => {
     expect(screen.getByText("三番")).toBeVisible();
   });
 
+  it("近い記事が 1 ページに収まらなければ、主題の件数を言わない", () => {
+    renderInApp(articles({ titles: three, near: { count: 250, threshold: 0.4 } }));
+
+    expect(headings(3)[0]).toBe("近い");
+    expect(screen.queryByText("2 件")).toBeNull();
+  });
+
   it("同じ主題の記事がなければ、見出しを付けずに並べる", () => {
     renderInApp(articles({ titles: ["甲: 停止", "乙"] }));
 
