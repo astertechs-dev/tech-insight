@@ -173,3 +173,18 @@ test("選ばずに見ていた記事を消すと、次の記事と入れ替わ�
   await expect(link(page, "選ばずに消す記事")).toHaveCount(0);
   await expect(reader(page)).toBeFocused();
 });
+
+test("一覧に 1 件だけの記事を、選ばずに見たまま消すと、一覧の見出しから続けられる", async ({
+  page,
+  post,
+}) => {
+  await post("ひとつだけ見つかる記事", "ひとつだけの本文");
+  await page.goto("/articles?q=ひとつだけの本文&mode=keyword");
+  await expect(reader(page)).toHaveAccessibleName("ひとつだけ見つかる記事");
+  await start(page).click();
+  await choice(page, "削除する").click();
+
+  await expect(notice(page)).toContainText("削除しました");
+  await expect(link(page, "ひとつだけ見つかる記事")).toHaveCount(0);
+  await expect(page.getByRole("group", { name: "結果と絞り込み" })).toBeFocused();
+});

@@ -21,11 +21,19 @@ export function RankedArticles({ ranking, opened, children }: RankedArticlesProp
   const { near, conditions } = ranking;
   const { close, others } = splitByNearness(ranking);
   const topics = topicsOf(ranking);
+  // 近い記事が 1 ページに収まらなければ、主題ごとの件数は分からない
+  const whole = close.length === near.count;
   return (
     <>
       {topics
         ? topics.map((topic) => (
-            <TopicSection key={topic.name ?? ""} topic={topic} ranking={ranking} opened={opened} />
+            <TopicSection
+              key={topic.name ?? ""}
+              topic={topic}
+              counted={whole}
+              ranking={ranking}
+              opened={opened}
+            />
           ))
         : close.length > 0 && (
             <ol>
@@ -51,13 +59,17 @@ export function RankedArticles({ ranking, opened, children }: RankedArticlesProp
   );
 }
 
-type TopicSectionProps = Pick<RankedArticlesProps, "ranking" | "opened"> & { topic: Topic };
+type TopicSectionProps = Pick<RankedArticlesProps, "ranking" | "opened"> & {
+  topic: Topic;
+  /** 主題の記事がすべて並んでいて、件数を言えるか */
+  counted: boolean;
+};
 
 /** 同じ主題の、近い記事。 */
-function TopicSection({ topic: { name, hits }, ranking, opened }: TopicSectionProps) {
+function TopicSection({ topic: { name, hits }, counted, ranking, opened }: TopicSectionProps) {
   return (
     <section>
-      <GroupHeading count={hits.length} lang={name && languageOf(name)}>
+      <GroupHeading count={counted ? hits.length : undefined} lang={name && languageOf(name)}>
         {name ?? "ほかの主題の記事"}
       </GroupHeading>
       <ol>
