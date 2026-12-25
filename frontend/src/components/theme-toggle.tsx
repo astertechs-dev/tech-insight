@@ -47,9 +47,10 @@ export function ThemeToggle() {
           <span className="absolute top-3 left-4.5 size-1 rounded-full bg-current" />
           <span className="absolute top-4.5 left-3 size-0.75 rounded-full bg-current" />
         </span>
+        {/* 高コントラストでは、外側の枠が本物の線になる。その太さの分だけ、位置を戻す */}
         <span
           data-knob
-          className={`absolute top-0.75 left-0.75 grid size-5.5 place-items-center rounded-full bg-knob text-on-knob shadow-box dark:translate-x-6 forced-colors:border ${MOVE_CLASSES}`}
+          className={`absolute top-0.75 left-0.75 grid size-5.5 place-items-center rounded-full bg-knob text-on-knob shadow-box dark:translate-x-6 forced-colors:top-0.5 forced-colors:left-0.5 forced-colors:border ${MOVE_CLASSES}`}
         >
           <Sun
             size={14}
