@@ -2,7 +2,8 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { usePathname, useSearchParams } from "next/navigation";
-import { type ComponentProps, type MouseEvent, useEffect, useState } from "react";
+import { type ComponentProps, type MouseEvent, useEffect, useEffectEvent } from "react";
+import { articleIn, LIST_PATH } from "@/lib/conditions";
 
 /**
  * 画面を開き直さずに、URL の条件だけを変える。
@@ -27,24 +28,40 @@ export function useSwitchTo() {
 /** 「戻る」で帰ってきた画面なら、そこで最後に選んだリンクを答える。`resume` の付いたものに限る。 */
 export const chosenLink = () => document.getElementById(window.history.state?.chosen);
 
+/** 「戻る」を押してから、画面が URL に追いついたかを確かめるまでの時間（ミリ秒） */
+const SETTLE_MS = 300;
+
 /**
- * 画面が動き出した直後に押された `SwitchLink` に、追いつく。
+ * URL だけが変わり、画面が前のまま残っていたら、画面を URL に追いつかせる。
  *
- * リンクを押せるようになってから、Next.js が URL の変化を見始めるまでには、わずかな間がある。
- * その間に押されると、URL だけが変わり、画面は変わらない。
+ * - リンクを押せるようになってから、Next.js が URL の変化を見始めるまでには、わずかな間がある。
+ *   その間に押された `SwitchLink` は、画面に届かない。
+ * - 再読み込みしたあとに「戻る」を続けて押すと、Next.js が、あとのほうを見落とすことがある。
  */
 export function useCatchUp() {
-  const [opened] = useState(`${usePathname()}?${useSearchParams()}`); // 画面を開いたときの URL
+  const shown = `${usePathname()}?${useSearchParams()}`;
+  const catchUp = useEffectEvent(() => {
+    const { href, pathname, searchParams } = new URL(window.location.href);
+    // 変わっていないのに知らせると、ほかの画面へ移る途中だったときに、取り消してしまう
+    const ours = pathname === "/" || pathname === LIST_PATH || articleIn(pathname) !== undefined;
+    if (ours && `${pathname}?${searchParams}` !== shown) {
+      window.history.replaceState({ chosen: window.history.state?.chosen }, "", href);
+    }
+  });
 
   useEffect(() => {
     // Next.js が見始めるのは、すべての部品の準備ができた後なので、そこまで待つ
-    const timer = setTimeout(() => {
-      const { href, pathname, searchParams } = new URL(window.location.href);
-      // 変わっていないのに知らせると、ほかの画面へ移る途中だったときに、取り消してしまう
-      if (`${pathname}?${searchParams}` !== opened) window.history.replaceState(null, "", href);
-    });
-    return () => clearTimeout(timer);
-  }, [opened]);
+    let timer = setTimeout(() => catchUp());
+    const wait = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => catchUp(), SETTLE_MS);
+    };
+    window.addEventListener("popstate", wait);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("popstate", wait);
+    };
+  }, []);
 }
 
 type SwitchLinkProps = ComponentProps<"a"> & {
