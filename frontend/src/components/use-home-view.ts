@@ -3,6 +3,9 @@ import { HOME_VIEW_COOKIE, type HomeView, parseHomeView } from "@/lib/home-view"
 
 const YEAR_IN_SECONDS = 365 * 24 * 60 * 60;
 
+/** この画面で選んだもの。Cookie に残せない設定でも、開いている間は切り替えられるようにする */
+let chosen: HomeView | undefined;
+
 const listeners = new Set<() => void>();
 
 function subscribe(listener: () => void) {
@@ -13,10 +16,11 @@ function subscribe(listener: () => void) {
 function chosenView(): HomeView {
   const prefix = `${HOME_VIEW_COOKIE}=`;
   const pair = document.cookie.split("; ").find((pair) => pair.startsWith(prefix));
-  return parseHomeView(pair?.slice(prefix.length));
+  return pair ? parseHomeView(pair.slice(prefix.length)) : (chosen ?? parseHomeView(undefined));
 }
 
 export function chooseHomeView(view: HomeView) {
+  chosen = view;
   document.cookie = `${HOME_VIEW_COOKIE}=${view}; path=/; max-age=${YEAR_IN_SECONDS}; samesite=lax`;
   listeners.forEach((listener) => listener());
 }
