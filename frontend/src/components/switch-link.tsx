@@ -72,10 +72,12 @@ export function useCatchUp() {
     };
     const press = ({ target, metaKey, ctrlKey, shiftKey, altKey }: globalThis.MouseEvent) => {
       const here = !(metaKey || ctrlKey || shiftKey || altKey);
-      if (!here || !(target instanceof Element && target.closest("a[href]"))) return;
+      const link = target instanceof Element && target.closest<HTMLAnchorElement>("a[href]");
+      if (!here || !link) return;
       // `SwitchLink` なら、もう URL が変わっている。画面に届かなかったかもしれないので、始めから待つ
-      if (window.location.href === href) stop();
-      else wait();
+      if (window.location.href !== href) wait();
+      // 今の画面を指すリンクなら、ほかへは移らないので、そのまま待つ
+      else if (withoutHash(link.href) !== withoutHash(href)) stop();
     };
     window.addEventListener("popstate", wait);
     window.addEventListener("click", press);
@@ -86,6 +88,8 @@ export function useCatchUp() {
     };
   }, []);
 }
+
+const withoutHash = (href: string) => href.split("#")[0];
 
 /** 今の URL の画面を、これから Next.js が受け取り終え、しばらくたったら知らせる。返す関数を呼ぶと、やめる。 */
 function watchArrival(onSettled: () => void): () => void {

@@ -46,12 +46,12 @@ afterEach(() => {
 });
 
 /** 「戻る」で URL だけが変わったことにする */
-function goBack(href: string) {
+function goBack(href: string, link = "/elsewhere") {
   window.history.pushState(null, "", "/articles?sort=oldest");
   render(
     <>
       <Screen />
-      <a href="/elsewhere" onClick={(event) => event.preventDefault()}>
+      <a href={link} onClick={(event) => event.preventDefault()}>
         ほかの画面
       </a>
     </>,
@@ -110,6 +110,18 @@ it("画面が動き出した直後に押した SwitchLink が届かなければ�
   vi.runAllTimers();
   expect(told).toHaveBeenCalledOnce();
 });
+
+it.each(["/articles", "/articles#reader"])(
+  "今の画面を指すリンク %s を押しても、続けて待つ",
+  (href) => {
+    const told = goBack("/articles", href);
+    arrive("/articles?_rsc=a");
+    fireEvent.click(screen.getByText("ほかの画面"));
+    vi.runAllTimers();
+    expect(told).toHaveBeenCalledOnce();
+    expect(reload).toHaveBeenCalledOnce();
+  },
+);
 
 it("新しいタブで開いただけなら、続けて待つ", () => {
   const told = goBack("/articles");
