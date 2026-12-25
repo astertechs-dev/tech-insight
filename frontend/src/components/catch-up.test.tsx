@@ -50,8 +50,8 @@ function goBack(href: string) {
   render(
     <>
       <Screen />
-      <a href="/articles/new" onClick={(event) => event.preventDefault()}>
-        記事を書く
+      <a href="/elsewhere" onClick={(event) => event.preventDefault()}>
+        ほかの画面
       </a>
     </>,
   );
@@ -90,7 +90,7 @@ it("次の画面を受け取っても変わらなければ、読み込み直す�
 it("待っている間にほかのリンクを押したら、邪魔をしない", () => {
   const told = goBack("/articles");
   arrive("/articles?_rsc=a");
-  fireEvent.click(screen.getByText("記事を書く"));
+  fireEvent.click(screen.getByText("ほかの画面"));
   vi.runAllTimers();
   expect(told).not.toHaveBeenCalled();
   expect(reload).not.toHaveBeenCalled();
@@ -98,7 +98,7 @@ it("待っている間にほかのリンクを押したら、邪魔をしない"
 
 it("新しいタブで開いただけなら、続けて待つ", () => {
   const told = goBack("/articles");
-  fireEvent.click(screen.getByText("記事を書く"), { ctrlKey: true });
+  fireEvent.click(screen.getByText("ほかの画面"), { ctrlKey: true });
   vi.runAllTimers();
   expect(told).toHaveBeenCalledOnce();
 });
