@@ -59,18 +59,23 @@ export function useCatchUp() {
     // Next.js が見始めるのは、すべての部品の準備ができた後なので、そこまで待つ
     let settling = setTimeout(() => catchUp());
     let stopWatching = () => {};
+    let { href } = window.location;
     const stop = () => {
       clearTimeout(settling);
       stopWatching();
     };
     const wait = () => {
       stop();
+      ({ href } = window.location);
       settling = setTimeout(() => catchUp(), SETTLE_MS);
       stopWatching = watchArrival(() => catchUp(true));
     };
     const press = ({ target, metaKey, ctrlKey, shiftKey, altKey }: globalThis.MouseEvent) => {
       const here = !(metaKey || ctrlKey || shiftKey || altKey);
-      if (here && target instanceof Element && target.closest("a[href]")) stop();
+      if (!here || !(target instanceof Element && target.closest("a[href]"))) return;
+      // `SwitchLink` なら、もう URL が変わっている。画面に届かなかったかもしれないので、始めから待つ
+      if (window.location.href === href) stop();
+      else wait();
     };
     window.addEventListener("popstate", wait);
     window.addEventListener("click", press);
