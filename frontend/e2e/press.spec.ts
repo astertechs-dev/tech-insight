@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { link, rows, test } from "./support";
+import { cards, link, test } from "./support";
 
 test("押している間は、押しているものが薄くなる", async ({ page }) => {
   await page.goto("/");
@@ -7,7 +7,7 @@ test("押している間は、押しているものが薄くなる", async ({ pa
     page.getByRole("button", { name: "探す" }),
     link(page, "記事を書く"),
     page.getByRole("radio", { name: "キーワード" }).locator("+ span"),
-    rows(page).first(),
+    cards(page).first(),
   ]) {
     await expect(target).toHaveCSS("opacity", "1");
     await target.hover({ force: true }); // ラジオボタンは、名前の上に、透明にして重ねてある

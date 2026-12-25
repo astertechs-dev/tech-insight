@@ -18,7 +18,7 @@ for (const [service, name, reason] of [
   test(`${name}が止まると理由を伝え、動き出したら、開き直さずに続けられる`, async ({ page }) => {
     compose("stop", service);
     try {
-      await page.goto("/");
+      await page.goto("/articles");
       await expect(page.getByRole("heading", { name: reason })).toBeVisible();
       await expectAccessible(page);
     } finally {
@@ -26,6 +26,8 @@ for (const [service, name, reason] of [
     }
 
     await page.getByRole("button", { name: "もう一度試す" }).press("Enter");
-    await expect(page.locator(":focus")).toContainText("1,000 件のうち、新しい順に 1〜20 件目");
+    await expect(page.getByText("1,000 件のうち、新しい順に 1〜20 件目")).toBeVisible();
+    // 押したボタンは消えるので、現在地を、届いた一覧に残す
+    await expect(page.locator(":focus").getByRole("listitem")).toHaveCount(20);
   });
 }

@@ -1,19 +1,17 @@
 "use client";
 
 import { type QueryClient, useQueryClient } from "@tanstack/react-query";
-import { Trash2 } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { type ApiError, isConflict, isNotFound } from "@/lib/api/error";
 import { deleteArticle } from "@/lib/api/mutations";
+import { articleQuery, relatedQuery } from "@/lib/api/queries";
 import type { ArticleDetail } from "@/lib/api/schema";
-import { dateOf } from "@/lib/article";
 import { articleIn, type Conditions, hrefWith } from "@/lib/conditions";
+import { ArticleFacts } from "../article-facts";
 import { articleLinkId } from "../article-link";
 import { ArticleTitle } from "../article-title";
-import { Author } from "../author";
 import { Button } from "../button";
-import { CategoryTag } from "../category";
 import { Failure } from "../failure";
 import { useNotify } from "../notice-provider";
 
@@ -46,13 +44,20 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
   const outdated = !!failure && isConflict(failure);
 
   // 消した記事は、閉じた後で忘れる。見えている間に忘れると、もう一度受け取ろうとする
-  const deleted = useRef<number>(undefined);
+  const [deleted, setDeleted] = useState<number>();
   useEffect(
     () => () => {
-      if (deleted.current) forget(client, deleted.current);
+      if (deleted) forget(client, deleted);
     },
-    [client],
+    [client, deleted],
   );
+  // 一覧の始めの記事なら、消して閉じても、横に見えたまま残る。一覧から先になくして、次の記事と入れ替える
+  useEffect(() => {
+    if (deleted && conditions.article !== deleted) {
+      leaveRow(deleted);
+      void client.invalidateQueries({ predicate: ({ queryKey }) => queryKey[0] === "articles" });
+    }
+  }, [client, deleted, conditions.article]);
 
   function open() {
     // 開くと、中のはじめのボタンに現在地が移るので、中身を先に描いておく
@@ -104,21 +109,27 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
 
     close();
     notify(notice);
+    if (dialog.current) setDeleted(id);
+    else forget(client, id);
     // 返事を待つ間に、ほかの画面へ移っていることがある
     if (articleIn(window.location.pathname) === id) {
       // 履歴を足さずに置き換えて、「戻る」を押しても、消した記事を開かないようにする
       window.history.replaceState(null, "", hrefWith(conditions, { article: undefined }));
+    } else {
+      // 選ばずに見ていた記事なら、押したボタンだけが消える。次に見える記事から続けられるようにする
+      dialog.current?.closest("article")?.focus({ preventScroll: true });
     }
-    if (dialog.current) deleted.current = id;
-    else forget(client, id);
   }
 
   return (
-    <div className="mt-7 border-t border-line pt-3">
-      <Button look="quiet" onClick={open} className="-ml-3.5">
-        <Trash2 size={16} aria-hidden />
+    <>
+      <button
+        type="button"
+        onClick={open}
+        className="min-h-control underline-offset-3 hover:underline"
+      >
         この記事を削除
-      </Button>
+      </button>
       <dialog
         ref={dialog}
         aria-labelledby={`${id}-name`}
@@ -143,15 +154,7 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
             <div id={`${id}-article`}>
               <div className="mt-4 rounded-card bg-panel p-3.5 inset-ring inset-ring-line">
                 <ArticleTitle as="p" title={asked.title} />
-                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-data text-ink-faint">
-                  <span className="flex min-w-0">
-                    <CategoryTag name={asked.category} />
-                  </span>
-                  <Author name={asked.author} />
-                  <time dateTime={asked.published_at} className="tabular-nums">
-                    {dateOf(asked.published_at).date}
-                  </time>
-                </div>
+                <ArticleFacts article={asked} className="mt-2" />
               </div>
               <p className="mt-3.5 text-ui text-ink-muted">削除すると、元には戻せません。</p>
             </div>
@@ -176,18 +179,25 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
           </>
         )}
       </dialog>
-    </div>
+    </>
   );
 }
 
 /** 消した記事を、前に受け取ったものから見せないようにする。見えている一覧は、受け取り直す。 */
 function forget(client: QueryClient, id: number) {
-  // 記事を閉じると、現在地は一覧のその行に戻る。行もすぐになくなるので、隣の行へ移しておく
+  leaveRow(id);
+  client.removeQueries({ type: "inactive" });
+  // 隣の記事と入れ替わった直後は、まだ使っていると数えられていることがある
+  client.removeQueries({ queryKey: articleQuery(id).queryKey });
+  client.removeQueries({ queryKey: relatedQuery(id).queryKey });
+  void client.invalidateQueries();
+}
+
+/** 記事を閉じると、現在地は一覧のその行に戻る。行もすぐになくなるので、隣の行へ移しておく。 */
+function leaveRow(id: number) {
   const rows = [...document.querySelectorAll<HTMLElement>('a[id^="article-"]')];
   const at = rows.findIndex((row) => row.id === articleLinkId(id));
   if (rows[at] === document.activeElement) {
     (rows[at + 1] ?? rows[at - 1])?.focus({ preventScroll: true });
   }
-  client.removeQueries({ type: "inactive" });
-  void client.invalidateQueries();
 }

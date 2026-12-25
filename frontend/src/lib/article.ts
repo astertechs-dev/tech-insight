@@ -8,17 +8,12 @@ const PARTS = new Intl.DateTimeFormat("en-US", {
   day: "numeric",
 });
 
-/** 日時の日付を、日本時間で答える。例: `{ month: "2025 年 9 月", day: "9/27", date: "2025/9/27" }` */
-export function dateOf(at: string): { month: string; day: string; date: string } {
+/** 日時の日付を、日本時間で答える。例: `2025/9/27` */
+export function dateOf(at: string): string {
   const parts = PARTS.formatToParts(new Date(at));
-  const [year, month, day] = (["year", "month", "day"] as const).map(
-    (type) => parts.find((part) => part.type === type)?.value,
-  );
-  return {
-    month: `${year} 年 ${month} 月`,
-    day: `${month}/${day}`,
-    date: `${year}/${month}/${day}`,
-  };
+  return (["year", "month", "day"] as const)
+    .map((type) => parts.find((part) => part.type === type)?.value)
+    .join("/");
 }
 
 /** 日付と時刻の欄に入れる形の、日本時間の日時を答える。例: `2026-01-31T09:00` */
@@ -52,11 +47,28 @@ export function languageOf(text: MarkedText): "ja" | "en" {
  */
 export function splitTitle(title: MarkedText): [main: TextPart[], sub?: TextPart[]] {
   const parts = partsOf(title);
-  const text = parts.map(({ text }) => text).join("");
+  const text = textOf(parts);
   const [, main, sub] = /^(.+?)(?::\s+|：\s*)(\S.*)$/.exec(text) ?? [];
   if (!main || !sub) return [parts];
   return [cut(parts, 0, main.length), cut(parts, text.length - sub.length, text.length)];
 }
+
+/** 「Automating Docker」のように、すること、技術の名前の順に並んだ主題。技術の名前は 3 語まで */
+const WORK_AND_TECHNOLOGY = /^[A-Z][A-Za-z-]*ing\s+(\S+(?:\s+\S+){0,2})$/;
+
+/** 「すること 技術: 主題」の形の題名から、技術の名前を取り出す。ほかの形なら `undefined` */
+export function technologyOf(title: string): string | undefined {
+  const [main, sub] = splitTitle(title);
+  return sub && WORK_AND_TECHNOLOGY.exec(textOf(main))?.[1];
+}
+
+/** 「主題: 副題」の形の題名の、副題。同じ副題の記事は、同じことを扱う。 */
+export function topicOf(title: string): string | undefined {
+  const [, sub] = splitTitle(title);
+  return sub && textOf(sub);
+}
+
+const textOf = (parts: TextPart[]) => parts.map(({ text }) => text).join("");
 
 /** 文章の `from` 文字目から `to` 文字目の手前までを取り出す。 */
 function cut(parts: TextPart[], from: number, to: number): TextPart[] {

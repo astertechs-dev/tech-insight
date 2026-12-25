@@ -1,47 +1,42 @@
 import { expect, type Page, test } from "@playwright/test";
-import { box, link, mode, near, pathTo, results, tabTo, titles } from "./support";
+import { box, link, method, mode, near, pathTo, results, rows, scrolled, tabTo } from "./support";
 
-const answer = (page: Page) => page.getByRole("heading", { level: 2 }).first();
+const answer = (page: Page) =>
+  page.getByRole("heading", { name: /記事(が .* 件あります|はありません)$/ });
 
 test("1 回の操作でキーワード検索に切り替わり、「戻る」で意味検索に戻る", async ({ page }) => {
   await page.goto(pathTo({ q: "PostgreSQL" }));
   await expect(near(page)).toBeVisible();
 
-  await mode(page, "キーワード").check();
+  await method(page, "キーワード").click();
   await expect(page).toHaveURL(pathTo({ q: "PostgreSQL", mode: "keyword" }));
   await expect(answer(page)).toHaveText("この語を含む記事が 21 件あります");
 
   await page.goBack();
   await expect(near(page)).toBeVisible();
-  await expect(mode(page, "意味")).toBeChecked();
+  await expect(method(page, "意味")).toHaveAttribute("aria-current", "true");
 });
 
 test("ほかの画面から 2 つ戻っても、選んである探し方は、並んでいる記事に合う", async ({ page }) => {
   await page.goto(pathTo({ q: "Redis" }));
-  await mode(page, "キーワード").check();
+  await method(page, "キーワード").click();
   await expect(page).toHaveURL(pathTo({ q: "Redis", mode: "keyword" }));
 
   await page.goto("/nothing");
   await page.evaluate(() => window.history.go(-2));
 
   await expect(near(page)).toBeVisible();
-  await expect(mode(page, "意味")).toBeChecked();
+  await expect(method(page, "意味")).toHaveAttribute("aria-current", "true");
 });
 
-test("一覧の下のほうで探し方を選んでも、次の画面を上から見られる", async ({ page }) => {
-  for (const [written, heading] of [
-    ["Redis", "「Redis」を含む記事"],
-    ["", "何を解決したいですか？"], // 質問を消したので、一覧に戻る
-  ] as const) {
-    await page.goto(pathTo({ q: "Redis" }));
-    await titles(page).last().scrollIntoViewIfNeeded();
-    await box(page).fill(written);
-    await mode(page, "キーワード").check();
+test("一覧の下のほうまで見てから探し方を選んでも、次の答えを上から見られる", async ({ page }) => {
+  await page.goto(pathTo({ q: "Redis" }));
+  await rows(page).last().scrollIntoViewIfNeeded();
+  await method(page, "キーワード").click();
 
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(heading);
-    expect(await page.evaluate(() => window.scrollY)).toBe(0);
-    await expect(mode(page, "キーワード")).toBeFocused();
-  }
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("「Redis」を含む記事");
+  await expect.poll(() => scrolled(page)).toBe(0);
+  await expect(page.locator(":focus")).toHaveId("results");
 });
 
 test("一致した語を、題名と本文の中で目立たせる", async ({ page }) => {
@@ -50,7 +45,7 @@ test("一致した語を、題名と本文の中で目立たせる", async ({ pa
   await link(page, "vector database").click();
 
   await expect(answer(page)).toHaveText("すべての語を含む記事が 21 件あります");
-  await expect(titles(page)).toHaveCount(20);
+  await expect(rows(page)).toHaveCount(20);
   const first = page.getByRole("group", { name: "一覧" }).getByRole("listitem").first();
   await expect(first.locator("mark")).toHaveText(["Vector", "Database", "Vector", "Database"]);
 });
@@ -79,18 +74,17 @@ test("見つからなければ、同じ言葉のまま、意味で探せる", as
 
   await expect(page).toHaveURL(pathTo({ q: "データベース" }));
   await expect(near(page)).toBeVisible();
-  await expect(mode(page, "意味")).toBeChecked();
+  await expect(method(page, "意味")).toHaveAttribute("aria-current", "true");
 });
 
 test("キーボードだけで、探し方を選び直せる", async ({ page }) => {
   await page.goto(pathTo({ q: "Redis" }));
-  await tabTo(page, mode(page, "意味"));
-
-  await page.keyboard.press("ArrowRight");
+  await tabTo(page, method(page, "キーワード"));
+  await page.keyboard.press("Enter");
   await expect(answer(page)).toHaveText("この語を含む記事が 19 件あります");
-  await expect(mode(page, "キーワード")).toBeFocused();
 
-  await page.keyboard.press("ArrowLeft");
+  await tabTo(page, method(page, "意味"));
+  await page.keyboard.press("Enter");
   await expect(near(page)).toBeVisible();
 });
 
@@ -98,12 +92,14 @@ test.describe("JavaScript が動く前", () => {
   test.use({ javaScriptEnabled: false });
 
   test("探し方を選んで探せる", async ({ page }) => {
-    await page.goto(pathTo({ category: "Backend" }));
-    await box(page).fill("Redis");
+    await page.goto("/");
     await mode(page, "キーワード").check();
+    await box(page).fill("Redis");
     await page.getByRole("button", { name: "探す" }).click();
-
-    await expect(page).toHaveURL(pathTo({ q: "Redis", mode: "keyword", category: "Backend" }));
+    await expect(page).toHaveURL(pathTo({ q: "Redis", mode: "keyword" }));
     await expect(answer(page)).toHaveText("この語を含む記事が 19 件あります");
+
+    await method(page, "意味").click();
+    await expect(near(page)).toBeVisible();
   });
 });

@@ -3,14 +3,16 @@
 import type { ReactNode } from "react";
 import { relatedQuery } from "@/lib/api/queries";
 import type { ArticleSummary } from "@/lib/api/schema";
-import { dateOf } from "@/lib/article";
+import { dateOf, languageOf, topicOf } from "@/lib/article";
 import { type Conditions, hrefWith } from "@/lib/conditions";
 import { Answer } from "../answer";
+import { ArticleFacts } from "../article-facts";
 import { ROW_CLASSES, ROW_LINK_CLASSES } from "../article-link";
-import { ArticleTitle } from "../article-title";
-import { Author } from "../author";
-import { Grain } from "../category";
 import { SwitchLink } from "../switch-link";
+import { Cover } from "../thumbnail";
+
+/** 横に並べる、内容の近い記事の件数 */
+const SHOWN = 3;
 
 type RelatedProps = {
   id: number;
@@ -27,25 +29,31 @@ export function Related({ id, conditions }: RelatedProps) {
   });
 
   return (
-    <aside aria-label="関連する記事">
+    <aside aria-label="関連する記事" className="mt-7">
       <Answer query={relatedQuery(id)}>
         {(related) => (
-          <div className="grid grid-cols-1 gap-x-8 gap-y-7 @xl:grid-cols-2 @3xl:grid-cols-1">
+          <div className="flex flex-col gap-7">
             <Group name="内容の近い記事">
               {related?.similar.length ? (
-                <ol className="-mx-2.5 mt-1">
-                  {related.similar.map(({ article }) => (
-                    <li key={article.id} className={`${ROW_CLASSES} py-2 pr-2.5 pl-7`}>
-                      <Grain
-                        category={article.category}
-                        className="absolute top-3.5 left-2.5 size-2.25"
-                      />
-                      <ArticleTitle
-                        as="p"
-                        title={article.title}
-                        look="related"
-                        link={linkTo(article)}
-                      />
+                <ol className="mt-3 grid grid-cols-1 gap-5 @lg:grid-cols-3">
+                  {related.similar.slice(0, SHOWN).map(({ article }) => (
+                    <li key={article.id} className="group relative min-w-0">
+                      <SwitchLink
+                        {...linkTo(article)}
+                        lang={languageOf(article.title)}
+                        className={ROW_LINK_CLASSES}
+                      >
+                        <Cover article={article} />
+                        {topicOf(article.title) && (
+                          <>
+                            <span className="sr-only">: </span>
+                            <span className="mt-2 block text-ui wrap-anywhere group-hover:underline">
+                              {topicOf(article.title)}
+                            </span>
+                          </>
+                        )}
+                      </SwitchLink>
+                      <ArticleFacts article={article} withoutCategory className="mt-0.5" />
                     </li>
                   ))}
                 </ol>
@@ -69,12 +77,12 @@ export function Related({ id, conditions }: RelatedProps) {
                         {...linkTo(article)}
                         className={`${ROW_LINK_CLASSES} flex flex-wrap items-center justify-between gap-x-3`}
                       >
-                        <Author name={article.author} />
+                        <span>{article.author}</span>
                         <time
                           dateTime={article.published_at}
                           className="text-data text-ink-faint tabular-nums"
                         >
-                          {dateOf(article.published_at).date}
+                          {dateOf(article.published_at)}
                         </time>
                       </SwitchLink>
                     </li>
@@ -101,7 +109,7 @@ export function Related({ id, conditions }: RelatedProps) {
 function Group({ name, children }: { name: string; children: ReactNode }) {
   return (
     <section>
-      <h2 className="text-ui font-bold text-ink-faint">{name}</h2>
+      <h2 className="text-row">{name}</h2>
       {children}
     </section>
   );

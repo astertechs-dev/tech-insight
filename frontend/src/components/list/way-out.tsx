@@ -24,7 +24,7 @@ export function WayOut({ articles, conditions, onMove }: WayOutProps) {
     <SwitchLink
       href={hrefWith(conditions, changes)}
       onClick={onMove}
-      className="inline-flex min-h-control items-center font-bold underline underline-offset-3"
+      className="mx-gutter mt-4 inline-flex min-h-control items-center font-bold underline underline-offset-3"
     >
       {name}
     </SwitchLink>

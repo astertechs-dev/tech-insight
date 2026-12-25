@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   articleIn,
+  askHref,
   chosenFilters,
   type Conditions,
   editHref,
   hrefWith,
+  isHome,
   isWhole,
   NO_FILTERS,
   parseConditions,
@@ -52,7 +54,8 @@ describe("parseConditions", () => {
 
 describe("hrefWith", () => {
   it("はじめから決まっている値は、URL に書かない", () => {
-    expect(hrefWith(initial, {})).toBe("/");
+    expect(hrefWith(initial, {})).toBe("/articles");
+    expect(hrefWith(initial, { q: "Redis" })).toBe("/?q=Redis");
   });
 
   it.each<Partial<Conditions>>([
@@ -92,6 +95,28 @@ describe("hrefWith", () => {
   });
 });
 
+describe("askHref", () => {
+  it("記事を開いたまま質問すると、記事を閉じて、答えを見せる", () => {
+    const conditions: Conditions = { ...initial, category: "Backend", article: 940 };
+    expect(askHref(conditions, { q: "Redis" })).toBe("/?q=Redis&category=Backend");
+  });
+});
+
+describe("isHome", () => {
+  it.each(["/", "/?mode=keyword"])("%s は、はじめの画面にする", (href) => {
+    expect(isHome("/", open(href))).toBe(true);
+  });
+
+  it.each(["/?q=Redis", "/?category=Backend", "/?sort=oldest", "/?page=2"])(
+    "%s は、一覧にする",
+    (href) => expect(isHome("/", open(href))).toBe(false),
+  );
+
+  it("条件がなくても、一覧の URL なら、一覧にする", () => {
+    expect(isHome("/articles", initial)).toBe(false);
+  });
+});
+
 describe("editHref", () => {
   it("開いている記事を編集する画面の URL に、一覧の条件も残す", () => {
     expect(editHref({ ...initial, article: 5 })).toBe("/articles/5/edit");
@@ -111,7 +136,7 @@ describe("記事を開いている URL", () => {
     expect(opened).toBe("/articles/940?category=Backend&sort=oldest&page=3");
 
     const closed = hrefWith({ ...conditions, article: 940 }, { article: undefined });
-    expect(closed).toBe("/?category=Backend&sort=oldest&page=3");
+    expect(closed).toBe("/articles?category=Backend&sort=oldest&page=3");
   });
 
   it("記事を開いたまま条件を変えると、記事は残し、一覧だけを最初のページに戻す", () => {
@@ -164,6 +189,6 @@ describe("chosenFilters", () => {
       ...{ sort: "oldest", page: 2 },
     };
 
-    expect(hrefWith(conditions, NO_FILTERS)).toBe("/?sort=oldest");
+    expect(hrefWith(conditions, NO_FILTERS)).toBe("/articles?sort=oldest");
   });
 });

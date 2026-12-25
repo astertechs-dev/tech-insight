@@ -32,7 +32,7 @@ test("仕上がりを見ながら書いて公開すると、その記事が開�
   page,
   discard,
 }) => {
-  await page.goto("/");
+  await page.goto("/articles");
   await link(page, "記事を書く").click();
   await expect(page).toHaveURL("/articles/new");
   await expect(page).toHaveTitle("記事を書く | TechInsight");
@@ -55,7 +55,7 @@ test("仕上がりを見ながら書いて公開すると、その記事が開�
 
   // 「戻る」と、公開した内容の残った書く画面ではなく、その前の一覧に戻る
   await page.goBack();
-  await expect(page).toHaveURL("/");
+  await expect(page).toHaveURL("/articles");
   await expect(rows(page).first()).toHaveText("止めずにリリースする: 切り替えの手順");
   await expect(results(page)).toContainText("1,001 件");
 
@@ -205,7 +205,7 @@ test("返事を待つ間にほかの画面へ移っても、戻ると、その�
   // ほかの画面にいる間に断られても、戻ると理由が分かる
   await button(page, "公開する").click();
   await link(page, "一覧に戻る").click();
-  await expect(page).toHaveURL("/");
+  await expect(page).toHaveURL("/articles");
   const refused = page.waitForResponse("**/api/v1/articles");
   answer.resolve();
   await refused;

@@ -5,27 +5,27 @@ import { Marked } from "./marked";
 import { SwitchLink } from "./switch-link";
 
 const LOOKS = {
-  /** 記事の画面の題名 */
-  page: { main: "text-title", sub: "mt-2 text-subtitle" },
-  /** 質問にいちばん近い記事 */
-  first: { main: "text-first", sub: "mt-1 text-deck" },
+  /** 開いている記事の題名 */
+  page: { main: "text-title", sub: "mt-1 text-subtitle" },
+  /** はじめの画面の、絵の付いた記事 */
+  card: { main: "text-card", sub: "text-ui font-normal" },
   /** 一覧の 1 行 */
-  row: { main: "text-row", sub: "text-body font-normal" },
-  /** 読んでいる記事に関連する記事 */
-  related: { main: "text-ui font-bold", sub: "font-normal" },
+  row: { main: "text-row", sub: "text-data font-normal" },
 };
 
 type ArticleTitleProps = {
   /** 見出しなら、その深さ */
-  as: "h1" | "h3" | "h4" | "p";
+  as: "h1" | "h2" | "h3" | "h4" | "p";
   title: MarkedText;
   look?: keyof typeof LOOKS;
-  /** 記事を開くリンク。`ROW_CLASSES` の付いた行全体に広がる */
+  /** すぐ上の見出しと同じなので、副題を読み上げだけで伝えるか */
+  subSpoken?: boolean;
+  /** 記事を開くリンク。`relative` の付いた、囲む要素の全体に広がる */
   link?: ComponentProps<typeof SwitchLink>;
 };
 
 /** 記事の題名。「主題: 副題」の形なら、副題を小さくして、次の行に置く。 */
-export function ArticleTitle({ as: Tag, title, look = "row", link }: ArticleTitleProps) {
+export function ArticleTitle({ as: Tag, title, look = "row", subSpoken, link }: ArticleTitleProps) {
   const [main, sub] = splitTitle(title);
   const parts = (
     <>
@@ -35,7 +35,7 @@ export function ArticleTitle({ as: Tag, title, look = "row", link }: ArticleTitl
       {sub && (
         <>
           <span className="sr-only">: </span>
-          <span className={`block text-ink-muted ${LOOKS[look].sub}`}>
+          <span className={subSpoken ? "sr-only" : `block text-ink-faint ${LOOKS[look].sub}`}>
             <Marked text={sub} />
           </span>
         </>

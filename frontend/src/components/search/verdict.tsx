@@ -1,10 +1,9 @@
 import type { Matches, Ranking } from "@/lib/api/queries";
-import { chosenFilters, type Conditions, hrefWith, NO_FILTERS } from "@/lib/conditions";
+import { askHref, chosenFilters, type Conditions, NO_FILTERS } from "@/lib/conditions";
 import { ignoreSecondClick } from "@/lib/double-click";
-import { nearName } from "@/lib/nearness";
-import { categoryColor } from "../category";
+import { nearName, topicsOf } from "@/lib/nearness";
 import { SwitchLink } from "../switch-link";
-import { Examples } from "./examples";
+import { NearFigure } from "./near-figure";
 
 /** 見つかった記事が何件あるかを、1 文で答える。 */
 export function verdictOn(articles: Ranking | Matches): string {
@@ -31,54 +30,55 @@ function verdictOnMatches({ total, conditions }: Matches): string {
   return `${place}${words}を含む記事はありません`;
 }
 
-type VerdictProps<T = Ranking | Matches> = {
-  articles: T;
+type VerdictProps = {
+  articles: Ranking | Matches;
   conditions: Conditions;
-  /** 質問の例を押したあとに呼ぶ */
-  onAsk: () => void;
 };
 
 /** 探した結果の答え。並べた記事よりも先に見せる。 */
-export function Verdict({ articles, conditions, onAsk }: VerdictProps) {
+export function Verdict({ articles, conditions }: VerdictProps) {
   const ranked = articles.kind === "ranking";
-  const found = ranked ? articles.near.count : articles.total;
-  // 件数だけを大きくする
-  const [before, count, after] = verdictOn(articles).split(/(\d[\d,]*)/);
+  const topics = ranked ? topicCountOf(articles) : 0;
+  // 件数だけを太くする
+  const [before, count, after] = (
+    topics > 0
+      ? `${nearName((articles as Ranking).near)}が ${(articles as Ranking).near.count} 件、主題は ${topics} つあります`
+      : verdictOn(articles)
+  ).split(/(\d[\d,]* 件)/);
 
   return (
-    <div className="grid grid-cols-1 gap-4">
-      <div className="flex items-center gap-4">
-        <Mark
-          category={found > 0 ? articles.items[0]?.article.category : undefined}
-          sure={!ranked || articles.near.strong}
-        />
-        <div className="min-w-0">
-          {/* 欄には次の質問を書き始めているかもしれないので、何に対する答えかを、ここにも書く。
-              かぎ括弧の左の空きを外に出して、下の見出しと左端をそろえる */}
-          <p className="-ml-1.75 truncate text-ui text-ink-muted">「{articles.conditions.q}」</p>
-          <h2 className="text-verdict">
-            {before}
-            {count && <span className="text-numeral">{count}</span>}
-            {after}
-          </h2>
-          <p className="mt-0.5 text-ui text-ink-faint empty:hidden">
-            {ranked ? (
-              <RankingHint articles={articles} conditions={conditions} />
-            ) : (
-              <MatchesHint articles={articles} conditions={conditions} />
-            )}
-          </p>
-        </div>
+    <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
+      <div className="min-w-0 flex-1 basis-48">
+        <h2>
+          {before}
+          {count && <strong className="font-bold">{count}</strong>}
+          {after}
+        </h2>
+        <p className="mt-1 text-ui text-ink-faint empty:hidden">
+          {ranked ? (
+            <RankingHint articles={articles} conditions={conditions} />
+          ) : (
+            <MatchesHint articles={articles} conditions={conditions} />
+          )}
+        </p>
       </div>
-      {ranked && nothingLike(articles) && <Examples conditions={conditions} onAsk={onAsk} />}
+      {ranked && <NearFigure ranking={articles} />}
     </div>
   );
 }
 
-type HintProps<T> = Pick<VerdictProps<T>, "articles" | "conditions">;
+/** 近い記事の主題がいくつあるか。すべての近い記事が見えていて、主題ごとにまとめているときだけ数える。 */
+function topicCountOf(ranking: Ranking): number {
+  const { near, page, per_page } = ranking;
+  if (page > 1 || near.count > per_page) return 0;
+  const topics = topicsOf(ranking) ?? [];
+  return topics.every(({ name }) => name !== undefined) ? topics.length : 0;
+}
+
+type HintProps<T> = { articles: T; conditions: Conditions };
 
 /** 質問に近い記事が、絞り込みを外しても、1 件もないか。準備中の記事があるうちは、決められない */
-function nothingLike({ near, pending }: Ranking): boolean {
+export function nothingLike({ near, pending }: Ranking): boolean {
   return near.count === 0 && near.threshold === null && pending === 0;
 }
 
@@ -88,11 +88,11 @@ function RankingHint({ articles, conditions }: HintProps<Ranking>) {
   const otherWays = (
     <>
       言い回しを変えるか、
-      <WayLink href={hrefWith(conditions, { mode: "keyword" })}>キーワードで探す</WayLink>
+      <WayLink href={askHref(conditions, { mode: "keyword", page: 1 })}>キーワードで探す</WayLink>
       と、見つかることがあります。
     </>
   );
-  if (nothingLike(articles)) return <>{otherWays}次のような質問なら、近い記事があります。</>;
+  if (nothingLike(articles)) return otherWays;
   return (
     <>
       {near.count > 0 && !near.strong && (
@@ -112,7 +112,9 @@ function RankingHint({ articles, conditions }: HintProps<Ranking>) {
 function MatchesHint({ articles: { total }, conditions }: HintProps<Matches>) {
   if (total > 0) return "題名に含む記事を先に、それぞれ新しい順に並べています。";
 
-  const semantic = <WayLink href={hrefWith(conditions, { mode: "semantic" })}>意味で探す</WayLink>;
+  const semantic = (
+    <WayLink href={askHref(conditions, { mode: "semantic", page: 1 })}>意味で探す</WayLink>
+  );
   return chosenFilters(conditions).length > 0 ? (
     <>
       <WithoutFilters conditions={conditions} />
@@ -124,7 +126,9 @@ function MatchesHint({ articles: { total }, conditions }: HintProps<Matches>) {
 }
 
 function WithoutFilters({ conditions }: { conditions: Conditions }) {
-  return <WayLink href={hrefWith(conditions, NO_FILTERS)}>絞り込みをすべて外す</WayLink>;
+  return (
+    <WayLink href={askHref(conditions, { ...NO_FILTERS, page: 1 })}>絞り込みをすべて外す</WayLink>
+  );
 }
 
 /** 答えの文の中から、ほかの探し方に移るリンク。 */
@@ -136,47 +140,5 @@ function WayLink(props: { href: string; children: string }) {
       className="font-bold text-ink underline underline-offset-3"
       {...props}
     />
-  );
-}
-
-type MarkProps = {
-  /** 見つかった記事のカテゴリ。見つからなければ `undefined` */
-  category: string | undefined;
-  /** 見つけたと言い切れるか。言い切れなければ、粒を塗らずに輪だけを描く */
-  sure: boolean;
-};
-
-/** 積み上がった記事の中から、近い 1 粒が見つかったかどうかを表す絵。幅が狭ければ、文字に場所を譲る。 */
-function Mark({ category, sure }: MarkProps) {
-  return (
-    <svg
-      viewBox="0 0 44 44"
-      aria-hidden
-      className="hidden size-11 flex-none rounded-full bg-control @xs:block"
-    >
-      <g className="fill-ink-faint">
-        <circle cx="12" cy="28" r="2.7" />
-        <circle cx="18.2" cy="28" r="2.7" />
-        <circle cx="15.1" cy="22.4" r="2.7" />
-      </g>
-      {category ? (
-        <circle
-          cx="29"
-          cy="25.7"
-          r={sure ? 5 : 4.1}
-          strokeWidth={sure ? 0 : 1.8}
-          className={`stroke-current ${sure ? "fill-current" : "fill-none"} ${categoryColor(category)}`}
-        />
-      ) : (
-        <circle
-          cx="29"
-          cy="25.7"
-          r="4.6"
-          strokeWidth="1.7"
-          strokeDasharray="3 2.4"
-          className="fill-none stroke-ink-faint"
-        />
-      )}
-    </svg>
   );
 }

@@ -1,5 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import type { Conditions } from "../conditions";
+import { inShownOrder } from "../nearness";
 import { callApi } from "./client";
 import type {
   ArticleFacets,
@@ -25,11 +26,25 @@ export type Matches = KeywordResults & { kind: "matches"; conditions: Conditions
 
 export type Articles = Listing | Ranking | Matches;
 
-/** 並べた記事を、並べた順に答える。 */
+/** 質問に近い記事を 1 度に受け取る件数。近い記事を、主題ごとにまとめて見渡せるようにする。API が受け付ける、いちばん多い件数 */
+const RANKING_PER_PAGE = 100;
+
+/** 並べた記事を、画面に並べる順に答える。 */
 export function summariesOf(articles: Articles): ArticleSummary[] {
-  return articles.kind === "listing"
-    ? articles.items
-    : articles.items.map(({ article }) => article);
+  switch (articles.kind) {
+    case "listing":
+      return articles.items;
+    case "matches":
+      return articles.items.map(({ article }) => article);
+    case "ranking":
+      return inShownOrder(articles).map(({ article }) => article);
+  }
+}
+
+/** 記事を選ぶまで、一覧の横に見せる記事。質問に近い記事がなければ、答えと取り違えないように、見せない。 */
+export function firstOf(articles: Articles): ArticleSummary | undefined {
+  if (articles.kind === "ranking" && articles.near.count === 0) return undefined;
+  return summariesOf(articles)[0];
 }
 
 /** 記事を書くときに選べるカテゴリと、これまでの著者 */
@@ -117,7 +132,7 @@ async function rank(q: string, conditions: Conditions, signal: AbortSignal): Pro
   const { category, author, year, page } = conditions;
   const results = await callApi((api) =>
     api.GET("/api/v1/search/semantic", {
-      params: { query: { q, category, author, year, page } },
+      params: { query: { q, category, author, year, page, per_page: RANKING_PER_PAGE } },
       signal,
     }),
   );

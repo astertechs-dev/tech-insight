@@ -9,8 +9,6 @@ import type { Option } from "./options";
 type FilterMenuProps = {
   label: string;
   options: Option[];
-  /** 選んだあとに呼ぶ */
-  onChoose: () => void;
 };
 
 /**
@@ -18,9 +16,11 @@ type FilterMenuProps = {
  *
  * `<details>` なので、JavaScript が動く前でも、開いて選べる。
  */
-export function FilterMenu({ label, options, onChoose }: FilterMenuProps) {
+export function FilterMenu({ label, options }: FilterMenuProps) {
   const menu = useRef<HTMLDetailsElement>(null);
-  const most = Math.max(1, ...options.map(({ count }) => count));
+  // 選んでも何も並ばないものは出さない。選んであるものは、外せるように残す
+  const shown = options.filter(({ count, chosen }) => count > 0 || chosen);
+  const most = Math.max(1, ...shown.map(({ count }) => count));
 
   useEffect(() => {
     function closeFromOutside(event: Event) {
@@ -41,7 +41,7 @@ export function FilterMenu({ label, options, onChoose }: FilterMenuProps) {
     menu.current.open = false;
   }
 
-  if (options.length === 0) return null;
+  if (shown.length === 0) return null;
 
   return (
     <details
@@ -51,23 +51,19 @@ export function FilterMenu({ label, options, onChoose }: FilterMenuProps) {
         event.preventDefault(); // 開いている記事まで、一緒に閉じないようにする
         close();
       }}
-      className="group/details @lg:relative"
+      className="group/details @sm:relative"
     >
-      <SummaryButton>{label}</SummaryButton>
-      {/* 余白やスクロールバーを押すと、現在地は、押したところを囲む要素に移る。tabIndex で、一覧の中に留める。
-          すぐ下の図に触れても、図の後ろに隠れないように、図の吹き出しよりも手前に出す */}
+      <SummaryButton look="quiet">{label}</SummaryButton>
+      {/* 余白やスクロールバーを押すと、現在地は、押したところを囲む要素に移る。tabIndex で、一覧の中に留める */}
       <ul
         tabIndex={-1}
-        className="absolute inset-x-0 z-15 mt-1.5 max-h-80 overflow-y-auto rounded-card bg-popover p-1.5 shadow-popover inset-ring inset-ring-line-strong @lg:right-auto @lg:w-72"
+        className="absolute inset-x-0 z-15 mt-1.5 max-h-80 overflow-y-auto rounded-card bg-popover p-1.5 shadow-popover inset-ring inset-ring-line-strong @sm:right-auto @sm:w-68"
       >
-        {options.map(({ name, count, chosen, href }) => (
+        {shown.map(({ name, count, chosen, href }) => (
           <li key={name}>
             <SwitchLink
               href={href}
-              onClick={() => {
-                close();
-                onChoose();
-              }}
+              onClick={close}
               aria-current={chosen ? "true" : undefined}
               className="flex min-h-control flex-wrap items-center gap-x-2 rounded-control px-2.5 py-1 text-ui hover:bg-hover aria-[current=true]:font-bold"
             >

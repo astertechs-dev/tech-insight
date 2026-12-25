@@ -45,12 +45,19 @@ type AnswerProps<T, K extends QueryKey> = {
   query: Query<T, K>;
   /** 次のものが届くまでに時間がかかるときに伝えること。省くと、前のものを薄くするだけにする */
   waiting?: string;
+  /** 左右の余白のないところに置くとき、理由の枠に付けるクラス */
+  failureClassName?: string;
   /** 受け取ったものを見せる。はじめて受け取るまでは `undefined` を渡す */
   children: (data: T | undefined) => ReactNode;
 };
 
 /** API から受け取ったものを見せる。受け取れなかったときは、理由を伝えてやり直せるようにする。 */
-export function Answer<T, K extends QueryKey>({ query, waiting, children }: AnswerProps<T, K>) {
+export function Answer<T, K extends QueryKey>({
+  query,
+  waiting,
+  failureClassName = "",
+  children,
+}: AnswerProps<T, K>) {
   const { data, outdated, failure, asking, askAgain } = useAnswer(query);
 
   return (
@@ -66,7 +73,7 @@ export function Answer<T, K extends QueryKey>({ query, waiting, children }: Answ
             // ない記事は、何度尋ねてもない
             onRetry={isNotFound(failure) ? undefined : askAgain}
             retrying={asking}
-            className="mt-4"
+            className={`mt-4 ${failureClassName}`}
           />
         ) : (
           children(data)

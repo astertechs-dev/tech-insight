@@ -41,7 +41,10 @@ describe("articlesQuery", () => {
       await ask({ q: "検索が遅い", mode });
 
       const q = encodeURIComponent("検索が遅い");
-      expect(asked).toEqual([`http://api.test/api/v1/search/${mode}?q=${q}&${FILTERS}&page=2`]);
+      expect(asked).toEqual([
+        // 意味で探したときは、近い記事を主題ごとにまとめられるように、多めに受け取る
+        `http://api.test/api/v1/search/${mode}?q=${q}&${FILTERS}&page=2${mode === "semantic" ? "&per_page=100" : ""}`,
+      ]);
     },
   );
 

@@ -29,6 +29,7 @@ export const test = base.extend<Fixtures>({
   },
 });
 
+/** 質問した答えの URL */
 export const pathTo = (conditions: Record<string, string>) =>
   `/?${new URLSearchParams(conditions)}`;
 
@@ -37,13 +38,34 @@ export const link = (page: Page, name: string | RegExp) =>
 
 /** 探したいことを書く欄 */
 export const box = (page: Page) => page.getByRole("searchbox", { name: "解決したいこと" });
-export const mode = (page: Page, name: "意味" | "キーワード") => page.getByRole("radio", { name });
+/** はじめの画面の、探し方 */
+export const mode = (page: Page, name: "意味で探す" | "キーワード") =>
+  page.getByRole("radio", { name });
+/** 探した結果の、探し方 */
+export const method = (page: Page, name: "意味" | "キーワード") =>
+  page.getByRole("group", { name: "探し方" }).getByRole("link", { name, exact: true });
 
-export const results = (page: Page) => page.getByRole("region", { name: "記事" });
-/** 探した記事の題名 */
-export const titles = (page: Page) => results(page).getByRole("heading", { level: 3 });
+/** はじめの画面に並んだ、新しい記事のリンク */
+export const cards = (page: Page) =>
+  page.getByRole("region", { name: "新しい記事" }).getByRole("heading").getByRole("link");
+/** 画面の左の、見出し、一覧、質問を書く欄 */
+export const results = (page: Page) => page.getByRole("region", { name: "記事の一覧" });
 /** 一覧に並んだ記事のリンク */
 export const rows = (page: Page) => results(page).getByRole("heading").getByRole("link");
+/** 一覧の、横に見せている記事の行 */
+export const current = (page: Page) => results(page).locator("li[data-open]");
+/** 一覧を送った量 */
+export const scrolled = (page: Page) =>
+  results(page)
+    .getByRole("group", { name: "一覧" })
+    .evaluate((list) => {
+      let frame = list.parentElement!;
+      while (getComputedStyle(frame).overflowY !== "auto") frame = frame.parentElement!;
+      return frame.scrollTop;
+    });
+
+/** 一覧と並んでいる記事から、一覧へ現在地を移す。リンクは、キーボードで選んだときだけ見える */
+export const back = (page: Page) => link(page, "一覧に戻る").press("Enter");
 
 /** 開いている記事 */
 export const reader = (page: Page) => page.getByRole("article");
@@ -51,7 +73,7 @@ export const reader = (page: Page) => page.getByRole("article");
 export const heading = (page: Page) => reader(page).getByRole("heading", { level: 1 });
 /** 意味で探した答え。件数は、計算する機械のわずかな違いで 1 件ほど変わりうるので、決め打ちにしない */
 export const near = (page: Page) =>
-  page.getByRole("heading", { name: /^近い記事が \d+ 件あります$/ });
+  page.getByRole("heading", { name: /^近い記事が \d+ 件(、主題は \d+ つ)?あります$/ });
 
 /** 画面の上からの高さ */
 export const top = async (target: Locator) => (await target.boundingBox())?.y ?? NaN;

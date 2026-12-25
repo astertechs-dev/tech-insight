@@ -1,7 +1,7 @@
 "use client";
 
 import { queryOptions, useQuery } from "@tanstack/react-query";
-import { articlesQuery, summariesOf } from "@/lib/api/queries";
+import { type Articles, articlesQuery, summariesOf } from "@/lib/api/queries";
 import type { ArticleSummary } from "@/lib/api/schema";
 import { type Conditions, hrefWith } from "@/lib/conditions";
 import { nearName } from "@/lib/nearness";
@@ -17,8 +17,10 @@ export type Spot = {
   total: number;
   /** 質問に近いか。質問していなければ `undefined` */
   near?: boolean;
-  /** 質問との近さで分けた、記事の呼び方。質問していなければ `undefined` */
-  group?: string;
+  /** 質問に、いちばん近い記事か。合うと言い切れないものは、含めない */
+  nearest: boolean;
+  /** 並べた記事の呼び方 */
+  group: string;
   /** 前後の記事の URL。ページの端なら、隣のページも開く。前後に記事がなければ `undefined` */
   previous?: string;
   next?: string;
@@ -65,8 +67,8 @@ export function useSpot(id: number, conditions: Conditions): Spot | undefined {
     number,
     total: articles.kind === "ranking" && near ? articles.near.count : articles.total,
     near,
-    group:
-      articles.kind === "ranking" ? (near ? nearName(articles.near) : "離れた記事") : undefined,
+    nearest: articles.kind === "ranking" && articles.near.strong && !!near && number === 1,
+    group: groupOf(articles, near),
     previous:
       at > 0
         ? linkTo(listed[at - 1], page)
@@ -76,4 +78,15 @@ export function useSpot(id: number, conditions: Conditions): Spot | undefined {
         ? linkTo(listed[at + 1], page)
         : linkTo(nextPage.data && summariesOf(nextPage.data)[0], page + 1),
   };
+}
+
+function groupOf(articles: Articles, near: boolean | undefined): string {
+  switch (articles.kind) {
+    case "ranking":
+      return near ? nearName(articles.near) : "離れた記事";
+    case "matches":
+      return "語を含む記事";
+    case "listing":
+      return articles.conditions.sort === "newest" ? "新しい順" : "古い順";
+  }
 }

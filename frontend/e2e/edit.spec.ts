@@ -37,7 +37,7 @@ test("読んでいる記事を直して保存すると、同じ一覧の横に�
   post,
 }) => {
   const path = await post("止めずにリリースする", CONTENT);
-  await page.goto("/?sort=oldest");
+  await page.goto("/articles?sort=oldest");
   await link(page, "止めずにリリースする").click();
   await link(page, "編集").click();
   await expect(page).toHaveURL(`${path}/edit?sort=oldest`);

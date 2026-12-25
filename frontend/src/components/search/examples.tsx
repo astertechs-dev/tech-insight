@@ -1,4 +1,5 @@
-import { type Conditions, hrefWith, NO_FILTERS } from "@/lib/conditions";
+import { ArrowRight } from "lucide-react";
+import { askHref, type Conditions, NO_FILTERS } from "@/lib/conditions";
 import { SwitchLink } from "../switch-link";
 
 const EXAMPLES = {
@@ -27,20 +28,17 @@ type ExamplesProps = {
 export function Examples({ conditions, onAsk }: ExamplesProps) {
   const { name, examples } = EXAMPLES[conditions.mode];
   return (
-    <ul
-      aria-label={name}
-      // 幅が狭いときは、記事を早く見せるために、横に送れる 1 行にする
-      className="flex gap-2 py-1 max-sm:-mx-gutter max-sm:scrollbar-none max-sm:overflow-x-auto max-sm:px-gutter sm:flex-wrap"
-    >
+    <ul aria-label={name} className="grid gap-x-10 @2xl:grid-cols-2">
       {examples.map((q) => (
-        <li key={q} className="flex-none">
+        <li key={q}>
           <SwitchLink
             // 絞り込んだままだと、近い記事がないことがある
-            href={hrefWith(conditions, { ...NO_FILTERS, q })}
+            href={askHref(conditions, { ...NO_FILTERS, q, page: 1 })}
             onClick={onAsk}
-            className="flex min-h-8 items-center rounded-control bg-control px-3 text-ui inset-ring inset-ring-transparent hover:inset-ring-line-strong pointer-coarse:min-h-control"
+            className="group flex min-h-11 items-center justify-between gap-3 border-b border-line py-1.5"
           >
-            {q}
+            <span className="decoration-1 underline-offset-3 group-hover:underline">{q}</span>
+            <ArrowRight size={16} aria-hidden className="flex-none text-ink-faint" />
           </SwitchLink>
         </li>
       ))}

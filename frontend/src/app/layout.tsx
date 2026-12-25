@@ -20,7 +20,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
 
   return (
     <html lang="ja" data-theme={theme}>
-      <body className="font-sans text-body antialiased">
+      <body className="flex min-h-dvh flex-col font-sans text-body antialiased">
         <QueryProvider>
           <NoticeProvider>
             <DraftProvider>
