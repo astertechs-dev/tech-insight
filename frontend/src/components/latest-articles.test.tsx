@@ -49,7 +49,7 @@ describe("LatestArticles", () => {
     expect(screen.getAllByRole("listitem")).toHaveLength(9);
   });
 
-  it("一覧を選ぶと、届いた記事をすべて、書き出しを付けて並べる", () => {
+  it("一覧を選ぶと、届いた記事をすべて、絵と書き出しを付けて並べる", () => {
     renderInApp(latest());
     fireEvent.click(view("一覧"));
 
@@ -57,6 +57,7 @@ describe("LatestArticles", () => {
     expect(view("カード")).toHaveAttribute("aria-pressed", "false");
     expect(screen.getAllByRole("listitem")).toHaveLength(20);
     expect(screen.getByText("書き出し 20")).toBeVisible();
+    expect(document.querySelectorAll("[data-ornament]")).toHaveLength(20);
 
     fireEvent.click(view("カード"));
     expect(screen.getAllByRole("listitem")).toHaveLength(9);
