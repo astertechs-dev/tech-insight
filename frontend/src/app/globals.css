@@ -51,6 +51,12 @@
   --color-on-category: #ffffff;
   --color-on-devops: #10264f;
 
+  /* 配色を切り替えるスイッチ。空、雲と星、つまみ */
+  --color-sky: light-dark(#d9e6f8, #10264f);
+  --color-cloud: light-dark(#ffffff, #d9e6f8);
+  --color-knob: light-dark(#ffffff, #d9e6f8);
+  --color-on-knob: light-dark(#17479e, #10264f);
+
   /* コード。明るい配色でも、暗い面に置く */
   --color-code-ground: light-dark(#0d1117, #080b10);
   --color-code-bar: #141a22;
@@ -185,6 +191,18 @@
 
 /* いくつかから 1 つを選ぶ部品の中の、選んでいるもの。リンクでも、ボタンでも、ラジオボタンの隣の文字でも使える */
 @custom-variant chosen (&:is([aria-current="true"], [aria-pressed="true"], input:checked + *));
+
+/* 暗い配色で見せているとき。色は `light-dark()` で決め、位置や形を変えるときだけ使う */
+@custom-variant dark {
+  &:is(:root[data-theme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:not(:root[data-theme="light"] *) {
+      @slot;
+    }
+  }
+}
 
 /* 枠は影で描いているので、OS の高コントラストでは消える。そのときは、本物の線で描く */
 @utility inset-ring {
