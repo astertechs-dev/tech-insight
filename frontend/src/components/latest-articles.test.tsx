@@ -68,6 +68,7 @@ describe("LatestArticles", () => {
   it("開き直しても、選んだ並べ方が残る", () => {
     const { unmount } = renderInApp(latest());
     fireEvent.click(view("一覧"));
+    expect(document.cookie).toContain("home-view=list");
     unmount();
 
     renderInApp(latest());
