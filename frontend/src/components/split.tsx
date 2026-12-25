@@ -4,6 +4,7 @@ import { Component, createRef, type KeyboardEvent, type ReactNode } from "react"
 import { jump } from "@/lib/jump";
 import { articleLinkId } from "./article-link";
 import { BUTTON_CLASSES, LOOK_CLASSES } from "./button";
+import { KeepPlace } from "./keep-place";
 import { READER_ID } from "./reader/reader";
 import { chosenLink } from "./switch-link";
 
@@ -235,7 +236,10 @@ export class Split extends Component<SplitProps> {
           ref={this.pane}
           className="order-2 min-w-0 border-line max-beside:border-b beside:overflow-y-auto beside:border-l"
         >
-          {reader}
+          {/* 消した記事の代わりに見せる記事がなければ、記事ごとなくなる */}
+          <KeepPlace to={this.head} className="contents">
+            {reader}
+          </KeepPlace>
         </div>
       </main>
     );
