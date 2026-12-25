@@ -72,8 +72,8 @@ describe("Related", () => {
     ]);
     // 題名も本文も同じなので、著者と日付で見分ける
     expect(await linksUnder("同じ内容の記事")).toEqual([
-      ["IIto2024/11/12", "/articles/4?category=Backend"],
-      ["YYamamoto2023/10/3", "/articles/5?category=Backend"],
+      ["Ito2024/11/12", "/articles/4?category=Backend"],
+      ["Yamamoto2023/10/3", "/articles/5?category=Backend"],
     ]);
     expect(screen.queryByText(/このほかに/)).not.toBeInTheDocument();
   });

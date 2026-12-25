@@ -4,7 +4,7 @@
  * 本文のタグには、クラスを付けられない。そこで、ここだけは CSS で書く。色と大きさは globals.css で決める。
  */
 @utility prose {
-  max-width: 40em; /* 日本語で 40 字、英語で 70 字ほど */
+  max-width: 42em; /* 日本語で 42 字、英語で 80 字ほど */
   font-size: var(--text-prose);
   line-height: var(--text-prose--line-height);
   line-break: strict;
@@ -17,7 +17,7 @@
   :is(h2, h3, h4, h5, h6) {
     margin-top: 1.6em;
     font-size: 1.25rem;
-    font-weight: var(--font-weight-extrabold);
+    font-weight: var(--font-weight-bold);
     line-height: 1.35;
     letter-spacing: -0.02em;
   }

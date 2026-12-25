@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { isNotFound } from "@/lib/api/error";
 import { postArticle } from "@/lib/api/mutations";
+import { LIST_PATH } from "@/lib/conditions";
 import { EMPTY_DRAFT, toInput } from "@/lib/draft";
 import { Button, BUTTON_CLASSES, LOOK_CLASSES } from "../button";
 import { useDraft } from "../draft-provider";
@@ -74,7 +75,7 @@ export function NewArticle({ deleted }: NewArticleProps) {
               </Button>
             )
           ))}
-        <Link href="/" className={`${BUTTON_CLASSES} ${LOOK_CLASSES.plain} px-3.5`}>
+        <Link href={LIST_PATH} className={`${BUTTON_CLASSES} ${LOOK_CLASSES.plain} px-3.5`}>
           一覧に戻る
         </Link>
       </EditorHead>

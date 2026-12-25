@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ArticleFacets } from "@/lib/api/schema";
 import { type Conditions, parseConditions } from "@/lib/conditions";
 import { renderInApp } from "@/test/render";
-import { CategoryStrip } from "./category-strip";
+import { CategoryLinks } from "./category-links";
 import { FilterBar } from "./filter-bar";
 
 const facets: ArticleFacets = {
@@ -22,25 +22,13 @@ const facets: ArticleFacets = {
   ],
 };
 
-const onChoose = vi.fn<() => void>();
+afterEach(() => window.history.replaceState(null, "", "/"));
 
-afterEach(() => {
-  window.history.replaceState(null, "", "/");
-  onChoose.mockClear();
-});
-
-/** 絞り込みに使う部品を、まとめて描く。 */
 function filters(facets: ArticleFacets, conditions: Conditions) {
   return (
-    <>
-      <CategoryStrip categories={facets.categories} conditions={conditions} onChoose={onChoose} />
-      <FilterBar
-        facets={facets}
-        conditions={conditions}
-        withCategories={false}
-        onChoose={onChoose}
-      />
-    </>
+    <FilterBar facets={facets} conditions={conditions}>
+      <button>並べ替え</button>
+    </FilterBar>
   );
 }
 
@@ -61,7 +49,6 @@ function renderFilters(chosen: Partial<Conditions> = {}, shown = facets) {
   return { choose, redraw };
 }
 
-const categories = () => within(screen.getByRole("group", { name: "カテゴリ" }));
 const chosenGroup = () => screen.getByRole("group", { name: "選んでいる絞り込み" });
 const chosen = () => within(chosenGroup());
 const link = (name: string | RegExp) => screen.getByRole("link", { name, hidden: true });
@@ -70,22 +57,13 @@ describe("絞り込み", () => {
   it("選択肢ごとの件数を見せ、選ぶとその条件を加える", () => {
     renderFilters({ sort: "oldest", page: 3 });
 
-    expect(categories().getByRole("link")).toHaveTextContent("Backend1,200件");
-    expect(link(/^Backend/)).toHaveAttribute("href", "/?category=Backend&sort=oldest");
+    expect(link(/^Backend/)).toHaveTextContent("Backend1,200 件");
+    expect(link(/^Backend/)).toHaveAttribute("href", "/articles?category=Backend&sort=oldest");
     expect(link(/^Sato/)).toHaveTextContent("Sato900 件");
-    expect(link(/^Sato/)).toHaveAttribute("href", "/?author=Sato&sort=oldest");
+    expect(link(/^Sato/)).toHaveAttribute("href", "/articles?author=Sato&sort=oldest");
     expect(link(/^2025 年/)).toHaveTextContent("2025 年200 件");
-    expect(link(/^2025 年/)).toHaveAttribute("href", "/?year=2025&sort=oldest");
+    expect(link(/^2025 年/)).toHaveAttribute("href", "/articles?year=2025&sort=oldest");
     expect(screen.queryByRole("group", { name: "選んでいる絞り込み" })).not.toBeInTheDocument();
-  });
-
-  it("カテゴリを選んだら、知らせる", async () => {
-    const { choose } = renderFilters();
-
-    await choose(categories().getByRole("link", { name: /^Backend/ }));
-
-    expect(window.location.search).toBe("?category=Backend");
-    expect(onChoose).toHaveBeenCalledOnce();
   });
 
   it("公開した年は、新しい順に並べる", () => {
@@ -100,21 +78,19 @@ describe("絞り込み", () => {
 
     const current = screen.getAllByRole("link", { current: true, hidden: true });
     expect(current.map((link) => link.getAttribute("href"))).toEqual([
-      "/?author=Sato&year=2025",
-      "/?category=Backend&year=2025",
-      "/?category=Backend&author=Sato",
+      "/articles?author=Sato&year=2025",
+      "/articles?category=Backend&year=2025",
+      "/articles?category=Backend&author=Sato",
     ]);
   });
 
-  it("0 件になるカテゴリは選べない。選んであれば外せる", async () => {
+  it("0 件になるものは選べない。選んであれば外せる", () => {
     renderFilters();
-    expect(categories().queryByRole("link", { name: /AI\/ML/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /^AI/, hidden: true })).not.toBeInTheDocument();
 
+    cleanup();
     renderFilters({ category: "AI/ML" });
-    expect(screen.getByRole("link", { name: /^AI\/ML/, current: true })).toHaveAttribute(
-      "href",
-      "/",
-    );
+    expect(link("AI/ML を外す")).toHaveAttribute("href", "/articles");
   });
 
   it("選んでいるものを並べ、1 つずつでも、まとめてでも外せる", async () => {
@@ -141,15 +117,6 @@ describe("絞り込み", () => {
   });
 
   describe("操作していたものが消えたら、現在地を近くに残す", () => {
-    it("外したカテゴリが、0 件で選べなくなったとき", async () => {
-      const { choose } = renderFilters({ category: "AI/ML" });
-
-      await choose(categories().getByRole("link", { name: /^AI\/ML/ }));
-
-      expect(categories().queryByRole("link", { name: /^AI\/ML/ })).not.toBeInTheDocument();
-      expect(screen.getByRole("group", { name: "カテゴリ" })).toHaveFocus();
-    });
-
     it("外した著者が 0 件で、著者の一覧ごとなくなったとき", async () => {
       const { choose } = renderFilters(
         { author: "Sato" },
@@ -181,91 +148,28 @@ describe("絞り込み", () => {
       { categories: [], authors: [], years: [{ name: "2025", count: 0 }] },
     );
 
-    expect(screen.queryByRole("group", { name: "カテゴリ" })).not.toBeInTheDocument();
+    expect(screen.queryByText("カテゴリ")).not.toBeInTheDocument();
     expect(screen.queryByText("著者")).not.toBeInTheDocument();
     expect(screen.getByText("公開した年")).toBeVisible();
   });
 });
 
-describe("探した結果の絞り込み", () => {
-  function renderBar(chosen: Partial<Conditions> = {}, shown = facets) {
-    const bar = (conditions: Conditions) => (
-      <FilterBar facets={shown} conditions={conditions} withCategories onChoose={onChoose} />
-    );
-    const { rerender } = renderInApp(bar({ ...parseConditions({}), ...chosen }));
-    return {
-      redraw: () =>
-        rerender(
-          bar(parseConditions(Object.fromEntries(new URLSearchParams(window.location.search)))),
-        ),
-    };
-  }
-
-  it("カテゴリも一緒に並べ、選んだものは、その場で外せる", async () => {
-    const { redraw } = renderBar({ author: "Sato" });
-    expect(categories().getByRole("link")).toHaveTextContent("Backend1,200件"); // 0 件は選べない
-
-    await userEvent.click(categories().getByRole("link"));
-    expect(window.location.search).toBe("?category=Backend&author=Sato");
-    expect(onChoose).toHaveBeenCalledOnce();
-
-    redraw();
-    expect(categories().getByRole("link", { current: true })).toHaveAttribute(
-      "href",
-      "/?author=Sato",
-    );
-    expect(
-      chosen()
-        .getAllByRole("link")
-        .map((link) => link.textContent),
-    ).toEqual(["Sato", "すべて外す"]);
-  });
-
-  it("カテゴリだけを選んでいれば、選んでいるものを、ほかには並べない", () => {
-    renderBar({ category: "Backend" });
-
-    expect(categories().getByRole("link", { current: true })).toBeVisible();
-    expect(screen.queryByRole("group", { name: "選んでいる絞り込み" })).not.toBeInTheDocument();
-  });
-
-  it("どのカテゴリも 0 件なら、並べない。ただし、選んであるカテゴリは、外せるように残す", () => {
-    const none = { ...facets, categories: facets.categories.map((c) => ({ ...c, count: 0 })) };
-    renderBar({}, none);
-    expect(screen.queryByRole("group", { name: "カテゴリ" })).not.toBeInTheDocument();
-
-    cleanup();
-    renderBar({ category: "Backend" }, none);
-    expect(categories().getByRole("link", { name: /^Backend/ })).toHaveAttribute("href", "/");
-  });
-
-  it("図の粒の色の説明を兼ねるときは、どのカテゴリも 0 件でも並べる", () => {
-    const none = facets.categories.map((category) => ({ ...category, count: 0 }));
+describe("CategoryLinks", () => {
+  it("カテゴリごとの件数を見せ、選ぶと一覧へ移って知らせる。0 件のものは出さない", async () => {
+    const onChoose = vi.fn<() => void>();
     renderInApp(
-      <FilterBar
-        facets={{ ...facets, categories: none }}
-        conditions={parseConditions({ q: "止めたくない" })}
-        withCategories
-        legend
+      <CategoryLinks
+        categories={facets.categories}
+        conditions={parseConditions({})}
         onChoose={onChoose}
       />,
     );
 
-    expect(categories().queryByRole("link")).not.toBeInTheDocument(); // 選べるものはない
-    for (const { name } of none) expect(categories().getByText(name)).toBeInTheDocument();
-  });
-
-  it("並べるカテゴリにない名前で絞り込んでいても、外せる", () => {
-    renderBar({ category: "Mobile" });
-
-    expect(chosen().getByRole("link", { name: "Mobile を外す" })).toHaveAttribute("href", "/");
-  });
-
-  it("外したカテゴリが、0 件で選べなくなっても、現在地を近くに残す", async () => {
-    const { redraw } = renderBar({ category: "AI/ML" });
-    await userEvent.click(categories().getByRole("link", { name: /^AI\/ML/ }));
-    redraw();
-
-    expect(categories().queryByRole("link", { name: /^AI\/ML/ })).not.toBeInTheDocument();
-    expect(screen.getByRole("group", { name: "絞り込み" })).toHaveFocus();
+    const [backend, ...others] = screen.getAllByRole("link");
+    expect(others).toEqual([]);
+    expect(backend).toHaveTextContent("Backend1,200件");
+    await userEvent.click(backend!);
+    expect(window.location.pathname + window.location.search).toBe("/articles?category=Backend");
+    expect(onChoose).toHaveBeenCalledOnce();
   });
 });

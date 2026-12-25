@@ -8,7 +8,7 @@ export const BUTTON_CLASSES =
 
 export const LOOK_CLASSES: Record<Look, string> = {
   primary: "bg-action text-on-action hover:bg-action/86 forced-colors:border",
-  danger: "bg-danger text-on-action hover:bg-danger/86 forced-colors:border",
+  danger: "bg-danger text-on-danger hover:bg-danger/86 forced-colors:border",
   plain: "bg-control inset-ring inset-ring-line hover:inset-ring-line-strong",
   quiet: "text-ink-muted hover:bg-control hover:text-ink",
 };

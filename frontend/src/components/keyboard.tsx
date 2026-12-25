@@ -32,7 +32,11 @@ function useShortcuts() {
       if (document.querySelector("dialog[open]")) return;
 
       const name = `${ctrlKey ? "Control+" : ""}${metaKey ? "Meta+" : ""}${key.length === 1 ? key.toUpperCase() : key}`;
-      const part = document.querySelector<HTMLElement>(`[aria-keyshortcuts~=${CSS.escape(name)}]`);
+      const parts = document.querySelectorAll<HTMLElement>(
+        `[aria-keyshortcuts~=${CSS.escape(name)}]`,
+      );
+      // 狭い画面では、隠している部品がある
+      const part = [...parts].find((part) => part.checkVisibility());
       if (!part) return;
       if (part instanceof HTMLInputElement) {
         part.focus();

@@ -1,6 +1,5 @@
 import { choicesQuery } from "@/lib/api/queries";
 import { Answer } from "../answer";
-import { Grain } from "../category";
 import { Choice } from "../choice";
 import { SEGMENTS_CLASSES } from "../segments";
 import { Choices } from "./field";
@@ -29,11 +28,7 @@ export function CategoryField({ value, onChange, error }: CategoryFieldProps) {
                   onChange={() => onChange(name)}
                   className="basis-2/5"
                 >
-                  {/* 縦に並んだ粒の位置を、名前の長さによらずそろえる */}
-                  <span className="flex w-full items-center gap-2">
-                    <Grain category={name} className="size-2.25" />
-                    {name}
-                  </span>
+                  {name}
                 </Choice>
               ))}
             </div>

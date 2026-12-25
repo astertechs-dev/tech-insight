@@ -2,7 +2,9 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { usePathname, useSearchParams } from "next/navigation";
-import { type ComponentProps, type MouseEvent, useEffect, useState } from "react";
+import { type ComponentProps, type MouseEvent, useEffect, useEffectEvent } from "react";
+import { articleIn, LIST_PATH } from "@/lib/conditions";
+import { reload } from "@/lib/reload";
 
 /**
  * 画面を開き直さずに、URL の条件だけを変える。
@@ -27,24 +29,91 @@ export function useSwitchTo() {
 /** 「戻る」で帰ってきた画面なら、そこで最後に選んだリンクを答える。`resume` の付いたものに限る。 */
 export const chosenLink = () => document.getElementById(window.history.state?.chosen);
 
+/** 「戻る」を押してから、画面が URL に追いついたかを確かめるまでの時間（ミリ秒） */
+const SETTLE_MS = 300;
+/** 次の画面を受け取ってから、見せないまま止まったとみなすまでの時間（ミリ秒） */
+const GIVE_UP_MS = 1_000;
+
 /**
- * 画面が動き出した直後に押された `SwitchLink` に、追いつく。
+ * URL だけが変わり、画面が前のまま残っていたら、画面を URL に追いつかせる。
  *
- * リンクを押せるようになってから、Next.js が URL の変化を見始めるまでには、わずかな間がある。
- * その間に押されると、URL だけが変わり、画面は変わらない。
+ * - リンクを押せるようになってから、Next.js が URL の変化を見始めるまでには、わずかな間がある。
+ *   その間に押された `SwitchLink` は、画面に届かない。
+ * - 再読み込みした直後に「戻る」を押すと、Next.js が、次の画面を受け取っても、見せないまま止まることがある。
+ *   受け取ってしばらくしても変わらなければ、読み込み直す。まだ受け取っていなければ、届くまで待つ。
+ *
+ * 待っている間にほかのリンクが押されたら、そちらを取り消さないように、やめる。
  */
 export function useCatchUp() {
-  const [opened] = useState(`${usePathname()}?${useSearchParams()}`); // 画面を開いたときの URL
+  const shown = `${usePathname()}?${useSearchParams()}`;
+  const catchUp = useEffectEvent((givingUp = false) => {
+    const { href, pathname, searchParams } = new URL(window.location.href);
+    // 変わっていないのに知らせると、ほかの画面へ移る途中だったときに、取り消してしまう
+    const ours = pathname === "/" || pathname === LIST_PATH || articleIn(pathname) !== undefined;
+    if (!ours || `${pathname}?${searchParams}` === shown) return;
+    if (givingUp) reload();
+    else window.history.replaceState({ chosen: window.history.state?.chosen }, "", href);
+  });
 
   useEffect(() => {
     // Next.js が見始めるのは、すべての部品の準備ができた後なので、そこまで待つ
-    const timer = setTimeout(() => {
-      const { href, pathname, searchParams } = new URL(window.location.href);
-      // 変わっていないのに知らせると、ほかの画面へ移る途中だったときに、取り消してしまう
-      if (`${pathname}?${searchParams}` !== opened) window.history.replaceState(null, "", href);
+    let settling = setTimeout(() => catchUp());
+    let stopWatching = () => {};
+    let { href } = window.location;
+    const stop = () => {
+      clearTimeout(settling);
+      stopWatching();
+    };
+    const wait = () => {
+      stop();
+      ({ href } = window.location);
+      settling = setTimeout(() => catchUp(), SETTLE_MS);
+      stopWatching = watchArrival(() => catchUp(true));
+    };
+    const press = ({ target, metaKey, ctrlKey, shiftKey, altKey }: globalThis.MouseEvent) => {
+      const here = !(metaKey || ctrlKey || shiftKey || altKey);
+      const link = target instanceof Element && target.closest<HTMLAnchorElement>("a[href]");
+      if (!here || !link) return;
+      // `SwitchLink` なら、もう URL が変わっている。画面に届かなかったかもしれないので、始めから待つ
+      if (window.location.href !== href) wait();
+      // 今の画面を指すリンクなら、ほかへは移らないので、そのまま待つ
+      else if (withoutHash(link.href) !== withoutHash(href)) stop();
+    };
+    window.addEventListener("popstate", wait);
+    window.addEventListener("click", press);
+    return () => {
+      stop();
+      window.removeEventListener("popstate", wait);
+      window.removeEventListener("click", press);
+    };
+  }, []);
+}
+
+const withoutHash = (href: string) => href.split("#")[0];
+
+/** 今の URL の画面を、これから Next.js が受け取り終え、しばらくたったら知らせる。返す関数を呼ぶと、やめる。 */
+function watchArrival(onSettled: () => void): () => void {
+  const since = performance.now();
+  const { pathname, search } = window.location;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const observer = new PerformanceObserver((list) => {
+    const arrived = list.getEntries().some(({ name, startTime }) => {
+      const url = new URL(name);
+      // 画面を受け取る URL には、Next.js が `_rsc` を付ける
+      const isScreen = url.searchParams.has("_rsc");
+      url.searchParams.delete("_rsc");
+      const same = `${url.searchParams}` === `${new URLSearchParams(search)}`;
+      return isScreen && startTime >= since && url.pathname === pathname && same;
     });
-    return () => clearTimeout(timer);
-  }, [opened]);
+    if (!arrived) return;
+    clearTimeout(timer);
+    timer = setTimeout(onSettled, GIVE_UP_MS);
+  });
+  observer.observe({ type: "resource" });
+  return () => {
+    clearTimeout(timer);
+    observer.disconnect();
+  };
 }
 
 type SwitchLinkProps = ComponentProps<"a"> & {

@@ -13,7 +13,7 @@ export function ListStatus({ articles }: { articles: Articles | undefined }) {
   const hidden = found && (found.items.length > 0 || found.total === 0);
 
   return (
-    <p role="status" className={hidden ? "sr-only" : "mt-4 text-ui text-ink-faint"}>
+    <p role="status" className={hidden ? "sr-only" : "text-body text-ink-faint"}>
       {articles ? (
         <>
           <span className="sr-only">

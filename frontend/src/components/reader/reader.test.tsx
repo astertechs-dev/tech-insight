@@ -75,9 +75,17 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-function renderReader(id: number, changes: Partial<Conditions> = {}) {
+const onReturn = vi.fn<() => boolean>(() => false);
+
+function renderReader(id: number, changes: Partial<Conditions> = {}, preview = false) {
   const reader = (id: number) => (
-    <Reader id={id} conditions={{ ...parseConditions({}), ...changes, article: id }} />
+    <Reader
+      id={id}
+      preview={preview}
+      leading={false}
+      conditions={{ ...parseConditions({}), ...changes, article: preview ? undefined : id }}
+      onReturn={onReturn}
+    />
   );
   const { rerender } = renderInApp(reader(id));
   return { move: (id: number) => rerender(reader(id)) };
@@ -185,7 +193,7 @@ describe("Reader", () => {
     const query = "?category=Backend&sort=oldest&page=2";
     expect(link("前の記事")).toHaveAttribute("href", `/articles/4${query}`);
     expect(link("次の記事")).toHaveAttribute("href", `/articles/6${query}`);
-    expect(link("記事を閉じる")).toHaveAttribute("href", `/${query}`);
+    expect(link("一覧に戻る")).toHaveAttribute("href", `/articles${query}`);
   });
 
   it("質問に近い記事を読んでいれば、近い記事の何件目かを伝える", async () => {
@@ -206,6 +214,37 @@ describe("Reader", () => {
 
     const spot = (await screen.findByText("2 / 2")).parentElement;
     expect(spot).toHaveTextContent(/^やや近い記事 2 \/ 2/);
+  });
+
+  it("質問に、いちばん近い記事なら、そう伝える", async () => {
+    renderReader(1, { q: "止めたくない" });
+
+    const spot = await screen.findByText(/^いちばん近い記事/);
+    expect(spot).toHaveTextContent(/2 件のうち 1 件目、記事 1: 副題$/);
+  });
+
+  it("選ぶ前に見せる記事は、画面の題名にも、タブの名前にもしない", async () => {
+    document.title = "一覧";
+    renderReader(1, {}, true);
+
+    await screen.findByText("本文");
+    const [title] = screen.getAllByRole("heading", { level: 2 });
+    expect(title).toHaveTextContent("記事 1: 副題");
+    expect(screen.queryByRole("heading", { level: 1 })).not.toBeInTheDocument();
+    expect(document.title).toBe("一覧");
+  });
+
+  it("一覧と並んでいれば、記事を開いたまま戻り、並んでいなければ、一覧の URL に移る", async () => {
+    window.history.replaceState(null, "", "/articles/2");
+    renderReader(2);
+    await screen.findByText("本文");
+
+    onReturn.mockReturnValueOnce(true);
+    act(() => link("一覧に戻る")!.click());
+    expect(window.location.pathname).toBe("/articles/2");
+
+    act(() => link("一覧に戻る")!.click());
+    expect(window.location.pathname).toBe("/articles");
   });
 
   it("ページの端からは、隣のページの記事へ移れる", async () => {
@@ -255,7 +294,7 @@ describe("Reader", () => {
     expect(await screen.findByText("本文")).toBeVisible();
     expect(link("前の記事")).not.toBeInTheDocument();
     expect(link("次の記事")).not.toBeInTheDocument();
-    expect(link("記事を閉じる")).toBeVisible();
+    expect(link("一覧に戻る")).toBeVisible();
   });
 
   it("受け取れなければ、理由を伝えて、やり直せるようにする", async () => {
@@ -284,7 +323,7 @@ describe("Reader", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("記事が見つかりません");
     expect(screen.queryByRole("button", { name: "もう一度試す" })).not.toBeInTheDocument();
-    expect(link("次の記事")).toBeVisible();
+    expect(link("一覧に戻る")).toBeVisible();
     expect(log).not.toHaveBeenCalled(); // 障害ではないので、記録も残さない
   });
 });

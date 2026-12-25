@@ -20,7 +20,7 @@ export function Pagination({ conditions, lastPage, onMove }: PaginationProps) {
   return (
     <nav
       aria-label="ページの移動"
-      className="mt-10 flex items-center justify-center gap-1 text-ui font-bold"
+      className="flex items-center justify-center gap-1 px-gutter py-6 text-ui font-bold"
     >
       {page > 1 && (
         <SwitchLink {...linkTo(page - 1)} rel="prev" className={STEP_CLASSES}>

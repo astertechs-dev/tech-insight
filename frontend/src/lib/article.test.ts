@@ -1,22 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { TextPart } from "./api/schema";
-import { dateOf, forDateField, languageOf, splitTitle } from "./article";
+import { dateOf, forDateField, languageOf, splitTitle, technologyOf, topicOf } from "./article";
 
 const plain = (text: string): TextPart => ({ text, matched: false });
 const matched = (text: string): TextPart => ({ text, matched: true });
 
 describe("dateOf", () => {
   it("日本時間で日付が変わっていれば、変わったあとの日付にする", () => {
-    expect(dateOf("2024-12-31T14:59:59Z")).toEqual({
-      month: "2024 年 12 月",
-      day: "12/31",
-      date: "2024/12/31",
-    });
-    expect(dateOf("2024-12-31T15:00:00Z")).toEqual({
-      month: "2025 年 1 月",
-      day: "1/1",
-      date: "2025/1/1",
-    });
+    expect(dateOf("2024-12-31T14:59:59Z")).toBe("2024/12/31");
+    expect(dateOf("2024-12-31T15:00:00Z")).toBe("2025/1/1");
   });
 });
 
@@ -72,5 +64,31 @@ describe("splitTitle", () => {
       [plain("検索の"), matched("速さ")],
       [matched("索引"), plain("を使わない理由")],
     ]);
+  });
+});
+
+describe("technologyOf", () => {
+  it.each([
+    ["Automating Docker: Zero-downtime deployment strategies", "Docker"],
+    ["Integrating Hugging Face: Large language models", "Hugging Face"],
+    ["Fine-tuning CI/CD: Containers", "CI/CD"],
+  ])("%s から、技術の名前を取り出す", (title, name) => {
+    expect(technologyOf(title)).toBe(name);
+  });
+
+  it.each([
+    "Automating Docker",
+    "Docker 入門: はじめの一歩",
+    "Writing one very long phrase: Tips",
+    "止めずにリリースする: 手順",
+  ])("ほかの形の題名（%s）からは、取り出さない", (title) => {
+    expect(technologyOf(title)).toBeUndefined();
+  });
+});
+
+describe("topicOf", () => {
+  it("題名の、あとの半分を答える。分かれていなければ、答えない", () => {
+    expect(topicOf("Automating Docker: Zero-downtime")).toBe("Zero-downtime");
+    expect(topicOf("Automating Docker")).toBeUndefined();
   });
 });

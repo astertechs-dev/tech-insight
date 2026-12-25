@@ -1,7 +1,7 @@
 @import "tailwindcss";
-@import "@fontsource/line-seed-jp/400.css";
-@import "@fontsource/line-seed-jp/700.css";
-@import "@fontsource/line-seed-jp/800.css";
+@import "@fontsource/ibm-plex-sans-jp/400.css";
+@import "@fontsource/ibm-plex-sans-jp/600.css";
+@import "@fontsource/ibm-plex-sans-jp/700.css";
 @import "@fontsource/monaspace-neon/latin-400.css";
 @import "./prose.css";
 
@@ -16,38 +16,40 @@
   /* 面 */
   --color-ground: light-dark(#ffffff, #0d1117);
   --color-panel: light-dark(#f6f8fa, #141a22);
-  --color-bar: light-dark(#f6f8fa, #080b10);
-  --color-inset: light-dark(#eef1f5, #080b10);
-  --color-control: light-dark(#f0f3f6, #202731);
-  --color-hover: light-dark(#f3f6f9, #1a212b);
+  --color-inset: light-dark(#ffffff, #0d1117);
+  --color-control: light-dark(#edf1f4, #202731);
+  --color-hover: light-dark(#f3f5f7, #1a212b);
   --color-popover: light-dark(#ffffff, #141a22);
-  --color-chosen: light-dark(#ffffff, #202731);
+  --color-chosen: light-dark(#edf1f4, #2a3340);
+  /* 一覧の、開いている記事の行 */
+  --color-opened: light-dark(#e6eefa, #17294a);
 
   /* 文字と線 */
   --color-ink: light-dark(#171c23, #eff4fa);
   --color-ink-muted: light-dark(#48525e, #b1bac6);
-  --color-ink-faint: light-dark(#5e6874, #8f99a6);
-  --color-line: light-dark(#dde3ea, #2b323c);
-  --color-line-strong: light-dark(#c6cfd9, #3d4652);
+  --color-ink-faint: light-dark(#55606d, #98a2af);
+  --color-line: light-dark(#e1e6eb, #2b323c);
+  --color-line-strong: light-dark(#b9c2cc, #4a5563);
 
-  /* 役割のある色。いちばん押してほしいボタンは、色ではなく濃さで目立たせる */
-  --color-action: light-dark(#171c23, #eff4fa);
-  --color-on-action: light-dark(#ffffff, #0d1117);
-  --color-focus: light-dark(#1f5fe0, #6ea6ff);
-  --color-link: light-dark(#1f5fe0, #6ea6ff);
+  /* 役割のある色。青は、押してほしいボタン、リンク、近さにだけ使う */
+  --color-action: light-dark(#17479e, #2f62c4);
+  --color-on-action: #ffffff;
+  --color-focus: light-dark(#17479e, #8ab2ff);
+  --color-link: light-dark(#17479e, #8ab2ff);
   --color-danger: light-dark(#b4232b, #ff8f92);
-  --color-brand: light-dark(#e8590c, #e68100);
+  --color-on-danger: light-dark(#ffffff, #0d1117);
 
   /* 探した語に一致したところ。背景と、その下の線 */
   --color-mark: light-dark(#ffe58f, #54430f);
   --color-mark-line: light-dark(#a87400, #d3a625);
 
-  /* 記事のカテゴリを見分ける色。ほかの意味には使わない */
-  --color-ai: light-dark(#a3195b, #c32e85);
-  --color-backend: light-dark(#1f5fe0, #538bf5);
-  --color-devops: light-dark(#00a37a, #2eb184);
-  --color-frontend: light-dark(#e8590c, #e68100);
+  /* 記事のサムネイルの面と、その上の文字。カテゴリごとに、青の濃さを変える */
+  --color-ai: light-dark(#10264f, #1b3a73);
+  --color-backend: light-dark(#17479e, #2458b8);
+  --color-devops: light-dark(#d9e6f8, #b4caea);
+  --color-frontend: light-dark(#48658f, #4d6b98);
   --color-on-category: #ffffff;
+  --color-on-devops: #10264f;
 
   /* コード。明るい配色でも、暗い面に置く */
   --color-code-ground: light-dark(#0d1117, #080b10);
@@ -63,70 +65,75 @@
 
   /* 書体。太さは、文章に 3 つ、コードに 1 つだけを読み込んでいる */
   --font-*: initial;
-  --font-sans: "LINE Seed JP", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  --font-sans: "IBM Plex Sans JP", "Hiragino Sans", "Noto Sans JP", sans-serif;
   --font-mono: "Monaspace Neon", "BIZ UDGothic", ui-monospace, monospace;
   --font-weight-*: initial;
   --font-weight-normal: 400;
+  --font-weight-semibold: 600;
   --font-weight-bold: 700;
-  --font-weight-extrabold: 800;
 
   /* 文字の大きさ。行の高さ、字間、太さも、組にして決める。cqi は、文字を置いているところの幅の 1% */
   --text-*: initial;
   --leading-*: initial;
+  --leading-tight: 1.2; /* 大きさを、枠の幅から決める文字に使う */
   --tracking-*: initial;
 
-  --text-title: clamp(1.9375rem, 1.3rem + 2.7cqi, 2.875rem);
-  --text-title--line-height: 1.12;
-  --text-title--letter-spacing: -0.038em;
-  --text-title--font-weight: 800;
+  /* 開いている記事の題名と、その主題 */
+  --text-title: clamp(1.5rem, 1.2rem + 1.6cqi, 1.875rem);
+  --text-title--line-height: 1.35;
+  --text-title--font-weight: 600;
 
-  --text-subtitle: clamp(1.125rem, 1rem + 0.65cqi, 1.375rem);
-  --text-subtitle--line-height: 1.4;
-  --text-subtitle--letter-spacing: 0em;
+  --text-subtitle: 1.0625rem;
+  --text-subtitle--line-height: 1.5;
   --text-subtitle--font-weight: 400;
 
-  --text-hero: clamp(1.75rem, 1.35rem + 3.2vw, 3.375rem);
-  --text-hero--line-height: 1.25;
-  --text-hero--letter-spacing: -0.045em;
-  --text-hero--font-weight: 800;
+  /* はじめの画面の見出し */
+  --text-hero: 1.75rem;
+  --text-hero--line-height: 1.4;
+  --text-hero--font-weight: 700;
 
-  --text-head: clamp(1.5rem, 1.3rem + 0.7cqi, 1.875rem);
-  --text-head--line-height: 1.3;
-  --text-head--letter-spacing: -0.03em;
-  --text-head--font-weight: 800;
+  /* 質問の答えや、一覧の見出し */
+  --text-question: 1.5rem;
+  --text-question--line-height: 1.45;
+  --text-question--font-weight: 700;
 
-  --text-verdict: clamp(1.25rem, 1.1rem + 0.6cqi, 1.5rem);
-  --text-verdict--line-height: 1.35;
-  --text-verdict--letter-spacing: -0.02em;
-  --text-verdict--font-weight: 800;
+  --text-head: clamp(1.375rem, 1.2rem + 0.7cqi, 1.625rem);
+  --text-head--line-height: 1.4;
+  --text-head--font-weight: 700;
 
-  /* 結論の文の中で、件数だけを大きくする */
-  --text-numeral: 1.7em;
-  --text-numeral--line-height: 0.9;
-  --text-numeral--letter-spacing: -0.05em;
+  --text-verdict: 1.25rem;
+  --text-verdict--line-height: 1.45;
+  --text-verdict--font-weight: 700;
 
-  --text-first: clamp(1.375rem, 1.15rem + 1.3cqi, 1.9375rem);
-  --text-first--line-height: 1.2;
-  --text-first--letter-spacing: -0.03em;
-  --text-first--font-weight: 800;
+  /* 画面の中の、まとまりの見出し */
+  --text-section: 1rem;
+  --text-section--line-height: 1.5;
+  --text-section--font-weight: 700;
 
-  --text-deck: 1.125rem;
-  --text-deck--line-height: 1.4;
-  --text-deck--letter-spacing: 0em;
-  --text-deck--font-weight: 400;
+  --text-card: 1.125rem;
+  --text-card--line-height: 1.45;
+  --text-card--font-weight: 600;
 
-  --text-question: clamp(1.0625rem, 1rem + 0.5vw, 1.3125rem);
-  --text-question--line-height: 1.5;
-
-  --text-count: 1.3125rem;
-  --text-count--line-height: 1.2;
-  --text-count--letter-spacing: -0.035em;
-  --text-count--font-weight: 800;
-
-  --text-row: 1.0625rem;
-  --text-row--line-height: 1.4;
-  --text-row--letter-spacing: -0.012em;
+  --text-row: 0.9375rem;
+  --text-row--line-height: 1.5;
   --text-row--font-weight: 700;
+
+  /* 質問を書く欄 */
+  --text-ask: 1.125rem;
+  --text-ask--line-height: 1.5;
+  --text-ask-again: 1rem;
+  --text-ask-again--line-height: 1.5;
+
+  /* サムネイルの、背景の飾りの文字と、題名をそのまま入れる文字 */
+  --text-ornament: 62cqi;
+  --text-ornament--line-height: 1;
+  --text-ornament--font-weight: 700;
+  --text-ornament-wide: 18.75rem;
+  --text-ornament-wide--line-height: 1;
+  --text-ornament-wide--font-weight: 700;
+  --text-cover: 11.5cqi;
+  --text-cover--line-height: 1.2;
+  --text-cover--font-weight: 600;
 
   --text-body: 0.9375rem;
   --text-body--line-height: 1.6;
@@ -145,14 +152,16 @@
   --text-tiny--line-height: 1;
 
   /* 記事の本文と、その中のコード */
-  --text-prose: 1.0625rem;
-  --text-prose--line-height: 1.9;
+  --text-prose: 1.125rem;
+  --text-prose--line-height: 1.8;
 
   --text-code: 0.875rem;
   --text-code--line-height: 1.65;
 
   /* 一覧と記事を、横に並べられる画面の幅 */
-  --breakpoint-beside: 70rem;
+  --breakpoint-beside: 56.25rem;
+  /* 横に並べた一覧を、広く取れる画面の幅 */
+  --breakpoint-wide: 75rem;
 
   /* 記事を書く画面で、本文と見え方を左右に並べても、なお横にほかの項目を置ける幅 */
   --container-editor: 64.5rem;
@@ -167,19 +176,15 @@
   /* 角の丸みと影 */
   --shadow-*: initial;
   --shadow-popover: 0 16px 40px -16px light-dark(rgb(23 28 35 / 0.3), rgb(0 0 0 / 0.8));
-  --shadow-box: 0 10px 28px -14px light-dark(rgb(23 28 35 / 0.24), rgb(0 0 0 / 0.8));
+  --shadow-box: 0 1px 2px light-dark(rgb(23 28 35 / 0.05), rgb(0 0 0 / 0.4));
   --radius-*: initial;
   --radius-control: 0.5rem;
+  --radius-thumbnail: 0.625rem;
   --radius-card: 0.75rem;
 }
 
 /* いくつかから 1 つを選ぶ部品の中の、選んでいるもの。リンクでも、ラジオボタンの隣の文字でも使える */
 @custom-variant chosen (&:is([aria-current="true"], input:checked + *));
-
-/* 白い文字が読めるように、カテゴリの色を濃くして塗る。元の色は、文字の色として渡す */
-@utility bg-category {
-  background: color-mix(in oklab, currentColor 74%, #000);
-}
 
 /* 枠は影で描いているので、OS の高コントラストでは消える。そのときは、本物の線で描く */
 @utility inset-ring {
@@ -188,8 +193,8 @@
   }
 }
 
-/* 入力欄を上に留めても、記事を読むところが十分に残る大きさの画面 */
-@custom-variant roomy (@media (min-width: 40rem) and (min-height: 40rem));
+/* 下に欄を留めても、記事を読むところが十分に残る高さの画面 */
+@custom-variant roomy (@media (min-height: 40rem));
 
 @layer base {
   :root {
@@ -282,4 +287,9 @@
   ::selection {
     background: --alpha(var(--color-focus) / 32%);
   }
+}
+
+/* 並べ替えて見せるときに、Tab キーと読み上げの順を、見た目に合わせる。対応していないブラウザーでは、HTML の順になる */
+@utility reading-visual {
+  reading-flow: flex-visual;
 }

@@ -1,15 +1,20 @@
-import { expect, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { expectAccessible } from "./accessibility";
 import {
+  back,
   box,
+  cards,
+  current,
   heading,
   link,
+  method,
   mode,
   near,
   pathTo,
   reader,
   results,
   rows,
+  scrolled,
   tabTo,
   test,
   top,
@@ -19,16 +24,11 @@ import {
 
 const DEPLOY = "デプロイ中にサービスを止めたくない";
 
-/** 一覧の、開いている記事の行 */
-const current = (page: Page) =>
-  page.getByRole("listitem").filter({ has: page.locator('a[aria-current="page"][id]') });
-
 test("一覧の横で記事を開き、前後の記事を読み比べて、元の場所に戻れる", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/articles");
   const row = rows(page).nth(11);
   await row.scrollIntoViewIfNeeded();
   const [name, height] = [await row.textContent(), await top(row)];
-  const scrolled = await page.evaluate(() => window.scrollY);
 
   await row.click();
   await expect(page).toHaveURL(/\/articles\/\d+$/);
@@ -37,32 +37,30 @@ test("一覧の横で記事を開き、前後の記事を読み比べて、元�
   await expect(reader(page)).toBeFocused();
   await expect(reader(page).getByText("12 / 1,000")).toBeVisible();
   // 読み比べやすいように、選んだ行は、押した場所から動かさない
-  await expect(current(page)).toContainText(name!.split(": ")[0]!);
+  await expect(current(page).getByRole("link")).toHaveText(name!);
   expect(Math.abs((await top(row)) - height)).toBeLessThan(2);
-  expect(await top(reader(page))).toBeGreaterThanOrEqual(0);
 
   await link(page, "次の記事").click();
   await expect(reader(page).getByText("13 / 1,000")).toBeVisible();
   await expect(heading(page)).toHaveText((await rows(page).nth(12).textContent())!);
-  await expect(link(page, "次の記事")).toBeFocused(); // 続けて移れる
+  await expect(heading(page)).toBeInViewport({ ratio: 1 }); // 始めから読める
+  await expect(reader(page)).toBeFocused();
   await expect(current(page)).toBeInViewport({ ratio: 1 });
   await link(page, "前の記事").click();
   await expect(heading(page)).toHaveText(name!);
 
-  await link(page, "記事を閉じる").click();
-  await expect(page).toHaveURL("/");
+  await back(page);
   await expect(row).toBeFocused();
-  expect(Math.abs((await top(row)) - height)).toBeLessThan(2);
+  await expect(heading(page)).toHaveText(name!); // 記事は、横に開いたままにする
 
-  await page.goBack();
-  await expect(heading(page)).toHaveText(name!);
   for (let i = 0; i < 3; i++) await page.goBack();
-  await expect(page).toHaveURL("/");
-  expect(await page.evaluate(() => window.scrollY)).toBe(scrolled);
+  await expect(page).toHaveURL("/articles");
+  await expect(row).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("すべての記事");
 });
 
 test("ページの端の記事からも、続けて前後へ移れる", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/articles");
   const last = await rows(page).last().textContent();
   await rows(page).last().click();
   await expect(reader(page).getByText("20 / 1,000")).toBeVisible();
@@ -80,41 +78,91 @@ test("ページの端の記事からも、続けて前後へ移れる", async ({
   await expect(current(page)).toBeInViewport({ ratio: 1 });
 });
 
-test("質問の結果から開くと、図を畳み、近い記事の何件目かを伝える", async ({ page }) => {
+test("質問の結果から開くと、近い記事の何件目かを伝える", async ({ page }) => {
   await page.goto(pathTo({ q: DEPLOY }));
   const count = Number(/\d+/.exec((await near(page).textContent())!)![0]);
-  const first = rows(page).first();
-  const height = await top(first);
-  await first.click();
-  await expect(reader(page).getByText(`近い記事 1 / ${count}`)).toBeVisible();
-  await expect(page.locator("canvas")).toHaveCount(0);
+  // 選ぶ前から、いちばん近い記事を横で読める
+  await expect(reader(page).getByText(/^いちばん近い記事/)).toBeVisible();
+  await expect(reader(page)).toHaveAccessibleName((await rows(page).first().textContent())!);
 
-  await link(page, "記事を閉じる").click();
-  await expect(first).toBeFocused();
-  await expect(page.locator("canvas")).toBeInViewport();
-  expect(Math.abs((await top(first)) - height)).toBeLessThan(2);
+  await rows(page).nth(1).click();
+  await expect(reader(page).getByText(`近い記事 2 / ${count}`)).toBeVisible();
 
-  // 近い記事の最後から、もう 1 件先へ移る
-  await page.goto(pathTo({ q: DEPLOY, page: String(Math.ceil(count / 20)) }));
+  // 近い記事の最後から、もう 1 件先へ移ると、畳んである離れた記事を広げて見せる
   await rows(page)
-    .nth((count - 1) % 20)
+    .nth(count - 1)
     .click();
   await expect(reader(page).getByText(`近い記事 ${count} / ${count}`)).toBeVisible();
   await link(page, "次の記事").click();
   await expect(reader(page).getByText(`離れた記事 ${count + 1} / 449`)).toBeVisible();
+  await expect(current(page)).toBeInViewport({ ratio: 1 });
 });
 
-test("幅 320px の画面で文字を 2 倍に拡大しても、一覧の何件目かが、帯の中で欠けない", async ({
-  page,
-}) => {
+test("幅 320px の画面で文字を 2 倍に拡大しても、一覧の何件目かが欠けない", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
-  await page.goto(`/articles/25?${new URLSearchParams({ q: DEPLOY, page: "2" })}`);
+  await page.goto(`/articles/25?${new URLSearchParams({ q: DEPLOY })}`);
   await page.addStyleTag({ content: "html { font-size: 200% }" });
 
   const spot = reader(page).getByText(/^離れた記事/);
   await expect(spot).toBeVisible();
   expect(await spot.evaluate((text) => text.scrollWidth <= text.clientWidth)).toBe(true);
   expect(await width(page)).toBe(320);
+});
+
+test("はじめの画面のカードから開くと始めから読め、「戻る」と、そのカードから続けられる", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await mode(page, "キーワード").click();
+  const card = cards(page).nth(5);
+  const name = await card.textContent();
+  // 2 回目は、本文がすぐに出るので、送った位置が残りやすい
+  for (let i = 0; i < 2; i++) {
+    await card.click();
+    await expect(heading(page)).toHaveText(name!);
+    await expect(heading(page)).toBeInViewport({ ratio: 1 });
+    await expect(reader(page)).toBeFocused();
+    await expect(page).toHaveURL(/\?mode=keyword$/);
+    await page.goBack();
+    await expect(card).toBeFocused();
+    await expect(card).toBeInViewport();
+  }
+});
+
+test("近い記事の最後の行で ↓ キーを押しても、畳んである離れた記事は開かない", async ({ page }) => {
+  await page.goto(pathTo({ q: DEPLOY }));
+  const count = Number(/\d+/.exec((await near(page).textContent())!)![0]);
+  const last = rows(page).nth(count - 1);
+  await last.focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(last).toBeFocused();
+  await expect(page).toHaveURL(pathTo({ q: DEPLOY }));
+
+  await page.keyboard.press("ArrowUp");
+  await expect(rows(page).nth(count - 2)).toBeFocused();
+  await expect(reader(page).getByText(`近い記事 ${count - 1} / ${count}`)).toBeVisible();
+});
+
+test("狭い画面では、隠れている前後の記事へ、キーで移らない", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/articles");
+  await untilAlive(rows(page).first());
+  await page.keyboard.press("ArrowRight");
+  await expect(reader(page)).toBeHidden();
+  await expect(page).toHaveURL("/articles");
+});
+
+test("狭い画面で質問した答えでは、Tab キーで、見えている順に進む", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(pathTo({ q: DEPLOY }));
+  const heights: number[] = [];
+  const parts = [link(page, "編集"), rows(page).first(), box(page)];
+  for (const part of parts) {
+    await tabTo(page, part);
+    heights.push(await part.evaluate((node) => node.getBoundingClientRect().top + scrollY));
+  }
+  expect(heights[0]).toBeLessThan(heights[1]!);
 });
 
 test("記事の URL を直接開いても読める。リンクをコピーすると、一覧の条件は入らない", async ({
@@ -125,7 +173,7 @@ test("記事の URL を直接開いても読める。リンクをコピーする
   await page.goto("/articles/940?category=Backend&sort=oldest");
   await expect(heading(page)).toHaveText(/^Designing GraphQL/);
   await expect(reader(page).getByText("In this article")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "古い記事" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Backend の記事" })).toBeVisible();
 
   await page.getByRole("button", { name: "リンクをコピー" }).click();
   await expect(page.getByText("リンクをコピーしました")).toBeVisible();
@@ -145,35 +193,26 @@ for (const id of ["999999999", "0", "abc"]) {
   });
 }
 
-test("記事を読みながら探しても、記事は開いたまま残る", async ({ page }) => {
-  await page.goto("/articles/940");
+test("記事を読みながら尋ねると、記事を閉じて、答えを始めから見せる", async ({ page }) => {
+  await page.goto("/articles/940?category=Backend");
   await box(page).fill("PostgreSQL");
-  await mode(page, "キーワード").check();
+  await box(page).press("Enter");
 
-  await expect(page).toHaveURL("/articles/940?q=PostgreSQL&mode=keyword");
+  await expect(page).toHaveURL("/?q=PostgreSQL&category=Backend");
+  await expect(near(page)).toBeVisible();
+  await expect(page.locator(":focus")).toHaveId("results");
+  await expect(box(page)).toHaveValue(""); // 続けて尋ねられる
+});
+
+test("記事を開いてから探し方を変えると、新しい答えを始めから見せる", async ({ page }) => {
+  await page.goto("/articles/940?q=PostgreSQL");
+  await method(page, "キーワード").click();
+
+  await expect(page).toHaveURL("/?q=PostgreSQL&mode=keyword");
   await expect(
     page.getByRole("heading", { name: "この語を含む記事が 21 件あります" }),
   ).toBeVisible();
-  await expect(heading(page)).toHaveText(/^Designing GraphQL/);
-});
-
-test("記事を閉じると、その行は、上に留まる入力欄に隠れずに見える", async ({ page }) => {
-  await page.goto(pathTo({ q: "Kubernetes", mode: "keyword" }));
-  await rows(page).nth(5).click();
-  await expect(current(page)).toBeVisible();
-  await page.reload(); // 開く前の高さが、分からないようにする
-  await expect(current(page)).toBeVisible();
-  // 開いている行を、画面の上の端の近くまで送る
-  await current(page).evaluate((row: HTMLElement) => {
-    window.scrollTo(0, document.body.scrollHeight);
-    row.style.scrollMarginTop = "20px";
-    row.scrollIntoView();
-  });
-
-  await link(page, "記事を閉じる").click();
-  await expect(rows(page).nth(5)).toBeFocused();
-  const form = await page.getByRole("search").boundingBox();
-  expect(await top(rows(page).nth(5))).toBeGreaterThan(form!.y + form!.height);
+  await expect(reader(page)).toHaveAccessibleName((await rows(page).first().textContent())!);
 });
 
 test("畳んである一覧の中の記事を開いているときは、広げて見せる", async ({ page }) => {
@@ -184,7 +223,8 @@ test("畳んである一覧の中の記事を開いているときは、広げ�
   await expect(reader(page).getByText("2 / 449")).toBeVisible();
 
   await page.goBack();
-  await fold.click();
+  await expect(page).toHaveURL(pathTo({ q: "今日の夕飯のレシピを教えて" }));
+  if (await rows(page).nth(1).isVisible()) await fold.click();
   await expect(rows(page).nth(1)).toBeHidden();
   await page.goForward();
   await expect(current(page)).toBeInViewport({ ratio: 1 });
@@ -193,14 +233,14 @@ test("畳んである一覧の中の記事を開いているときは、広げ�
   await expect(current(page)).toBeInViewport({ ratio: 1 });
 });
 
-test("一覧を畳んでから記事を閉じても、現在地を見失わない", async ({ page }) => {
+test("一覧を畳んでから戻っても、現在地を見失わない", async ({ page }) => {
   await page.goto(pathTo({ q: "今日の夕飯のレシピを教えて" }));
   await page.getByText("それでも、近い順に見る").click();
   await rows(page).nth(1).click();
   await page.getByText("それでも、近い順に見る").click();
 
-  await link(page, "記事を閉じる").click();
-  await expect(results(page)).toBeFocused();
+  await back(page);
+  await expect(page.locator(":focus")).toHaveId("results");
 });
 
 test("キーボードだけで、一覧を飛ばして記事へ移り、次の記事を開ける", async ({ page }) => {
@@ -217,32 +257,47 @@ test("キーボードだけで、一覧を飛ばして記事へ移り、次の�
   await expect(reader(page).getByText("2 / 1,000")).toBeVisible();
 });
 
-test("横に並べられない画面では、記事を閉じるまで一覧を隠す", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/");
-  const row = rows(page).nth(11);
-  await row.scrollIntoViewIfNeeded();
-  const [name, height] = [await row.textContent(), await top(row)];
-  await row.click();
+test.describe("横に並べられない画面", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
 
-  await expect(heading(page)).toHaveText(name!);
-  await expect(results(page)).toBeHidden();
-  await link(page, "記事を閉じる").click();
-  await expect(row).toBeFocused();
-  expect(Math.abs((await top(row)) - height)).toBeLessThan(2);
+  test("記事を開いている間は一覧を隠し、戻ると元の行に戻る", async ({ page }) => {
+    await page.goto("/articles");
+    await expect(reader(page)).toBeHidden(); // 選ぶまでは、一覧だけを見せる
+    const row = rows(page).nth(11);
+    await row.scrollIntoViewIfNeeded();
+    const [name, height] = [await row.textContent(), await top(row)];
+    await row.click();
 
-  await row.click();
-  await link(page, "次の記事").click();
-  await expect(reader(page).getByText("13 / 1,000")).toBeVisible();
+    await expect(heading(page)).toHaveText(name!);
+    await expect(heading(page)).toBeInViewport({ ratio: 1 });
+    await expect(results(page)).toBeHidden();
+    await link(page, "一覧に戻る").click();
+    await expect(page).toHaveURL("/articles");
+    await expect(row).toBeFocused();
+    expect(Math.abs((await top(row)) - height)).toBeLessThan(2);
 
-  await link(page, "記事を閉じる").click();
-  await expect(rows(page).nth(12)).toBeFocused();
-  await expect(rows(page).nth(12)).toBeInViewport();
+    await row.click();
+    await link(page, "次の記事").click();
+    await expect(reader(page).getByText("13 / 1,000")).toBeVisible();
+
+    await link(page, "一覧に戻る").click();
+    await expect(rows(page).nth(12)).toBeFocused();
+    await expect(rows(page).nth(12)).toBeInViewport({ ratio: 1 });
+  });
+
+  test("質問した答えでは、いちばん近い記事を、一覧より先に見せる", async ({ page }) => {
+    await page.goto(pathTo({ q: DEPLOY }));
+
+    await expect(near(page)).toBeInViewport({ ratio: 1 });
+    const title = reader(page).getByRole("heading").first();
+    await expect(title).toBeInViewport({ ratio: 1 });
+    expect(await top(rows(page).first())).toBeGreaterThan(await top(title));
+  });
 });
 
 test("狭い画面で開いてから幅を広げると、現れた一覧で、開いている行が見える", async ({ page }) => {
   await page.setViewportSize({ width: 820, height: 1180 });
-  await page.goto("/");
+  await page.goto("/articles");
   await rows(page).nth(15).click();
   await expect(results(page)).toBeHidden();
 
@@ -253,17 +308,21 @@ test("狭い画面で開いてから幅を広げると、現れた一覧で、�
   await rows(page).first().scrollIntoViewIfNeeded();
   await page.setViewportSize({ width: 1380, height: 820 });
   await expect(rows(page).first()).toBeInViewport({ ratio: 1 });
+  expect(await scrolled(page)).toBeLessThan(50);
 });
 
 test("本文を表示する部品を読み込めなくても、書かれたままの文章を読める", async ({ page }) => {
+  // はじめの画面には本文がない。「すべての記事」を先読みさせなければ、部品はまだ読み込まれていない
+  await page.route(/[?&]_rsc=/, (route) => route.abort());
   await page.goto("/");
   let blocked = 0;
   await page.route("**/_next/static/chunks/**", (route) => {
     blocked += 1;
     return route.abort();
   });
-  await rows(page).first().click();
+  await cards(page).nth(1).click();
 
+  await expect(heading(page)).toBeVisible();
   await expect(reader(page).getByText("In this article")).toBeVisible();
   expect(blocked).toBeGreaterThan(0);
 });
@@ -329,7 +388,7 @@ replicas: 3 # 台数
   });
 
   test("本文の見出しや脚注へ移っても、「戻る」で一覧に戻れる", async ({ page }) => {
-    await page.goto("/?category=DevOps&year=2020");
+    await page.goto("/articles?category=DevOps&year=2020");
     await rows(page).click();
     await reader(page).getByRole("link", { name: "設定の例" }).click();
     await expect(reader(page).getByRole("heading", { name: "設定の例" })).toBeFocused();
@@ -341,23 +400,22 @@ replicas: 3 # 台数
     await expect(page).toHaveURL(`${path}?category=DevOps&year=2020`);
 
     await page.goBack();
-    await expect(page).toHaveURL("/?category=DevOps&year=2020");
-    await expect(reader(page)).toBeHidden();
+    await expect(page).toHaveURL("/articles?category=DevOps&year=2020");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("DevOps、2020 年 の記事");
   });
 
-  test("長い記事の途中から短い記事へ移っても、続けて押せるように、ボタンの場所を変えない", async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto(`${path}?category=DevOps&sort=oldest`);
-    await reader(page).getByText("出典の本の 3 章").scrollIntoViewIfNeeded();
-    const next = link(page, "次の記事");
-    const height = await top(next);
+  test("長い記事の下から次の記事へ移ると、始めから読める", async ({ page }) => {
+    for (const viewport of [
+      { width: 1280, height: 720 },
+      { width: 390, height: 844 },
+    ]) {
+      await page.setViewportSize(viewport);
+      await page.goto(`${path}?category=DevOps&sort=oldest`);
+      await link(page, "次の記事").click();
 
-    await next.click();
-    await expect(reader(page).getByText("In this article")).toBeVisible();
-    expect(await top(next)).toBe(height);
-    await expect(heading(page)).toBeInViewport();
+      await expect(reader(page).getByText("In this article")).toBeVisible();
+      await expect(heading(page)).toBeInViewport({ ratio: 1 });
+    }
   });
 
   test("幅 320px の画面で文字を 2 倍に拡大しても、広い表だけを横に送って読める", async ({
@@ -422,7 +480,7 @@ test.describe("JavaScript が動く前", () => {
   test.use({ javaScriptEnabled: false });
 
   test("記事を開いて、前後へ移り、一覧に戻れる", async ({ page }) => {
-    await page.goto("/?sort=oldest");
+    await page.goto("/articles?sort=oldest");
     const names = await rows(page).allTextContents();
     await rows(page).nth(4).click();
     await expect(heading(page)).toHaveText(names[4]!);
@@ -430,8 +488,8 @@ test.describe("JavaScript が動く前", () => {
 
     await link(page, "次の記事").click();
     await expect(heading(page)).toHaveText(names[5]!);
-    await link(page, "記事を閉じる").click();
-    await expect(page).toHaveURL("/?sort=oldest");
+    await back(page);
+    await expect(page).toHaveURL("/articles?sort=oldest");
   });
 
   test("長い記事も読める", async ({ page, post }) => {

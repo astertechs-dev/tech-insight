@@ -3,12 +3,18 @@ import { expectAccessible } from "./accessibility";
 
 const PAGES: [name: string, path: string, prepare?: (page: Page) => Promise<void>][] = [
   ["最初の画面", "/"],
+  ["すべての記事を並べた画面", "/articles"],
   [
     "絞り込んで、著者の一覧を開いた画面",
-    "/?category=Backend&author=Sato",
+    "/articles?category=Backend&author=Sato",
     (page) => page.locator("summary", { hasText: "著者" }).click(),
   ],
   ["近い順に並べた画面", "/?q=デプロイ中にサービスを止めたくない"],
+  [
+    "質問から離れた記事も広げた画面",
+    "/?q=デプロイ中にサービスを止めたくない",
+    (page) => page.getByText("質問から離れた記事も見る").click(),
+  ],
   [
     "近い記事がないときに、近い順の一覧を開いた画面",
     "/?q=今日の夕飯のレシピを教えて",
@@ -18,9 +24,9 @@ const PAGES: [name: string, path: string, prepare?: (page: Page) => Promise<void
   ["語を含む記事がない画面", "/?q=データベース&mode=keyword"],
   ["質問した答えの横で、記事を開いた画面", "/articles/940?q=デプロイ中にサービスを止めたくない"],
   [
-    "記事の横に、関連する記事が並びきらない画面",
+    "狭い画面で、記事を開いた画面",
     "/articles/940",
-    (page) => page.setViewportSize({ width: 1440, height: 500 }),
+    (page) => page.setViewportSize({ width: 390, height: 844 }),
   ],
   [
     "記事を削除する前に、確かめている画面",
@@ -35,7 +41,16 @@ const PAGES: [name: string, path: string, prepare?: (page: Page) => Promise<void
       await expect(page.getByRole("heading", { name: "流れ" })).toBeVisible();
     },
   ],
-  ["記事を編集している画面", "/articles/940/edit"],
+  [
+    "記事を編集している画面",
+    "/articles/940/edit",
+    // 動き出すまでは、押せない印に薄くしてある
+    (page) =>
+      expect(page.getByRole("button", { name: "保存する" }).last()).toHaveAttribute(
+        "aria-disabled",
+        "false",
+      ),
+  ],
   [
     "ほかの人と同じところを直していた画面",
     "/articles/940/edit",
@@ -85,8 +100,8 @@ test("OS で「コントラストを上げる」を選んだ人には、欄の�
 
 test("OS の高コントラストでも、選んでいる探し方に枠が付く", async ({ page }) => {
   await page.emulateMedia({ forcedColors: "active" });
-  await page.goto("/?q=Redis");
+  await page.goto("/");
 
-  await expect(page.getByText("意味", { exact: true })).toHaveCSS("border-top-width", "1px");
+  await expect(page.getByText("意味で探す", { exact: true })).toHaveCSS("border-top-width", "1px");
   await expect(page.getByText("キーワード", { exact: true })).toHaveCSS("border-top-width", "0px");
 });

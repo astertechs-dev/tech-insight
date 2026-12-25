@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { articleQuery } from "@/lib/api/queries";
+import { articleQuery, articlesQuery, type Listing } from "@/lib/api/queries";
 import type { ArticleDetail } from "@/lib/api/schema";
 import { parseConditions } from "@/lib/conditions";
 import { deferred } from "@/test/deferred";
@@ -18,6 +18,16 @@ const ARTICLE: ArticleDetail = {
   created_at: "2025-09-20T00:00:00Z",
   updated_at: "2025-09-20T00:00:00Z",
   version: 3,
+};
+
+const LISTING: Listing = {
+  kind: "listing",
+  conditions: parseConditions({ category: "Backend", page: "2" }),
+  facets: { categories: [], authors: [], years: [] },
+  items: [],
+  total: 0,
+  page: 2,
+  per_page: 20,
 };
 
 const DELETED = () => new Response(null, { status: 204 });
@@ -47,12 +57,12 @@ afterEach(() => {
 
 function open(article = ARTICLE) {
   const conditions = parseConditions({ category: "Backend", page: "2" });
-  const reader = (article: ArticleDetail) => (
+  const reader = (article: ArticleDetail, opened?: number) => (
     <article tabIndex={-1}>
-      <DeleteArticle article={article} conditions={{ ...conditions, article: article.id }} />
+      <DeleteArticle article={article} conditions={{ ...conditions, article: opened }} />
     </article>
   );
-  const { client, rerender } = renderInApp(reader(article));
+  const { client, rerender } = renderInApp(reader(article, article.id));
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
   return {
     client,
@@ -62,7 +72,9 @@ function open(article = ARTICLE) {
       await user.click(start());
       act(() => vi.advanceTimersByTime(700));
     },
-    receive: (article: ArticleDetail) => rerender(reader(article)),
+    receive: (article: ArticleDetail) => rerender(reader(article, article.id)),
+    /** 記事を閉じても、一覧の始めの記事として、横に見せたままにする */
+    preview: () => rerender(reader(article)),
     leave: () => rerender(null),
   };
 }
@@ -80,7 +92,7 @@ describe("DeleteArticle", () => {
     await user.click(start());
 
     expect(dialog()).toHaveAccessibleDescription(
-      /^記事 5: ?副題 Backend ?Sato ?2025\/9\/20 削除すると、元には戻せません。$/,
+      /^記事 5: ?副題 Backend Sato 2025\/9\/20 削除すると、元には戻せません。$/,
     );
     // 開くと、はじめのボタンに現在地が移る。続けて Enter キーを押しても、消えない
     const choices = within(dialog()!).getAllByRole("button");
@@ -129,8 +141,36 @@ describe("DeleteArticle", () => {
     await waitFor(() => expect(notice()).toHaveTextContent(/^削除しました$/));
     expect(answer.mock.calls).toEqual([["/api/v1/articles/5?version=3"]]);
     expect(dialog()).not.toBeInTheDocument();
-    expect(place()).toBe("/?category=Backend&page=2");
+    expect(place()).toBe("/articles?category=Backend&page=2");
     expect(window.history.length).toBe(entries);
+  });
+
+  it("消した記事が一覧の始めにあっても、一覧だけを先に受け取り直す", async () => {
+    const { client, user, ask, preview } = open();
+    const list = articlesQuery(parseConditions({ category: "Backend", page: "2" })).queryKey;
+    client.setQueryData(list, LISTING);
+    client.setQueryData(articleQuery(5).queryKey, ARTICLE);
+    await ask();
+    await user.click(button("削除する"));
+    await waitFor(() => expect(notice()).toHaveTextContent(/^削除しました$/));
+    preview();
+
+    expect(client.getQueryState(list)?.isInvalidated).toBe(true);
+    // 見えている間に受け取り直すと、一覧が入れ替わる前に、見つからないと伝えてしまう
+    expect(client.getQueryState(articleQuery(5).queryKey)?.isInvalidated).toBe(false);
+  });
+
+  it("選ばずに見ていた記事を消しても、一覧を受け取り直し、現在地を失わない", async () => {
+    const { client, user, ask, preview } = open();
+    const list = articlesQuery(parseConditions({ category: "Backend", page: "2" })).queryKey;
+    client.setQueryData(list, LISTING);
+    window.history.replaceState(null, "", "/articles?category=Backend&page=2");
+    preview();
+    await ask();
+    await user.click(button("削除する"));
+
+    await waitFor(() => expect(client.getQueryState(list)?.isInvalidated).toBe(true));
+    expect(screen.getByRole("article")).toHaveFocus();
   });
 
   it("確かめている間に記事が更新されても、見せたものを変えず、その版だけを消そうとする", async () => {
@@ -181,7 +221,7 @@ describe("DeleteArticle", () => {
     await user.click(button("削除する"));
     await waitFor(() => expect(notice()).toHaveTextContent("すでに削除されています"));
     expect(dialog()).not.toBeInTheDocument();
-    expect(place()).toBe("/?category=Backend&page=2");
+    expect(place()).toBe("/articles?category=Backend&page=2");
   });
 
   it("返事を待つ間は、続けて送らず、やめたように見せない", async () => {

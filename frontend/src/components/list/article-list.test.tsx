@@ -1,11 +1,14 @@
 import { screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { articlesQuery } from "@/lib/api/queries";
 import type { ArticleFacets, ArticlePage, ArticleSummary } from "@/lib/api/schema";
 import { type Conditions, parseConditions } from "@/lib/conditions";
 import { deferred } from "@/test/deferred";
 import { renderInApp } from "@/test/render";
 import { keywordResults, semanticResults } from "@/test/search-results";
+import { useAnswer } from "../answer";
 import { ArticleList } from "./article-list";
+import { ListHead } from "./list-head";
 
 const facets: ArticleFacets = {
   categories: [{ name: "Backend", count: 1000 }],
@@ -43,15 +46,29 @@ function answer(page: Partial<ArticlePage>) {
 }
 
 function renderList(conditions = firstPage) {
-  const { rerender } = renderInApp(<ArticleList conditions={conditions} scrollTo={() => {}} />);
-  return {
-    move: (conditions: Conditions) =>
-      rerender(<ArticleList conditions={conditions} scrollTo={() => {}} />),
-  };
+  const { rerender } = renderInApp(<Pane conditions={conditions} />);
+  return { move: (conditions: Conditions) => rerender(<Pane conditions={conditions} />) };
 }
 
-describe("ArticleList", () => {
-  it("公開した月ごとに、日本時間で区切って並べる", async () => {
+/** 画面の左の、見出しと一覧 */
+function Pane({ conditions }: { conditions: Conditions }) {
+  const { data, outdated, failure } = useAnswer(articlesQuery(conditions));
+  return (
+    <>
+      <ListHead
+        articles={data}
+        conditions={conditions}
+        waiting={outdated}
+        failed={failure !== null}
+        onAsk={() => {}}
+      />
+      <ArticleList conditions={conditions} opened={conditions.article} onMove={() => {}} />
+    </>
+  );
+}
+
+describe("一覧の見出しと、並んだ記事", () => {
+  it("公開した日の順に並べ、日付は日本時間で見せる", async () => {
     const items = [
       article(3, "2025-08-31T15:00:00Z"),
       article(2, "2025-08-31T14:59:59Z"),
@@ -62,8 +79,10 @@ describe("ArticleList", () => {
 
     expect(await screen.findByText("3 件を、新しい順に並べています")).toBeVisible();
     expect(screen.getAllByRole("heading").map((heading) => heading.textContent)).toEqual([
-      ...["新しい記事", "2025 年 9 月", "記事 3"],
-      ...["2025 年 8 月", "記事 2", "記事 1"],
+      ...["すべての記事", "記事 3", "記事 2", "記事 1"],
+    ]);
+    expect(screen.getAllByRole("time").map((time) => time.textContent)).toEqual([
+      ...["2025/9/1", "2025/8/31", "2025/8/1"],
     ]);
     expect(screen.queryByRole("navigation", { name: "ページの移動" })).not.toBeInTheDocument();
   });
@@ -77,7 +96,7 @@ describe("ArticleList", () => {
     const status = await screen.findByText("1,000 件のうち、新しい順に 1〜1 件目");
 
     move({ ...firstPage, sort: "oldest" });
-    expect(screen.getByRole("heading", { name: "古い記事" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "古い順" })).toHaveAttribute("aria-current", "true");
     expect(screen.getByText("記事 1000")).toBeVisible();
     expect(status).toHaveTextContent("1,000 件のうち、新しい順に 1〜1 件目");
 
@@ -117,7 +136,7 @@ describe("ArticleList", () => {
     expect(await screen.findByText("このページに記事はありません。")).toBeVisible();
     expect(screen.getByRole("link", { name: "最後のページへ" })).toHaveAttribute(
       "href",
-      "/?sort=oldest&page=50",
+      "/articles?sort=oldest&page=50",
     );
   });
 
@@ -137,33 +156,28 @@ describe("ArticleList", () => {
     expect(await screen.findByText("条件に合う記事はありません。")).toBeVisible();
     expect(screen.getByRole("link", { name: "絞り込みをすべて外す" })).toHaveAttribute(
       "href",
-      "/?sort=oldest",
+      "/articles?sort=oldest",
     );
   });
 
-  it("記事を読んでいる間は、図を畳んで、カテゴリを、ほかの絞り込みと並べる", async () => {
-    fetchList.mockResolvedValueOnce(answer({ items: [article(1)], total: 1000 }));
+  it("記事を開いている間は、画面の見出しを記事に譲り、開いている行に印を付ける", async () => {
+    fetchList.mockResolvedValueOnce(answer({ items: [article(1), article(2)], total: 2 }));
     const { move } = renderList();
-    expect(await screen.findByRole("img")).toBeVisible();
-    const filters = () => screen.getByRole("group", { name: "絞り込み" });
-    const category = () => screen.getByRole("link", { name: /^Backend/ });
-    expect(filters()).not.toContainElement(category());
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("すべての記事");
 
-    move({ ...firstPage, article: 1 });
-    expect(screen.queryByRole("img")).not.toBeInTheDocument();
-    expect(filters()).toContainElement(category());
-
-    move(firstPage);
-    expect(screen.getByRole("img")).toBeVisible();
+    move({ ...firstPage, article: 2 });
+    expect(screen.queryByRole("heading", { level: 1 })).not.toBeInTheDocument();
+    const row = screen.getByRole("heading", { name: "記事 2" });
+    expect(row.querySelector("a")).toHaveAttribute("aria-current", "true");
   });
 
   it("ブラウザーのタブで見分けられるように、条件とページを題名に入れる", async () => {
     fetchList.mockResolvedValue(answer({}));
     const { move } = renderList();
-    expect(document.title).toBe("新しい記事 | TechInsight");
+    expect(document.title).toBe("すべての記事 | TechInsight");
 
     move({ ...firstPage, category: "Backend", year: 2025, sort: "oldest", page: 2 });
-    expect(document.title).toBe("古い記事（Backend、2025 年、2 ページ目） | TechInsight");
+    expect(document.title).toBe("Backend、2025 年 の記事（2 ページ目） | TechInsight");
 
     move({ ...asked, year: 2025 });
     expect(document.title).toBe("「止めたくない」に近い記事（2025 年） | TechInsight");
@@ -178,24 +192,21 @@ describe("ArticleList", () => {
       search.mockReturnValueOnce(results.promise);
       const { move } = renderList();
       const status = await screen.findByText("1,000 件のうち、新しい順に 1〜1 件目");
-      const figure = screen.getByRole("img");
 
       move(asked);
-      expect(headings()).toEqual(["新しい記事", "2025 年 9 月", "記事 1"]);
+      expect(headings()).toEqual(["止めたくない", "記事 1"]);
 
       const near = { count: 1, threshold: 0.4 };
       results.resolve(
         Response.json(semanticResults({ titles: ["近い記事", "遠い記事"], total: 449, near })),
       );
       const verdict = await screen.findByRole("heading", { name: /近い記事が\s?1\s?件あります/ });
-      expect(headings().slice(1)).toEqual([
-        ...["近い記事", "ここからは、質問から離れた記事です", "遠い記事"],
-      ]);
+      expect(headings().slice(0, 3)).toEqual(["止めたくない", verdict.textContent, "近い記事"]);
+      expect(screen.getByText("遠い記事")).not.toBeVisible(); // 離れた記事は畳んでおく
+      const figure = screen.getByRole("img");
       expect(status).toHaveTextContent(
         "「止めたくない」への答えです。近い記事が 1 件あります。449 件のうち、近い順に 1〜2 件目",
       );
-      // 同じ図を使い続けるので、粒が今の場所から動いて並び直す
-      expect(screen.getByRole("img")).toBe(figure);
       expect(verdict.compareDocumentPosition(figure)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     });
 
@@ -267,9 +278,12 @@ describe("ArticleList", () => {
       search.mockResolvedValueOnce(Response.json(keywordResults({ titles, total: 41, facets })));
       renderList(matched);
 
-      expect(await screen.findByRole("link", { name: /^Backend/ })).toHaveTextContent("41");
+      expect(await screen.findByRole("link", { name: /^Backend/, hidden: true })).toHaveTextContent(
+        "41",
+      );
       expect(screen.queryByRole("img")).not.toBeInTheDocument();
       expect(screen.getAllByRole("heading").map((heading) => heading.textContent)).toEqual([
+        "「Redis」を含む記事",
         "この語を含む記事が 41 件あります",
         ...titles,
       ]);

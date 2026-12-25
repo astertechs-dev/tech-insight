@@ -1,40 +1,42 @@
-import { cleanup, fireEvent, screen, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
 import type { Matches, Ranking } from "@/lib/api/queries";
 import { parseConditions } from "@/lib/conditions";
 import { renderInApp } from "@/test/render";
 import { keywordResults, semanticResults } from "@/test/search-results";
 import { Verdict } from "./verdict";
 
-const onAsk = vi.fn<() => void>();
-const examples = () => screen.queryByRole("list", { name: "質問の例" });
-
-afterEach(() => {
-  window.history.replaceState(null, "", "/");
-  onAsk.mockClear();
-});
+afterEach(() => window.history.replaceState(null, "", "/"));
 
 function renderVerdict(results: Parameters<typeof semanticResults>[0], params = {}) {
   const conditions = parseConditions({ q: "止めたくない", ...params });
   const ranking: Ranking = { kind: "ranking", conditions, ...semanticResults(results) };
-  renderInApp(<Verdict articles={ranking} conditions={conditions} onAsk={onAsk} />);
+  renderInApp(<Verdict articles={ranking} conditions={conditions} />);
 }
 
 function renderMatches(q: string, total: number, params = {}) {
   const conditions = parseConditions({ q, mode: "keyword", ...params });
   const matches: Matches = { kind: "matches", conditions, ...keywordResults({ total }) };
-  renderInApp(<Verdict articles={matches} conditions={conditions} onAsk={onAsk} />);
+  renderInApp(<Verdict articles={matches} conditions={conditions} />);
   return screen.getByRole("heading").textContent;
 }
 
 describe("Verdict", () => {
-  it("何に対する答えかと、近い記事が何件あるかを伝える", () => {
+  it("近い記事が何件あるかを伝える", () => {
     renderVerdict({ titles: ["近い記事"], near: { count: 1200, threshold: 0.4 }, total: 4490 });
 
-    expect(screen.getByText("「止めたくない」")).toBeVisible();
     expect(screen.getByRole("heading")).toHaveTextContent("近い記事が 1,200 件あります");
-    expect(examples()).not.toBeInTheDocument();
+  });
+
+  it("近い記事を主題ごとにまとめて見せるときは、主題がいくつあるかも伝える", () => {
+    const titles = ["甲: 停止", "乙: 停止", "丙: 監視"];
+    renderVerdict({ titles });
+    expect(screen.getByRole("heading")).toHaveTextContent("近い記事が 3 件、主題は 2 つあります");
+
+    // 主題を読み取れない記事があると、数えられない
+    cleanup();
+    renderVerdict({ titles: [...titles, "丁"] });
+    expect(screen.getByRole("heading")).toHaveTextContent("近い記事が 4 件あります");
   });
 
   it("近いと言い切れなければ、「やや近い」と伝えて、ほかの探し方を案内する", () => {
@@ -46,38 +48,15 @@ describe("Verdict", () => {
       "href",
       `/?${new URLSearchParams({ q: "止めたくない", mode: "keyword" })}`,
     );
-    expect(examples()).not.toBeInTheDocument();
   });
 
-  it("次の質問に移っていても、見せている答えの質問を書く", () => {
-    const [asked, next] = ["止めたくない", "速くしたい"].map((q) => parseConditions({ q }));
-    const ranking: Ranking = { kind: "ranking", conditions: asked!, ...semanticResults({}) };
-    renderInApp(<Verdict articles={ranking} conditions={next!} onAsk={onAsk} />);
-
-    expect(screen.getByText("「止めたくない」")).toBeVisible();
-  });
-
-  it("近い記事がなければ、そう伝えて、ほかの探し方と、質問の例を見せる", async () => {
+  it("近い記事がなければ、そう伝えて、ほかの探し方を案内する", () => {
     renderVerdict({ titles: ["遠い記事"], near: { count: 0, threshold: null } });
 
     expect(screen.getByRole("heading")).toHaveTextContent("この質問に近い記事は、見当たりません");
     expect(screen.getByRole("link", { name: "キーワードで探す" })).toHaveAttribute(
       "href",
       `/?${new URLSearchParams({ q: "止めたくない", mode: "keyword" })}`,
-    );
-    const example = within(examples()!).getByRole("link", { name: "データベースの検索が遅い" });
-    await userEvent.click(example);
-    expect(new URLSearchParams(window.location.search).get("q")).toBe("データベースの検索が遅い");
-    expect(onAsk).toHaveBeenCalledOnce();
-  });
-
-  it("絞り込んでいても、質問の例は、すべての記事から探す", () => {
-    renderVerdict({ near: { count: 0, threshold: null } }, { category: "Frontend" });
-
-    const [example] = within(examples()!).getAllByRole("link");
-    expect(example).toHaveAttribute(
-      "href",
-      `/?${new URLSearchParams({ q: example!.textContent })}`,
     );
   });
 
@@ -94,7 +73,6 @@ describe("Verdict", () => {
       "href",
       `/?${new URLSearchParams({ q: "止めたくない" })}`,
     );
-    expect(examples()).not.toBeInTheDocument();
   });
 
   it("準備中の記事があれば、件数を伝え、近い記事がないとは言い切らない", () => {
@@ -104,7 +82,6 @@ describe("Verdict", () => {
       "この質問に近い記事は、まだ見当たりません",
     );
     expect(screen.getByText(pending)).toBeVisible();
-    expect(examples()).not.toBeInTheDocument();
 
     cleanup();
     renderVerdict({ near: { count: 0, threshold: 0.4 }, pending: 1200 }, { author: "Sato" });
@@ -137,7 +114,6 @@ describe("Verdict", () => {
   describe("キーワードで探したとき", () => {
     it("何件あるかと、並び順を伝える", () => {
       expect(renderMatches("PostgreSQL", 1200)).toBe("この語を含む記事が 1,200 件あります");
-      expect(screen.getByText("「PostgreSQL」")).toBeVisible();
       expect(
         screen.getByText("題名に含む記事を先に、それぞれ新しい順に並べています。"),
       ).toBeVisible();

@@ -22,6 +22,7 @@ export function ThemeToggle() {
       onClick={toggleTheme}
       aria-label="明るい配色と暗い配色を切り替える"
       title="配色を切り替える"
+      look="quiet"
       square
       repeatable
     >

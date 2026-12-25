@@ -20,7 +20,7 @@ for (const [screen, viewport] of [
       post,
     }) => {
       const path = await post("消す記事: 副題", "消す記事の本文");
-      const list = "/?category=DevOps&author=Tanaka&sort=oldest";
+      const list = "/articles?category=DevOps&author=Tanaka&sort=oldest";
       await page.goto(list);
       const row = link(page, /^消す記事/);
       const next = rows(page).nth(1);
@@ -41,7 +41,7 @@ for (const [screen, viewport] of [
       await expect(page).toHaveURL(list);
       await expect(notice(page)).toContainText("削除しました");
       await expect(row).toHaveCount(0);
-      // 消した行のあったところに、次の記事が上がってくる。月の見出しの分だけは、ずれる
+      // 消した行のあったところに、次の記事が上がってくる。
       await expect(rows(page).first()).toHaveAttribute("href", following!);
       await expect(rows(page).first()).toBeFocused();
       expect(Math.abs((await top(rows(page).first())) - height)).toBeLessThan(50);
@@ -107,7 +107,7 @@ test("キーボードだけで消せる。確かめている間は、後ろの�
   await expect(choice(page, "削除する")).toBeEnabled();
   await page.keyboard.press("Enter");
 
-  await expect(page).toHaveURL("/");
+  await expect(page).toHaveURL("/articles");
   await expect(notice(page)).toContainText("削除しました");
   await expect(page.locator(":focus")).toHaveId("results"); // 一覧にない記事だったので、一覧の始めに移る
 });
@@ -140,7 +140,7 @@ test("読んだ後にほかの人が更新していたら、消さずに、最�
 
 test("消した記事を開いた履歴へ戻っても、前に受け取った内容を見せない", async ({ page, post }) => {
   const path = await post("履歴に残る記事", "消した本文");
-  await page.goto("/?sort=oldest");
+  await page.goto("/articles?sort=oldest");
   await link(page, "履歴に残る記事").click();
   await read(page, "消した本文");
   await link(page, "次の記事").click();
@@ -149,7 +149,7 @@ test("消した記事を開いた履歴へ戻っても、前に受け取った�
   await read(page, "消した本文");
   await start(page).click();
   await choice(page, "削除する").click();
-  await expect(page).toHaveURL("/?sort=oldest");
+  await expect(page).toHaveURL("/articles?sort=oldest");
   await expect(link(page, "履歴に残る記事")).toHaveCount(0);
 
   await page.goBack();
@@ -159,4 +159,32 @@ test("消した記事を開いた履歴へ戻っても、前に受け取った�
   await expect(reader(page).getByRole("alert")).toContainText("記事が見つかりません");
   await expect(page.getByText("消した本文")).toHaveCount(0);
   await expect(start(page)).toHaveCount(0);
+});
+
+test("選ばずに見ていた記事を消すと、次の記事と入れ替わる", async ({ page, post }) => {
+  await post("選ばずに消す記事", "消した本文");
+  await page.goto("/articles?sort=oldest");
+  await expect(reader(page)).toHaveAccessibleName("選ばずに消す記事");
+  await start(page).click();
+  await choice(page, "削除する").click();
+
+  await expect(notice(page)).toContainText("削除しました");
+  await expect(reader(page)).not.toHaveAccessibleName("選ばずに消す記事");
+  await expect(link(page, "選ばずに消す記事")).toHaveCount(0);
+  await expect(reader(page)).toBeFocused();
+});
+
+test("一覧に 1 件だけの記事を、選ばずに見たまま消すと、一覧の見出しから続けられる", async ({
+  page,
+  post,
+}) => {
+  await post("ひとつだけ見つかる記事", "ひとつだけの本文");
+  await page.goto("/articles?q=ひとつだけの本文&mode=keyword");
+  await expect(reader(page)).toHaveAccessibleName("ひとつだけ見つかる記事");
+  await start(page).click();
+  await choice(page, "削除する").click();
+
+  await expect(notice(page)).toContainText("削除しました");
+  await expect(link(page, "ひとつだけ見つかる記事")).toHaveCount(0);
+  await expect(page.getByRole("group", { name: "結果と絞り込み" })).toBeFocused();
 });

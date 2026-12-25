@@ -49,9 +49,13 @@ export function articleIn(pathname: string | null): number | undefined {
   return id ? Number(id) : undefined;
 }
 
+/** 記事の一覧の画面 */
+export const LIST_PATH = "/articles";
+
 /**
  * 条件の一部を変えた URL を作る。はじめから決まっている値は省く。
  *
+ * 質問の答えは `/` に、質問していない一覧は `/articles` に置く。
  * 並ぶ記事が変わるときは、最初のページに戻る。記事を開いたり閉じたりするだけなら、ページを変えない。
  */
 export function hrefWith(conditions: Conditions, changes: Partial<Conditions>): string {
@@ -60,12 +64,18 @@ export function hrefWith(conditions: Conditions, changes: Partial<Conditions>): 
     page: "article" in changes ? conditions.page : 1,
     ...changes,
   };
-  return (next.article ? `/articles/${next.article}` : "/") + searchOf(next);
+  const path = next.article ? `${LIST_PATH}/${next.article}` : next.q ? "/" : LIST_PATH;
+  return path + searchOf(next);
 }
 
 /** 開いている記事を編集する画面の URL。条件も残すので、終えると、同じ一覧の横に戻れる。 */
 export function editHref(conditions: Conditions): string {
-  return `/articles/${conditions.article}/edit${searchOf(conditions)}`;
+  return `${LIST_PATH}/${conditions.article}/edit${searchOf(conditions)}`;
+}
+
+/** 質問や条件を変えて、答えを見せる URL。開いていた記事は残さず、答えの中の記事を見せる。 */
+export function askHref(conditions: Conditions, changes: Partial<Conditions>): string {
+  return hrefWith({ ...conditions, article: undefined }, changes);
 }
 
 function searchOf({ q, mode, category, author, year, sort, page }: Conditions): string {
@@ -83,9 +93,11 @@ function searchOf({ q, mode, category, author, year, sort, page }: Conditions): 
 }
 
 /** 並べた記事の呼び名 */
-export function listName({ q, mode, sort }: Conditions): string {
+export function listName(conditions: Conditions): string {
+  const { q, mode } = conditions;
   if (q) return mode === "semantic" ? `「${q}」に近い記事` : `「${q}」を含む記事`;
-  return sort === "newest" ? "新しい記事" : "古い記事";
+  const names = chosenFilters(conditions).map(({ name }) => name);
+  return names.length > 0 ? `${names.join("、")} の記事` : "すべての記事";
 }
 
 const FILTERS = ["category", "author", "year"] as const;
@@ -104,6 +116,12 @@ export function filterName(filter: Filter, value: string | number): string {
 /** 質問も絞り込みもなく、すべての記事を見渡しているか */
 export function isWhole(conditions: Conditions): boolean {
   return !conditions.q && chosenFilters(conditions).length === 0;
+}
+
+/** 質問をうながす、はじめの画面か。条件があれば、`/` でも、その記事を並べる。 */
+export function isHome(pathname: string | null, conditions: Conditions): boolean {
+  const { sort, page } = conditions;
+  return pathname === "/" && isWhole(conditions) && sort === "newest" && page === 1;
 }
 
 /** 選んでいる絞り込みを答える。 */
