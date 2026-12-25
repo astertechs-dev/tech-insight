@@ -1,4 +1,4 @@
-import { render } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { reload } from "@/lib/reload";
 import { useCatchUp } from "./switch-link";
@@ -16,36 +16,100 @@ function Screen() {
   return null;
 }
 
-beforeEach(() => vi.useFakeTimers());
-afterEach(() => vi.useRealTimers());
+/** 次の画面を受け取り終えたことにする */
+let arrive: (href: string) => void;
 
-it.each([
-  ["URL だけが戻っていたら、画面に知らせる", "/articles", true],
-  ["画面が URL に追いついていれば、何もしない", "/articles?sort=oldest", false],
-  ["ほかの画面へ移る途中なら、邪魔をしない", "/articles/new", false],
-])("%s", (_, href, tells) => {
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.mocked(reload).mockClear();
+  arrive = () => {};
+  vi.stubGlobal(
+    "PerformanceObserver",
+    class {
+      constructor(callback: (list: { getEntries: () => object[] }) => void) {
+        arrive = (href) => {
+          const { href: name } = new URL(href, window.location.href);
+          callback({ getEntries: () => [{ name, startTime: performance.now() }] });
+        };
+      }
+      observe() {}
+      disconnect() {
+        arrive = () => {};
+      }
+    },
+  );
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+/** 「戻る」で URL だけが変わったことにする */
+function goBack(href: string) {
   window.history.pushState(null, "", "/articles?sort=oldest");
-  render(<Screen />);
+  render(
+    <>
+      <Screen />
+      <a href="/articles/new" onClick={(event) => event.preventDefault()}>
+        記事を書く
+      </a>
+    </>,
+  );
   vi.runAllTimers();
   window.history.pushState({ chosen: "article-5" }, "", href);
-  vi.mocked(reload).mockClear();
   const told = vi.spyOn(window.history, "replaceState");
-
   window.dispatchEvent(new PopStateEvent("popstate"));
-  vi.advanceTimersByTime(500);
-  if (tells) {
-    expect(told).toHaveBeenCalledExactlyOnceWith(
-      { chosen: "article-5" },
-      "",
-      `${window.location.origin}${href}`,
-    );
-    expect(reload).not.toHaveBeenCalled();
-    // 知らせても画面が変わらなければ、読み込み直す
-    vi.runAllTimers();
-    expect(reload).toHaveBeenCalledOnce();
-  } else {
-    vi.runAllTimers();
-    expect(reload).not.toHaveBeenCalled();
-    expect(told).not.toHaveBeenCalled();
-  }
+  return told;
+}
+
+it("URL だけが戻っていたら、画面に知らせる", () => {
+  const told = goBack("/articles");
+  vi.runAllTimers();
+  expect(told).toHaveBeenCalledExactlyOnceWith(
+    { chosen: "article-5" },
+    "",
+    `${window.location.origin}/articles`,
+  );
+});
+
+it("次の画面を受け取っても変わらなければ、読み込み直す。届くまでは待つ", () => {
+  goBack("/articles");
+  vi.advanceTimersByTime(10_000);
+  arrive("/articles?page=2&_rsc=a");
+  arrive("/articles");
+  vi.advanceTimersByTime(10_000);
+  expect(reload).not.toHaveBeenCalled();
+
+  arrive("/articles?_rsc=a");
+  vi.advanceTimersByTime(900);
+  expect(reload).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(100);
+  expect(reload).toHaveBeenCalledOnce();
+});
+
+it("待っている間にほかのリンクを押したら、邪魔をしない", () => {
+  const told = goBack("/articles");
+  arrive("/articles?_rsc=a");
+  fireEvent.click(screen.getByText("記事を書く"));
+  vi.runAllTimers();
+  expect(told).not.toHaveBeenCalled();
+  expect(reload).not.toHaveBeenCalled();
+});
+
+it("新しいタブで開いただけなら、続けて待つ", () => {
+  const told = goBack("/articles");
+  fireEvent.click(screen.getByText("記事を書く"), { ctrlKey: true });
+  vi.runAllTimers();
+  expect(told).toHaveBeenCalledOnce();
+});
+
+it.each([
+  ["画面が URL に追いついていれば", "/articles?sort=oldest"],
+  ["ほかの画面へ移る途中なら", "/articles/new"],
+])("%s、何もしない", (_, href) => {
+  const told = goBack(href);
+  arrive(`${href}${href.includes("?") ? "&" : "?"}_rsc=a`);
+  vi.runAllTimers();
+  expect(told).not.toHaveBeenCalled();
+  expect(reload).not.toHaveBeenCalled();
 });
