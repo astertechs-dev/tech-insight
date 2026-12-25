@@ -10,6 +10,7 @@ import { HOME_VIEW_COOKIE, type HomeView, parseHomeView } from "@/lib/home-view"
 import { createQueryClient } from "@/lib/query-client";
 import { renderInApp } from "@/test/render";
 import { LatestArticles } from "./latest-articles";
+import { chooseHomeView } from "./use-home-view";
 
 const listing = (count: number) =>
   ({
@@ -39,6 +40,7 @@ const view = (name: string) =>
   within(screen.getByRole("group", { name: "並べ方" })).getByRole("button", { name });
 
 beforeEach(() => {
+  chooseHomeView("cards");
   document.cookie = `${HOME_VIEW_COOKIE}=; path=/; max-age=0`;
 });
 
@@ -70,6 +72,15 @@ describe("LatestArticles", () => {
 
     renderInApp(latest());
     expect(view("一覧")).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("Cookie を使えない設定でも、開いている間は切り替えられる", () => {
+    vi.spyOn(document, "cookie", "set").mockImplementation(() => {});
+    renderInApp(latest());
+    fireEvent.click(view("一覧"));
+    expect(screen.getAllByRole("listitem")).toHaveLength(20);
+    fireEvent.click(view("カード"));
+    expect(screen.getAllByRole("listitem")).toHaveLength(9);
   });
 
   it("サーバーで読んだ並べ方を、動き出しても変えない", async () => {
