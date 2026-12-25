@@ -155,3 +155,4 @@ PR を出すと、同じ検査が [CI](.github/workflows/ci.yml) でも動く。
   - [1. 意味検索に使うモデル](docs/adr/0001-embedding-model.md)
   - [2. 「近い記事」の決め方](docs/adr/0002-near-articles.md)
   - [3. ベクトルの索引を作らない理由](docs/adr/0003-no-vector-index.md)
+  - [4. API を機能ごとに分け、層を増やさない理由](docs/adr/0004-feature-layout.md)
