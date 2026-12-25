@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { usePathname, useSearchParams } from "next/navigation";
 import { type ComponentProps, type MouseEvent, useEffect, useEffectEvent } from "react";
 import { articleIn, LIST_PATH } from "@/lib/conditions";
+import { reload } from "@/lib/reload";
 
 /**
  * 画面を開き直さずに、URL の条件だけを変える。
@@ -30,23 +31,28 @@ export const chosenLink = () => document.getElementById(window.history.state?.ch
 
 /** 「戻る」を押してから、画面が URL に追いついたかを確かめるまでの時間（ミリ秒） */
 const SETTLE_MS = 300;
+/** 追いつかせてから、それでも変わらないとみなすまでの時間（ミリ秒） */
+const GIVE_UP_MS = 1_000;
 
 /**
  * URL だけが変わり、画面が前のまま残っていたら、画面を URL に追いつかせる。
  *
  * - リンクを押せるようになってから、Next.js が URL の変化を見始めるまでには、わずかな間がある。
  *   その間に押された `SwitchLink` は、画面に届かない。
- * - 再読み込みしたあとに「戻る」を続けて押すと、Next.js が、あとのほうを見落とすことがある。
+ * - 再読み込みした直後に「戻る」を押すと、Next.js が、次の画面を受け取っても、見せないまま止まることがある。
+ *   知らせ直しても変わらなければ、読み込み直す。
  */
 export function useCatchUp() {
   const shown = `${usePathname()}?${useSearchParams()}`;
-  const catchUp = useEffectEvent(() => {
+  /** 追いつかせたら `true` を返す */
+  const catchUp = useEffectEvent((givingUp = false) => {
     const { href, pathname, searchParams } = new URL(window.location.href);
     // 変わっていないのに知らせると、ほかの画面へ移る途中だったときに、取り消してしまう
     const ours = pathname === "/" || pathname === LIST_PATH || articleIn(pathname) !== undefined;
-    if (ours && `${pathname}?${searchParams}` !== shown) {
-      window.history.replaceState({ chosen: window.history.state?.chosen }, "", href);
-    }
+    if (!ours || `${pathname}?${searchParams}` === shown) return false;
+    if (givingUp) reload();
+    else window.history.replaceState({ chosen: window.history.state?.chosen }, "", href);
+    return true;
   });
 
   useEffect(() => {
@@ -54,7 +60,9 @@ export function useCatchUp() {
     let timer = setTimeout(() => catchUp());
     const wait = () => {
       clearTimeout(timer);
-      timer = setTimeout(() => catchUp(), SETTLE_MS);
+      timer = setTimeout(() => {
+        if (catchUp()) timer = setTimeout(() => catchUp(true), GIVE_UP_MS);
+      }, SETTLE_MS);
     };
     window.addEventListener("popstate", wait);
     return () => {
