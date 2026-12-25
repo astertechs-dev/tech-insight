@@ -3,6 +3,11 @@ import { expectAccessible } from "./accessibility";
 
 const PAGES: [name: string, path: string, prepare?: (page: Page) => Promise<void>][] = [
   ["最初の画面", "/"],
+  [
+    "新しい記事を一覧にした、最初の画面",
+    "/",
+    (page) => page.getByRole("button", { name: "一覧", exact: true }).click(),
+  ],
   ["すべての記事を並べた画面", "/articles"],
   [
     "絞り込んで、著者の一覧を開いた画面",

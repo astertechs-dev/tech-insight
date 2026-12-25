@@ -1,3 +1,4 @@
+import { OPTION_CLASSES } from "./segments";
 import { SwitchLink } from "./switch-link";
 
 type OptionLinksProps<T extends string> = {
@@ -26,7 +27,7 @@ export function OptionLinks<T extends string>({
           href={hrefOf(value)}
           onClick={onChoose}
           aria-current={value === chosen ? "true" : undefined}
-          className="flex min-h-control items-center rounded-control px-2 whitespace-nowrap text-ink-faint hover:text-ink chosen:bg-chosen chosen:font-bold chosen:text-ink chosen:inset-ring chosen:inset-ring-transparent"
+          className={OPTION_CLASSES}
         >
           {name}
         </SwitchLink>
