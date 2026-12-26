@@ -305,17 +305,18 @@ export function toUpdate(draft: Draft, { article, sent }: Base): ArticleUpdate |
   const { title, content, author, category, published_at, version } = article;
   // 欄に入れると、日時の秒や、改行の形が失われる。変えていない項目は、記事のものをそのまま送る
   const before = draftOf(article);
-  // 本文のほかは、API が前後の空白を取り除く
-  const valueOf = (field: keyof Draft) =>
-    field === "content" ? draft.content : draft[field]?.trim();
-  const changed = FIELDS.filter((field) => valueOf(field) !== before[field]);
+  const changed = FIELDS.filter((field) => trimmed(draft, field) !== trimmed(before, field));
   if (!changed.length && !sent) return undefined;
   return {
     ...{ title, content, author, category, published_at },
-    ...Object.fromEntries(changed.map((field) => [field, valueOf(field)])),
+    ...Object.fromEntries(changed.map((field) => [field, trimmed(draft, field)])),
     version,
   };
 }
+
+/** API は、本文のほかの項目から、前後の空白を取り除く。 */
+const trimmed = (draft: Draft, field: keyof Draft) =>
+  field === "content" ? draft.content : draft[field]?.trim();
 
 /** どの項目も、同じ内容か。 */
 export function isSame(one: Draft, other: Draft): boolean {

@@ -219,7 +219,13 @@ describe("EditArticle", () => {
 
   it.each([
     ["保存できたら、", save, "保存しました", []],
-    ["保存できなくても、", () => Response.error(), "保存できませんでした", ["編集する画面を開く"]],
+    ["断られても、", () => refuse(503, "x", "x"), "保存できませんでした", ["編集する画面を開く"]],
+    [
+      "返事がなくても、",
+      () => Response.error(),
+      "保存できたか、分かりません",
+      ["編集する画面を開く"],
+    ],
     ["記事が消されていても、", gone, "記事が削除されていました", ["編集する画面を開く"]],
   ])("%s返事を待つ間に移ったほかの画面で伝える", async (_, answer, text, links) => {
     const waiting = deferred<void>();
@@ -240,6 +246,25 @@ describe("EditArticle", () => {
       expect(link).toHaveAttribute("href", "/articles/7/edit?category=DevOps");
     }
     expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it("書きかけのある記事が、開いたときには消されていたら、書いたものを、新しい記事として公開できる", async () => {
+    const draft = { ...draftOf(article), title: "書きかけの題名" };
+    new DraftStore("7").write({ draft, base: { article, unsettled: [] } });
+    get.mockImplementation(gone);
+    renderInApp(<EditArticle id={7} />);
+
+    await screen.findByRole("region", { name: "この記事は、削除されています" });
+    expect(title()).toHaveValue("書きかけの題名");
+    expect(button("新しい記事として公開する")).toBeEnabled();
+  });
+
+  it("書きかけのない記事が消されていたら、見つからないと伝える", async () => {
+    get.mockImplementation(gone);
+    renderInApp(<EditArticle id={7} />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("記事が見つかりません");
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
   });
 
   it.each([

@@ -56,8 +56,8 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
-function open(article = ARTICLE) {
-  const conditions = parseConditions({ category: "Backend", page: "2" });
+function open(article = ARTICLE, page = 2) {
+  const conditions = parseConditions({ category: "Backend", page: String(page) });
   const reader = (article: ArticleDetail, opened?: number) => (
     <article tabIndex={-1}>
       <DeleteArticle article={article} conditions={{ ...conditions, article: opened }} />
@@ -165,6 +165,17 @@ describe("DeleteArticle", () => {
 
     await waitFor(() => expect(notice()).toHaveTextContent(/^削除しました$/));
     expect(place()).toBe(`/articles?category=Backend${page}`);
+  });
+
+  it("記事のないページと並べて開いた記事を消すと、最後のページに戻る", async () => {
+    const { client, user, ask } = open(ARTICLE, 9);
+    const conditions = parseConditions({ category: "Backend", page: "9" });
+    client.setQueryData(articlesQuery(conditions).queryKey, { ...LISTING, page: 9, total: 41 });
+    await ask();
+    await user.click(button("削除する"));
+
+    await waitFor(() => expect(notice()).toHaveTextContent(/^削除しました$/));
+    expect(place()).toBe("/articles?category=Backend&page=3");
   });
 
   it("消した記事が一覧の始めにあっても、一覧だけを先に受け取り直す", async () => {

@@ -1,6 +1,8 @@
 import { expect, type Page, type Route, test } from "@playwright/test";
 import { box, current, link, method, pathTo, reader, rows, scrolled } from "./support";
 
+const QUESTION = "デプロイ中にサービスを止めたくない";
+
 const menu = (page: Page, name: string) => page.locator("summary", { hasText: name });
 
 /** 一覧を下のほうまで送り、送った量を答える。 */
@@ -43,7 +45,7 @@ test.describe("「戻る」で帰った一覧の位置", () => {
   for (const waited of [true, false]) {
     const when = waited ? "次の答えを待っている間" : "次の質問をした直後";
     test(`${when}に戻っても、離れたところを見せる`, async ({ page }) => {
-      await page.goto(pathTo({ q: "デプロイ中にサービスを止めたくない" }));
+      await page.goto(pathTo({ q: QUESTION }));
       await rows(page).first().click();
       const place = await scrollDown(page, 14);
       await slowDown(page);
@@ -58,7 +60,7 @@ test.describe("「戻る」で帰った一覧の位置", () => {
   }
 
   test("記事を開いたまま次の質問をしてから戻っても、離れたところを見せる", async ({ page }) => {
-    await page.goto(pathTo({ q: "デプロイ中にサービスを止めたくない" }));
+    await page.goto(pathTo({ q: QUESTION }));
     await rows(page).first().click();
     const place = await scrollDown(page, 20);
 
@@ -73,21 +75,32 @@ test.describe("「戻る」で帰った一覧の位置", () => {
   });
 });
 
-test("同じ質問をもう一度すると始めから見せ、開いている記事をもう一度押しても動かさない", async ({
-  page,
-}) => {
-  const question = "デプロイ中にサービスを止めたくない";
-  await page.goto(pathTo({ q: question }));
+test("同じ質問をもう一度すると、記事を開いていてもいなくても、始めから見せる", async ({ page }) => {
+  await page.goto(pathTo({ q: QUESTION }));
+  await scrollDown(page, 14);
+  await box(page).fill(QUESTION);
+  await box(page).press("Enter");
+  await expect.poll(() => scrolled(page)).toBe(0);
+
+  const asks = [
+    () => box(page).press("Enter"),
+    () => method(page, "意味").click(), // 今の探し方を、もう一度選ぶ
+  ];
+  for (const ask of asks) {
+    await rows(page).nth(12).click();
+    await scrollDown(page, 14);
+    await box(page).fill(QUESTION);
+    await ask();
+    await expect.poll(() => scrolled(page)).toBe(0);
+  }
+});
+
+test("開いている記事の行をもう一度押しても、一覧を動かさない", async ({ page }) => {
+  await page.goto(pathTo({ q: QUESTION }));
   const place = await scrollDown(page, 14);
   await rows(page).nth(12).click();
   await rows(page).nth(12).click();
   await expect.poll(() => scrolled(page)).toBe(place);
-
-  await page.goto(pathTo({ q: question }));
-  await scrollDown(page, 14);
-  await box(page).fill(question);
-  await box(page).press("Enter");
-  await expect.poll(() => scrolled(page)).toBe(0);
 });
 
 test("一覧が隠れる幅で次の記事へ進んでから、幅を戻しても、開いている記事の行が見える", async ({
