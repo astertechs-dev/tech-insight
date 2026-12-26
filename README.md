@@ -126,8 +126,6 @@ scripts/           CI で使うスクリプト
 
 - **ログイン。** だれでも、どの記事でも書き換えられる。そのため、画面と API には、動かしているパソコンからしかつながらないようにしてある。インターネットに公開するには、先にログインの機能が要る。
 
-残っている細かい直しは、[Issue](https://github.com/astertechs-dev/tech-insight/issues) に書いてある。
-
 ## 開発
 
 Docker のほかに、[uv](https://docs.astral.sh/uv/) と Node.js 26 を使う。
