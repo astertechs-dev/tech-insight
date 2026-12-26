@@ -148,5 +148,15 @@ describe("Verdict", () => {
         "/?q=Redis&category=Frontend",
       );
     });
+
+    it("絞り込みを外して次の答えを待つ間も、見えている答えに合う案内を残す", () => {
+      const without = parseConditions({ q: "Redis", mode: "keyword" });
+      const conditions = { ...without, category: "Frontend" };
+      const matches: Matches = { kind: "matches", conditions, ...keywordResults({}) };
+      renderInApp(<Verdict articles={matches} conditions={without} />);
+
+      expect(screen.getByRole("heading")).toHaveTextContent(/^この絞り込みの中に/);
+      expect(screen.getByRole("link", { name: "絞り込みをすべて外す" })).toBeVisible();
+    });
   });
 });

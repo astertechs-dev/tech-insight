@@ -167,9 +167,20 @@ test("近い記事がなければ、質問の例か、キーワードで探し�
   await expect(near(page)).toBeVisible();
 
   await page.goBack();
+  const answer = deferred<void>();
+  await page.route("**/api/v1/search/keyword?*", async (route) => {
+    await answer.promise;
+    await route.continue();
+  });
   await link(page, "キーワードで探す").click();
   await expect(page).toHaveURL(pathTo({ q: DINNER, mode: "keyword" }));
+  // 届くまでは、見えている答えに合わせておく
+  await expect(page.getByText("探しています…")).toBeVisible();
+  await expect(page.getByRole("list", { name: "質問の例" })).toBeVisible();
+
+  answer.resolve();
   await expect(page.getByRole("heading", { name: "この語を含む記事はありません" })).toBeVisible();
+  await expect(page.getByRole("list", { name: "キーワードの例" })).toBeVisible();
 });
 
 test("質問を残したまま、絞り込みと解除ができる", async ({ page }) => {

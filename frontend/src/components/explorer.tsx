@@ -111,10 +111,7 @@ export function Explorer({ Markdown, homeView = "cards" }: ExplorerProps) {
             onReturn={() => split.current?.returnToList() ?? false}
           />
         ) : (
-          data &&
-          data.kind !== "listing" && (
-            <NothingFound articles={data} conditions={conditions} onAsk={start} />
-          )
+          data && data.kind !== "listing" && <NothingFound articles={data} onAsk={start} />
         )
       }
     />

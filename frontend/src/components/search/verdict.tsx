@@ -109,13 +109,13 @@ function RankingHint({ articles, conditions }: HintProps<Ranking>) {
   );
 }
 
-function MatchesHint({ articles: { total }, conditions }: HintProps<Matches>) {
-  if (total > 0) return "題名に含む記事を先に、それぞれ新しい順に並べています。";
+function MatchesHint({ articles, conditions }: HintProps<Matches>) {
+  if (articles.total > 0) return "題名に含む記事を先に、それぞれ新しい順に並べています。";
 
   const semantic = (
     <WayLink href={askHref(conditions, { mode: "semantic", page: 1 })}>意味で探す</WayLink>
   );
-  return chosenFilters(conditions).length > 0 ? (
+  return chosenFilters(articles.conditions).length > 0 ? (
     <>
       <WithoutFilters conditions={conditions} />
       か、{semantic}と、見つかることがあります。
