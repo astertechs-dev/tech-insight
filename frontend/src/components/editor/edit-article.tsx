@@ -110,12 +110,14 @@ function Editor({ id }: { id: number }) {
     void client.invalidateQueries(); // 返事が届かなくても、保存できていることがある
     if (done) return notify(notice);
 
-    const { watched, refusal } = store.read();
+    const { watched, written: left, refusal } = store.read();
     if (watched) return;
     const reason = isNotFound(refusal)
-      ? "保存する前に、記事が削除されていました。"
-      : "保存できませんでした。";
-    notify(`${reason}変更は残っています。`, {
+      ? "保存する前に、記事が削除されていました"
+      : left?.base?.sent
+        ? "保存できたか、分かりません"
+        : "保存できませんでした";
+    notify(`${reason}。変更は残っています。`, {
       href: editHref({ ...conditions, article: id }),
       name: "編集する画面を開く",
     });

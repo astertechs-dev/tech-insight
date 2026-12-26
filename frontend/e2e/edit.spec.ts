@@ -254,7 +254,7 @@ test("編集している間に記事が消されても、書いたものは残�
   await expect(page.getByRole("heading", { name: "このページはありません" })).toBeVisible();
 });
 
-test("返事を待つ間に移った先で、保存できなかったと分かっても、続きを書く画面に戻れる", async ({
+test("返事を待つ間に移った先で、返事が届かないと分かっても、続きを書く画面に戻れる", async ({
   page,
   post,
 }) => {
@@ -271,7 +271,7 @@ test("返事を待つ間に移った先で、保存できなかったと分か�
   await expect(heading(page)).toHaveText("題名");
   fail();
 
-  await expect(notice(page)).toContainText("保存できませんでした");
+  await expect(notice(page)).toContainText("保存できたか、分かりません");
   await link(page, "編集する画面を開く").click();
   await expect(page).toHaveURL(`${path}/edit?sort=oldest`);
   await expect(title(page)).toHaveValue("新しい題名");
