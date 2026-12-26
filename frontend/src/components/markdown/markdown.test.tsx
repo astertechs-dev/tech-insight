@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import { Markdown } from "./markdown";
 
 const show = (...lines: string[]) => render(<Markdown text={lines.join("\n")} />);
@@ -205,4 +205,42 @@ test("脚注との行き来では、URL を変えない", async () => {
   await user.click(back);
   expect(screen.getByRole("link", { name: "1" })).toHaveFocus();
   expect(window.location.href).toBe(before);
+});
+
+describe("目次", () => {
+  const contents = () => screen.queryByRole("navigation", { name: "目次" });
+  /** 1 つの画面に収まらない長さの本文 */
+  const long = "説明が続く。".repeat(250);
+
+  test("長い本文なら、始めに、大きいほうから 2 段までの見出しを並べる", () => {
+    show("前書き", "# 準備", long, "## `api` を**先に**確かめる", "### 補足", "# 戻し方");
+
+    const links = within(contents()!).getAllByRole("link");
+    expect(links.map(({ textContent }) => textContent)).toEqual([
+      "準備",
+      "api を先に確かめる",
+      "戻し方",
+    ]);
+    // 押すと、`jump` がこの id の見出しへ移る
+    expect(links.map((link) => decodeURIComponent(link.getAttribute("href")!).slice(1))).toEqual(
+      screen
+        .getAllByRole("heading")
+        .filter(({ textContent }) => textContent !== "補足")
+        .map(({ id }) => id),
+    );
+  });
+
+  test("脚注の見出しは並べない", () => {
+    show("# 準備[^1]", long, "# 手順", "# 戻し方", "", "[^1]: 出典");
+
+    expect(within(contents()!).queryByText("脚注")).toBeNull();
+  });
+
+  test.each([
+    ["短い本文", ["# 準備", "# 手順", "# 戻し方"]],
+    ["見出しが 2 つまでの本文", ["# 準備", long, "# 手順"]],
+  ])("%sには付けない", (_, lines) => {
+    show(...lines);
+    expect(contents()).toBeNull();
+  });
 });

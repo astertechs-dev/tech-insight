@@ -404,6 +404,20 @@ replicas: 3 # 台数
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("DevOps、2020 年 の記事");
   });
 
+  test("長い記事では、目次から、読みたい見出しへ移れる", async ({ page, post }) => {
+    const sections = ["準備", "切り替え", "戻し方"].map(
+      (name) => `# ${name}\n\n${"説明が続く。".repeat(100)}`,
+    );
+    await page.goto(await post("長い記事", sections.join("\n\n")));
+    const contents = reader(page).getByRole("navigation", { name: "目次" });
+    await contents.getByRole("link", { name: "切り替え" }).click();
+
+    const target = reader(page).getByRole("heading", { name: "切り替え" });
+    await expect(target).toBeFocused();
+    await expect(target).toBeInViewport({ ratio: 1 });
+    await expectAccessible(page);
+  });
+
   test("長い記事の下から次の記事へ移ると、始めから読める", async ({ page }) => {
     for (const viewport of [
       { width: 1280, height: 720 },
