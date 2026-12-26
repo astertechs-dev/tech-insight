@@ -53,10 +53,11 @@ export class Split extends Component<SplitProps> {
   componentDidMount() {
     this.remember(null);
     let visible = false;
-    // 画面を開いたときと、幅が広がって一覧が現れたときに、開いている行を見せる
+    // 画面を開いたときと、幅が広がって一覧が現れたときに、開いている行を見せる。
+    // 画面が動き出す前に、読んでいる人が一覧を送っていたら、動かさない
     this.resized = new ResizeObserver(([list]) => {
       const now = list!.contentRect.height > 0;
-      if (now && !visible) this.showRow(this.props.article);
+      if (now && !visible && list!.target.scrollTop === 0) this.showRow(this.props.article);
       visible = now;
     });
     this.resized.observe(this.list.current!);

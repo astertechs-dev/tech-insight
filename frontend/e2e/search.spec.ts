@@ -296,6 +296,15 @@ test.describe("JavaScript が届くのが遅いとき", () => {
     await box(page).press("Enter");
     await expect(page).toHaveURL(pathTo({ q: "Redis", mode: "keyword" }));
   });
+
+  test("送ってあった一覧は、動き出しても、開いている記事の行に戻さない", async ({ page }) => {
+    const last = rows(page).last();
+    await actBeforeScripts(page, "/articles/940", () => last.scrollIntoViewIfNeeded());
+
+    await untilAlive(last);
+    await page.waitForLoadState("networkidle"); // 戻すとしたら、動き出した直後
+    await expect(last).toBeInViewport();
+  });
 });
 
 test.describe("JavaScript が動く前", () => {
