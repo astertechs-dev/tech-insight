@@ -422,6 +422,8 @@ describe("保存しようとして、返事がなかったとき", () => {
     get.mockImplementation(() => Response.error());
     await sendUnanswered(user);
     write(title(), "題名");
+    // 開いたときの内容に戻しても、送ったものが保存されているかもしれない。もう一度押してもらう
+    expect(button("保存する")).toHaveClass("bg-action");
     await user.click(button("保存する"));
     await waitFor(() => expect(title()).toBeEnabled());
     expect(router.replace).not.toHaveBeenCalled();
