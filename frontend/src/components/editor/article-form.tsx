@@ -38,7 +38,7 @@ type ArticleFormProps = {
   unsure?: Pick<Reason, "title" | "detail">;
   /** 送っている間は、書き換えられない */
   sending: boolean;
-  /** 上に、同じことをする目立つボタンがあるか。あれば、こちらは控えめにする */
+  /** 送るボタンを控えめにするか。上に同じことをする目立つボタンがあるときと、送るものがないときに使う */
   secondary?: boolean;
   onSubmit: () => void;
 };

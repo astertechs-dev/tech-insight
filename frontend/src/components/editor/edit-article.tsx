@@ -218,7 +218,8 @@ function Editor({ id }: { id: number }) {
             onChange={change}
             refusal={refusal}
             sending={sending}
-            secondary={clashes.length > 0 || (settled && changed)}
+            // 前に送ったものに返事がなければ、変えたところがなくても、確かめるために送る
+            secondary={clashes.length > 0 || settled || !(changed || edited?.base.sent)}
             onSubmit={save}
           />
         )}
