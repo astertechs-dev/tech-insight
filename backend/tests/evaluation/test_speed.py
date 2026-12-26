@@ -63,6 +63,15 @@ def test_operation_fails_when_it_is_slow_again_and_again(
     assert (measure.value, measure.passed) == (value, passed)
 
 
+@pytest.mark.parametrize(("wait", "passed"), [(3_000, True), (3_001, False)])
+def test_people_can_wait_as_long_as_the_web_server(
+    monkeypatch: pytest.MonkeyPatch, wait: int, passed: bool
+) -> None:
+    monkeypatch.setattr(speed, "_time", lambda *_: wait)
+
+    assert measure_together("意味検索", lambda _: None).passed == passed
+
+
 def test_people_ask_at_the_same_time() -> None:
     """全員がそろうまで、だれも答えを受け取れないようにする。順番に頼んでいたら、そろわずに失敗する。"""
     everyone = Barrier(PEOPLE, timeout=5)
