@@ -98,7 +98,14 @@ export function Explorer({ Markdown, homeView = "cards" }: ExplorerProps) {
           onMove={() => split.current?.showList()}
         />
       }
-      ask={<SearchBox conditions={conditions} compact onAsk={start} />}
+      ask={
+        <SearchBox
+          conditions={conditions}
+          compact
+          missed={data?.kind === "matches" && data.total === 0 ? data.conditions.q : undefined}
+          onAsk={start}
+        />
+      }
       reader={
         shown !== undefined ? (
           <Reader

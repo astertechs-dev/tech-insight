@@ -135,6 +135,17 @@ describe("Verdict", () => {
       );
     });
 
+    it("見つからない質問が、空白で区切られていなければ、文章のままでは見つからないと伝える", () => {
+      const hint =
+        /^文章なら、下の欄で語ごとに空白で区切ってください。そのままでは見つかりません。/;
+      renderMatches("サービスを止めたくない", 0);
+      expect(screen.getByText(hint)).toBeVisible();
+
+      cleanup();
+      renderMatches("サービス 停止", 0);
+      expect(screen.queryByText(hint)).not.toBeInTheDocument();
+    });
+
     it("絞り込んだ中で見つからなければ、絞り込みも外せるようにする", () => {
       expect(renderMatches("Redis", 0, { category: "Frontend" })).toBe(
         "この絞り込みの中に、この語を含む記事はありません",

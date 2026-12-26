@@ -23,11 +23,15 @@ function verdictOnRanking({ near, pending }: Ranking): string {
 }
 
 function verdictOnMatches({ total, conditions }: Matches): string {
-  // 空白で区切った語は、どれも含む記事だけを探す
-  const words = conditions.q?.match(/\s/) ? "すべての語" : "この語";
+  const words = isSeparated(conditions) ? "すべての語" : "この語";
   if (total > 0) return `${words}を含む記事が ${total.toLocaleString("ja-JP")} 件あります`;
   const place = chosenFilters(conditions).length > 0 ? "この絞り込みの中に、" : "";
   return `${place}${words}を含む記事はありません`;
+}
+
+/** 空白で区切ってあるか。区切った語は、どれも含む記事だけを探す。区切っていなければ、全体を 1 つの語として探す */
+function isSeparated({ q = "" }: Conditions): boolean {
+  return /\s/.test(q);
 }
 
 type VerdictProps = {
@@ -115,13 +119,22 @@ function MatchesHint({ articles, conditions }: HintProps<Matches>) {
   const semantic = (
     <WayLink href={askHref(conditions, { mode: "semantic", page: 1 })}>意味で探す</WayLink>
   );
-  return chosenFilters(articles.conditions).length > 0 ? (
+  return (
     <>
-      <WithoutFilters conditions={conditions} />
-      か、{semantic}と、見つかることがあります。
+      {!isSeparated(articles.conditions) && (
+        <span className="block">
+          文章なら、下の欄で語ごとに空白で区切ってください。そのままでは見つかりません。
+        </span>
+      )}
+      {chosenFilters(articles.conditions).length > 0 ? (
+        <>
+          <WithoutFilters conditions={conditions} />
+          か、{semantic}と、見つかることがあります。
+        </>
+      ) : (
+        <>同じ言葉がなくても、{semantic}と、内容の近い記事が見つかることがあります。</>
+      )}
     </>
-  ) : (
-    <>同じ言葉がなくても、{semantic}と、内容の近い記事が見つかることがあります。</>
   );
 }
 
