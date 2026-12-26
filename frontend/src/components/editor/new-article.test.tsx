@@ -1,5 +1,5 @@
 import { onlineManager } from "@tanstack/react-query";
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ArticleInput } from "@/lib/api/schema";
@@ -195,6 +195,68 @@ describe("NewArticle", () => {
     expect(title()).toBeValid();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(notice()).toHaveTextContent(/^$/);
+  });
+
+  it("直すところが 2 つ以上あれば、送るボタンの近くにまとめ、選ぶと、その欄へ移る", async () => {
+    post.mockImplementation(() =>
+      refuse({
+        title: "入力してください",
+        content: "入力してください",
+        category: "入力してください",
+      }),
+    );
+    const { user } = open({ author: "Mori" });
+    const left = () => screen.queryByRole("group", { name: /^直すところが/ });
+    expect(left()).not.toBeInTheDocument();
+    await screen.findByRole("radio", { name: "Backend" });
+    await user.click(publish());
+    await waitFor(() => expect(title()).toHaveFocus());
+
+    expect(left()).toHaveAccessibleName("直すところが 3 つあります");
+    const names = within(left()!).getAllByRole("button");
+    expect(names.map((name) => name.textContent)).toEqual(["タイトル", "本文", "カテゴリ"]);
+    await user.click(names[2]!);
+    expect(screen.getByRole("radio", { name: "Backend" })).toHaveFocus();
+    await user.click(names[1]!);
+    expect(body()).toHaveFocus();
+
+    await user.keyboard("本文");
+    expect(left()).toHaveAccessibleName("直すところが 2 つあります");
+    await user.type(title(), "題名");
+    expect(left()).not.toBeInTheDocument(); // 残りの 1 つは、その欄のそばで伝えている
+    expect(screen.getByRole("radiogroup", { name: /カテゴリ/ })).toBeInvalid();
+  });
+
+  it("長すぎるものは、公開する前から、今の長さと一緒に伝える", async () => {
+    const { user } = open({ title: "あ".repeat(200) });
+    expect(title()).toBeValid();
+
+    await user.type(title(), "い");
+    expect(title()).toBeInvalid();
+    expect(title()).toHaveAccessibleDescription(
+      "200 文字以内で入力してください。今は 201 文字です。",
+    );
+    await user.keyboard("{Backspace}");
+    expect(title()).toBeValid();
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it("初めて使う名前を著者に書いたら、新しい著者になると伝える", async () => {
+    const { user } = open();
+    await waitFor(() => expect(document.querySelector("datalist option")).toBeInTheDocument());
+    const isNew = () => screen.queryByText("新しい著者です") !== null;
+
+    await user.type(author(), "sa");
+    expect(isNew()).toBe(false); // 「Sato」を書いている途中かもしれない
+    await user.tab();
+    expect(isNew()).toBe(true);
+    expect(author()).toHaveAccessibleDescription("新しい著者です");
+
+    await user.clear(author());
+    await user.type(author(), " Sato ");
+    expect(isNew()).toBe(false);
+    await user.type(author(), "shi");
+    expect(isNew()).toBe(true);
   });
 
   it("直した欄の理由だけが消え、断られたときの内容に戻すと、また出る", async () => {

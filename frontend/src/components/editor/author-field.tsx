@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useId } from "react";
+import { useId, useState } from "react";
 import { choicesQuery } from "@/lib/api/queries";
 import { Field, INPUT_CLASSES } from "./field";
 
@@ -12,20 +12,26 @@ type AuthorFieldProps = {
 /** 著者の名前を書く欄。これまでの著者を候補に出す。候補が届かなくても、書くことはできる。 */
 export function AuthorField({ value, onChange, error }: AuthorFieldProps) {
   const { data } = useQuery(choicesQuery());
+  const [writing, setWriting] = useState(false);
   const id = useId();
+  const names = data?.authors.map(({ name }) => name);
+  const isNew = names !== undefined && isNewName(value.trim(), names, writing);
   return (
-    <Field label="著者" error={error}>
+    <Field label="著者" note={isNew && !error ? "新しい著者です" : undefined} error={error}>
       {(control) => (
         <>
           <input
             {...control}
+            name="author"
             list={id}
             value={value}
             onChange={(event) => onChange(event.target.value)}
+            onFocus={() => setWriting(true)}
+            onBlur={() => setWriting(false)}
             className={`text-field ${INPUT_CLASSES}`}
           />
           <datalist id={id}>
-            {data?.authors.map(({ name }) => (
+            {names?.map((name) => (
               <option key={name} value={name} />
             ))}
           </datalist>
@@ -33,4 +39,11 @@ export function AuthorField({ value, onChange, error }: AuthorFieldProps) {
       )}
     </Field>
   );
+}
+
+/** これまでにない名前か。書いている間は、候補のどれかの途中かもしれないので、どれにも当てはまらなくなるまで待つ。 */
+function isNewName(name: string, names: string[], writing: boolean): boolean {
+  if (!name || names.includes(name)) return false;
+  const part = name.toLowerCase();
+  return !writing || !names.some((other) => other.toLowerCase().includes(part));
 }

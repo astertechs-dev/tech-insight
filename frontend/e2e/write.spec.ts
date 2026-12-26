@@ -154,7 +154,20 @@ test("足りない項目があれば、それぞれの欄のそばで伝え、�
   await expect(title(page)).toHaveAccessibleDescription("入力してください");
   const texts = ["入力してください", "入力してください", "選んでください", "日時を選んでください"];
   expect(await mistakes(page)).toEqual(texts);
+  const summary = page.getByRole("group", { name: "直すところが 4 つあります" });
+  await expect(summary.getByRole("button")).toHaveText([
+    "タイトル",
+    "著者",
+    "カテゴリ",
+    "公開日時",
+  ]);
   await expectAccessible(page);
+
+  // まとめからも、その欄へ移れる
+  await summary.getByRole("button", { name: "公開日時" }).click();
+  await expect(page.getByLabel("選んだ日時")).toBeFocused();
+  await summary.getByRole("button", { name: "タイトル" }).click();
+  await expect(title(page)).toBeFocused();
 
   // 直したところから、消えていく
   await page.keyboard.type("題名");
@@ -336,6 +349,12 @@ test("左右に並ばない画面では、書くことと、見え方を見る�
   await expect(body(page)).toBeFocused();
   await expect(source).toBeChecked();
   expect(await width(page)).toBe(320);
+  await result.check();
+  await page
+    .getByRole("group", { name: /^直すところが/ })
+    .getByRole("button", { name: "本文" })
+    .click();
+  await expect(body(page)).toBeFocused();
 
   // 文字を 2 倍に拡大しても、横にはみ出さない
   await page.addStyleTag({ content: "html { font-size: 200% }" });

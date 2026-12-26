@@ -11,6 +11,8 @@ type FieldProps = {
   labelHidden?: boolean;
   /** 書く前に知っておいてほしいこと */
   hint?: string;
+  /** 書いたものから分かったこと。出たり消えたりしても下のものが動かないように、名前と同じ行に置く */
+  note?: string;
   /** 直してほしいこと */
   error: string | undefined;
   /** 欄に付ける属性を受け取って、欄を描く */
@@ -25,22 +27,28 @@ type ControlProps = {
 };
 
 /** 名前と、直してほしいことを添えた欄。 */
-export function Field({ label, labelHidden, hint, error, children }: FieldProps) {
+export function Field({ label, labelHidden, hint, note, error, children }: FieldProps) {
   const id = useId();
+  const about = (error && "error") || (note && "note") || (hint && "hint");
   return (
     <div>
-      <div className={labelHidden ? "sr-only" : "mb-2 text-ui"}>
+      <div className={labelHidden ? "sr-only" : "mb-2 flex flex-wrap items-baseline text-ui"}>
         <label htmlFor={id} className="font-bold">
           {label}
         </label>
         <Required />
+        {note && (
+          <span id={`${id}-note`} className="ml-auto text-data text-ink-faint">
+            {note}
+          </span>
+        )}
       </div>
       {children({
         id,
         required: true,
         // 省くと、まだ書いていない欄を、間違いとして読み上げるブラウザーがある
         "aria-invalid": Boolean(error),
-        "aria-describedby": error ? `${id}-error` : hint && `${id}-hint`,
+        "aria-describedby": about && `${id}-${about}`,
       })}
       {error ? (
         <Mistake id={`${id}-error`} className="mt-1.5">

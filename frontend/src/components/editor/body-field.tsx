@@ -91,6 +91,7 @@ export function BodyField({ value, onChange, error, side, onTurn }: BodyFieldPro
         <textarea
           ref={source}
           id={id}
+          name="content"
           required
           aria-invalid={Boolean(error)}
           aria-describedby={error && `${id}-error`}
