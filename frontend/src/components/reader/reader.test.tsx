@@ -5,6 +5,7 @@ import { type Conditions, parseConditions } from "@/lib/conditions";
 import { deferred } from "@/test/deferred";
 import { renderInApp } from "@/test/render";
 import { semanticResults } from "@/test/search-results";
+import { PATIENCE_MS } from "../waiting";
 import { Reader } from "./reader";
 
 const PER_PAGE = 3;
@@ -73,7 +74,10 @@ beforeEach(() => {
     return fetchPage(Number(searchParams.get("page")));
   });
 });
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
 
 const onReturn = vi.fn<() => boolean>(() => false);
 
@@ -133,6 +137,23 @@ describe("Reader", () => {
     answer.resolve(Response.json(detail(3)));
     await waitFor(() => expect(title).toHaveTextContent("記事 3: 副題"));
     expect(screen.getByText("本文").parentElement).toHaveTextContent("記事 3 の本文");
+  });
+
+  it("次の記事を長く待つときは、待っていることを、届くまで伝える", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const answer = deferred<Response>();
+    const { move } = renderReader(2);
+    await screen.findByText("本文");
+
+    fetchArticle.mockReturnValueOnce(answer.promise);
+    move(3);
+    await act(() => vi.advanceTimersByTimeAsync(PATIENCE_MS));
+    const waiting = screen.getByText("記事を読み込んでいます…");
+    expect(waiting).toBeVisible();
+
+    answer.resolve(Response.json(detail(3)));
+    await waitFor(() => expect(waiting).not.toBeInTheDocument());
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("記事 3: 副題");
   });
 
   it("削除を確かめている間に「戻る」などでほかの記事へ移ったら、前の記事を消す枠は閉じる", async () => {
@@ -278,7 +299,6 @@ describe("Reader", () => {
     down = false;
     await vi.advanceTimersByTimeAsync(3_000);
     await waitFor(() => expect(link("前の記事")).toHaveAttribute("href", "/articles/3"));
-    vi.useRealTimers();
   });
 
   it("一覧の最初と最後の記事からは、その先へ移るリンクを出さない", async () => {
