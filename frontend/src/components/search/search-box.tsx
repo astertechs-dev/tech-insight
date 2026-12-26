@@ -135,8 +135,8 @@ export function SearchBox({ conditions, compact, missed, onAsk }: SearchBoxProps
   );
 }
 
-/** 書ける文字の残り。十分にあるうちは、`undefined` にする。 */
+/** 書ける文字の残り。十分にあるうちは、`undefined` にする。変換している間は、確定するまで、上限を超えて書ける。 */
 function leftAfter(text: string): number | undefined {
-  const left = QUESTION_MAX_LENGTH - text.length;
+  const left = Math.max(0, QUESTION_MAX_LENGTH - text.length);
   return left > PLENTY ? undefined : left;
 }

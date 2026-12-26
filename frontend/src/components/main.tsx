@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 const SHAPE_CLASSES = {
-  page: "max-w-273 px-gutter pt-10 pb-16 roomy:sm:pt-24",
+  page: "max-w-273 px-gutter pt-6 pb-16 sm:pt-10 roomy:sm:pt-24",
   /** 本文と見え方を並べられる幅まで広げる */
   writing: "max-w-366 px-gutter pt-6 pb-10",
 };

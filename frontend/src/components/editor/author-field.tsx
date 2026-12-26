@@ -13,9 +13,11 @@ type AuthorFieldProps = {
 export function AuthorField({ value, onChange, error }: AuthorFieldProps) {
   const { data } = useQuery(choicesQuery());
   const [writing, setWriting] = useState(false);
+  const [composing, setComposing] = useState(false);
   const id = useId();
   const names = data?.authors.map(({ name }) => name);
-  const isNew = names !== undefined && isNewName(value.trim(), names, writing);
+  // 変換している間の読みがなは、名前ではない
+  const isNew = names !== undefined && !composing && isNewName(value.trim(), names, writing);
   return (
     <Field label="著者" note={isNew && !error ? "新しい著者です" : undefined} error={error}>
       {(control) => (
@@ -28,6 +30,8 @@ export function AuthorField({ value, onChange, error }: AuthorFieldProps) {
             onChange={(event) => onChange(event.target.value)}
             onFocus={() => setWriting(true)}
             onBlur={() => setWriting(false)}
+            onCompositionStart={() => setComposing(true)}
+            onCompositionEnd={() => setComposing(false)}
             className={`text-field ${INPUT_CLASSES}`}
           />
           <datalist id={id}>

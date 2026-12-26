@@ -270,6 +270,17 @@ describe("EditArticle", () => {
     expect(button("新しい記事として公開する")).toBeEnabled();
   });
 
+  it("新しい記事として公開した返事がないまま開き直したら、前に受け取った記事が残っていても、その続きから始まる", async () => {
+    const draft = { ...draftOf(article), title: "書きかけの題名" };
+    const post = { key: "3f1c9c0e-6f0b-4c59-9a43-5f0f7c1f0a11", sent: [draft] };
+    new DraftStore("7").write({ draft, base: { article, unsettled: [] }, post });
+    renderInApp(<EditArticle id={7} />);
+
+    await screen.findByRole("region", { name: "この記事は、削除されています" });
+    expect(screen.getByRole("alert")).toHaveTextContent("公開できたか、分かりません");
+    expect(button("新しい記事として公開する")).toBeEnabled();
+  });
+
   it("書きかけのない記事が消されていたら、見つからないと伝える", async () => {
     get.mockImplementation(gone);
     renderInApp(<EditArticle id={7} />);
@@ -411,6 +422,8 @@ describe("保存しようとして、返事がなかったとき", () => {
     get.mockImplementation(() => Response.error());
     await sendUnanswered(user);
     write(title(), "題名");
+    // 開いたときの内容に戻しても、送ったものが保存されているかもしれない。もう一度押してもらう
+    expect(button("保存する")).toHaveClass("bg-action");
     await user.click(button("保存する"));
     await waitFor(() => expect(title()).toBeEnabled());
     expect(router.replace).not.toHaveBeenCalled();

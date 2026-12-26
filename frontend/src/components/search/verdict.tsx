@@ -1,7 +1,7 @@
 import type { Matches, Ranking } from "@/lib/api/queries";
 import { askHref, chosenFilters, type Conditions, NO_FILTERS } from "@/lib/conditions";
 import { ignoreSecondClick } from "@/lib/double-click";
-import { nearName, splitByNearness, topicsOf } from "@/lib/nearness";
+import { nearName, topicsOf } from "@/lib/nearness";
 import { SwitchLink } from "../switch-link";
 import { NearFigure } from "./near-figure";
 
@@ -109,12 +109,6 @@ function RankingHint({ articles, conditions, onAsk }: HintProps<Ranking>) {
       {near.count === 0 && near.threshold !== null && (
         <span className="mr-2">
           <WithoutFilters conditions={conditions} onAsk={onAsk} />
-        </span>
-      )}
-      {splitByNearness(articles).close.length > 0 && (
-        // 近さは、行ごとに読み上げている
-        <span aria-hidden className="block">
-          点が右ほど、質問に近い記事です。
         </span>
       )}
       {pending > 0 &&

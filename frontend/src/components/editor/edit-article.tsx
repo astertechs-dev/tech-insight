@@ -36,9 +36,11 @@ import { Stopped } from "./stopped";
 export function EditArticle({ id }: { id: number }) {
   const { written, refusal } = useDraft(String(id)).writing;
   const { failure } = useAnswer(articleQuery(id));
-  // 書いたものがあるのに、記事が消されていたら、新しい記事として公開してもらう。開いたときか、保存しようとしたときに分かる
+  // 書いたものがあるのに、記事が消されていたら、新しい記事として公開してもらう。開いたときか、保存しようとしたときに
+  // 分かる。公開した返事がないまま開き直したときは、前に受け取った記事が残っていても、その続きから始める
   const [deleted, setDeleted] = useState(false);
-  if (!deleted && (isNotFound(refusal) || (written && isNotFound(failure)))) setDeleted(true);
+  const gone = isNotFound(refusal) || (written && (written.post || isNotFound(failure)));
+  if (!deleted && gone) setDeleted(true);
   return deleted ? <NewArticle deleted={String(id)} /> : <Editor id={id} />;
 }
 

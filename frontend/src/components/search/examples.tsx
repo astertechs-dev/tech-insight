@@ -30,7 +30,8 @@ export function Examples({ conditions, onAsk }: ExamplesProps) {
   return (
     <ul aria-label={name} className="grid gap-x-10 @2xl:grid-cols-2">
       {examples.map((q) => (
-        <li key={q}>
+        // 縦に並べる幅では、新しい記事が下に隠れないように、始めの 2 つだけにする
+        <li key={q} className="@max-2xl:nth-[n+3]:hidden">
           <SwitchLink
             // 絞り込んだままだと、近い記事がないことがある
             href={askHref(conditions, { ...NO_FILTERS, q, page: 1 })}

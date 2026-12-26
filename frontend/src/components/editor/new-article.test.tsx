@@ -1,5 +1,5 @@
 import { onlineManager } from "@tanstack/react-query";
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ArticleInput } from "@/lib/api/schema";
@@ -213,6 +213,10 @@ describe("NewArticle", () => {
     await waitFor(() => expect(title()).toHaveFocus());
 
     expect(left()).toHaveAccessibleName("直すところが 3 つあります");
+    // 数が変わったときに、数字だけでなく、文の全体を読み上げる
+    const spoken = screen.getByText("直すところが 3 つあります");
+    expect(spoken).toHaveAttribute("aria-live", "polite");
+    expect(spoken).toHaveAttribute("aria-atomic", "true");
     const names = within(left()!).getAllByRole("button");
     expect(names.map((name) => name.textContent)).toEqual(["タイトル", "本文", "カテゴリ"]);
     await user.click(names[2]!);
@@ -256,6 +260,13 @@ describe("NewArticle", () => {
     await user.type(author(), " Sato ");
     expect(isNew()).toBe(false);
     await user.type(author(), "shi");
+    expect(isNew()).toBe(true);
+
+    // 「さとう」を「佐藤」に変換している途中かもしれない
+    fireEvent.compositionStart(author());
+    fireEvent.change(author(), { target: { value: "さとう" } });
+    expect(isNew()).toBe(false);
+    fireEvent.compositionEnd(author());
     expect(isNew()).toBe(true);
   });
 

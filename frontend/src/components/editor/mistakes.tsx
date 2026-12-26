@@ -24,7 +24,7 @@ export function Mistakes({ fields, onVisit }: MistakesProps) {
   return (
     // 数が変わったときに読み上げるように、はじめから置いておく
     <div role={many ? "group" : undefined} aria-labelledby={many ? id : undefined}>
-      <p id={id} aria-live="polite" className="flex gap-1.5 text-ui text-danger">
+      <p id={id} aria-live="polite" aria-atomic className="flex gap-1.5 text-ui text-danger">
         {many && (
           <>
             <CircleAlert size={16} aria-hidden className="mt-0.5 flex-none" />

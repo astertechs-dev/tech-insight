@@ -110,6 +110,21 @@ describe("RankedArticles", () => {
     expect(second).toBeLessThan(first!);
   });
 
+  it("点が並んでいるときだけ、点の見方を、始めの行の上に書く", () => {
+    const how = () => screen.queryByText("点が右ほど、質問に近い記事です。");
+    const { rerender } = renderInApp(articles({ titles: ["甲"] }));
+    expect(how()).toBeVisible();
+    expect(how()).toHaveAttribute("aria-hidden", "true"); // 近さは、行ごとに読み上げている
+    const [first] = screen.getAllByRole("listitem");
+    expect(how()!.compareDocumentPosition(first!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+
+    rerender(articles({ titles: ["甲"], near: { count: 0, threshold: null } }));
+    expect(how()).not.toBeInTheDocument();
+    // 近い記事が並び終えた後のページ
+    rerender(articles({ titles: ["甲"], near: { count: 20, threshold: 0.4 }, page: 2 }));
+    expect(how()).not.toBeInTheDocument();
+  });
+
   it("同じ内容の記事が、ほかに何件あるかを伝える", () => {
     const { items } = semanticResults({ titles: three });
     const ranking: Ranking = {
