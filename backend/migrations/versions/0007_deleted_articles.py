@@ -20,6 +20,7 @@ def upgrade() -> None:
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("version", sa.Integer, nullable=False),
+        sa.Column("post_key", sa.Uuid),
         sa.Column(
             "deleted_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False
         ),
