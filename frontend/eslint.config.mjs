@@ -15,7 +15,8 @@ export default defineConfig([
     settings: {
       "better-tailwindcss": {
         entryPoint: "src/app/globals.css",
-        // クラスを定数にまとめるときは、名前を CLASSES で終える。ほかの名前では検査されない
+        // クラスを定数にまとめるときは、名前を CLASSES で終える。部品に渡すときは、ClassName で終える。
+        // ほかの名前では検査されない
         selectors: {
           extends: [
             {
@@ -23,6 +24,7 @@ export default defineConfig([
               name: "^[A-Z0-9_]*CLASSES$",
               match: [{ type: "strings" }, { type: "objectValues" }],
             },
+            { kind: "attribute", name: "^.+ClassName$", match: [{ type: "strings" }] },
           ],
         },
       },
@@ -38,7 +40,7 @@ export default defineConfig([
               message: "色や文字の大きさは、globals.css で決めてから名前で使う",
             },
             {
-              pattern: `^(.*:)?!?-?((scroll-)?[mp][trblxyse]?|gap|space)-(?!([xy]-)?(${SPACES})$).*$`,
+              pattern: `^(.*:)?!?-?((scroll-)?[mp](b[se]|[trblxyse])?|gap|space)-(?!([xy]-)?(${SPACES}|reverse)!?$).*$`,
               message: "余白は、決めた刻みから選ぶ",
             },
             {

@@ -4,7 +4,7 @@ import { ROW_LINK_CLASSES } from "./article-link";
 import { Marked } from "./marked";
 import { SwitchLink } from "./switch-link";
 
-const LOOKS = {
+const TITLE_CLASSES = {
   /** 開いている記事の題名 */
   page: { main: "text-title", sub: "mt-1 text-subtitle" },
   /** はじめの画面の、絵の付いた記事 */
@@ -17,7 +17,7 @@ type ArticleTitleProps = {
   /** 見出しなら、その深さ */
   as: "h1" | "h2" | "h3" | "h4" | "p";
   title: MarkedText;
-  look?: keyof typeof LOOKS;
+  look?: keyof typeof TITLE_CLASSES;
   /** すぐ上の見出しと同じなので、副題を読み上げだけで伝えるか */
   subSpoken?: boolean;
   /** 記事を開くリンク。`relative` の付いた、囲む要素の全体に広がる */
@@ -35,7 +35,9 @@ export function ArticleTitle({ as: Tag, title, look = "row", subSpoken, link }: 
       {sub && (
         <>
           <span className="sr-only">: </span>
-          <span className={subSpoken ? "sr-only" : `block text-ink-faint ${LOOKS[look].sub}`}>
+          <span
+            className={subSpoken ? "sr-only" : `block text-ink-faint ${TITLE_CLASSES[look].sub}`}
+          >
             <Marked text={sub} />
           </span>
         </>
@@ -44,7 +46,7 @@ export function ArticleTitle({ as: Tag, title, look = "row", subSpoken, link }: 
   );
 
   return (
-    <Tag lang={languageOf(title)} className={`wrap-anywhere ${LOOKS[look].main}`}>
+    <Tag lang={languageOf(title)} className={`wrap-anywhere ${TITLE_CLASSES[look].main}`}>
       {link ? (
         <SwitchLink {...link} className={ROW_LINK_CLASSES}>
           {parts}

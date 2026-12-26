@@ -2,7 +2,7 @@ import { ChevronDown } from "lucide-react";
 import type { ReactNode } from "react";
 import { BUTTON_CLASSES, LOOK_CLASSES } from "./button";
 
-const LOOKS = {
+const SUMMARY_CLASSES = {
   plain: `${BUTTON_CLASSES} ${LOOK_CLASSES.plain} px-4`,
   /** 同じようなボタンを並べて、記事を選ぶ邪魔にならないようにするときに使う */
   quiet:
@@ -10,7 +10,7 @@ const LOOKS = {
 };
 
 type SummaryButtonProps = {
-  look?: keyof typeof LOOKS;
+  look?: keyof typeof SUMMARY_CLASSES;
   className?: string;
   children: ReactNode;
 };
@@ -19,7 +19,7 @@ type SummaryButtonProps = {
 export function SummaryButton({ look = "plain", className = "", children }: SummaryButtonProps) {
   return (
     <summary
-      className={`${LOOKS[look]} ${className} cursor-pointer [&::-webkit-details-marker]:hidden`}
+      className={`${SUMMARY_CLASSES[look]} ${className} cursor-pointer [&::-webkit-details-marker]:hidden`}
     >
       {children}
       <ChevronDown size={16} aria-hidden className="text-ink-faint group-open/details:rotate-180" />
