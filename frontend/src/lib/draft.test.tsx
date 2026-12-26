@@ -107,6 +107,19 @@ describe("書きかけを残す", () => {
     await vi.waitFor(() => expect(store.read().written).toBeUndefined());
   });
 
+  it("ほかのタブで書き換えたら、この画面で断られた理由は、もう伝えない", async () => {
+    const { store } = open();
+    await store.publish(DRAFT, () => Promise.reject(new ApiError(REFUSED)));
+    expect(store.read().refusal).toBeDefined();
+
+    new DraftStore("new").write(written({ author: "Mori" })); // ほかのタブで公開すると、著者だけが残る
+    notifyFromOtherTab();
+    expect(store.read()).toMatchObject({
+      written: written({ author: "Mori" }),
+      refusal: undefined,
+    });
+  });
+
   it("画面が、変わったことを受け取れるようになるまでは、映す画面がないと答える", () => {
     const store = new DraftStore("new");
     const before = store.read();

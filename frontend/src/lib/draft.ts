@@ -97,7 +97,7 @@ export class DraftStore {
         if (key !== this.key && key !== null) return;
         // ほかのタブで保存したのなら、受け取ってある記事は古い。前の内容に戻って見えないように、先に受け取り直す
         if (this.read().written && !this.load().written) await this.refresh();
-        this.update(this.load());
+        this.update({ ...this.load(), refusal: undefined });
       });
     }
     return this.writing;
