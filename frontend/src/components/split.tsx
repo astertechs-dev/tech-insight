@@ -1,11 +1,10 @@
 "use client";
 
 import { Component, createRef, type KeyboardEvent, type ReactNode } from "react";
-import { jump } from "@/lib/jump";
 import { articleLinkId } from "./article-link";
-import { BUTTON_CLASSES, LOOK_CLASSES } from "./button";
 import { KeepPlace } from "./keep-place";
 import { READER_ID } from "./reader/reader";
+import { SkipLink } from "./skip-link";
 import { chosenLink, leftAt, LIST_ID } from "./switch-link";
 
 /** 一覧の見出しの id。質問したあとや、閉じた記事が一覧にないときに、ここへ現在地を移す */
@@ -205,15 +204,9 @@ export class Split extends Component<SplitProps> {
     return (
       <main className="flex w-full flex-1 flex-col reading-visual beside:grid beside:min-h-160 beside:basis-0 beside:grid-cols-[25rem_minmax(0,1fr)] beside:grid-rows-[minmax(0,1fr)] wide:grid-cols-[30rem_minmax(0,1fr)]">
         {reader && (
-          <div className="absolute z-30 hidden beside:block">
-            <a
-              href={`#${READER_ID}`}
-              onClick={jump}
-              className={`sr-only focus:not-sr-only focus:px-3.5 ${BUTTON_CLASSES} ${LOOK_CLASSES.primary}`}
-            >
-              一覧を飛ばして、記事へ移る
-            </a>
-          </div>
+          <SkipLink to={READER_ID} className="hidden beside:block">
+            一覧を飛ばして、記事へ移る
+          </SkipLink>
         )}
         <section
           aria-label="記事の一覧"

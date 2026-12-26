@@ -1,5 +1,17 @@
 import { expect, type Page } from "@playwright/test";
-import { box, current, heading, link, pathTo, reader, results, rows, tabTo, test } from "./support";
+import {
+  box,
+  cards,
+  current,
+  heading,
+  link,
+  pathTo,
+  reader,
+  results,
+  rows,
+  tabTo,
+  test,
+} from "./support";
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 
@@ -20,6 +32,33 @@ test("Ctrl キーと K で、一覧の途中からでも検索欄へ移り、続
   await page.keyboard.press("Control+k");
   await page.keyboard.type("Kubernetes");
   await expect(box(page)).toHaveValue("Kubernetes");
+});
+
+test("はじめの画面で、質問の欄を飛ばして、新しい記事へ移れる", async ({ page }) => {
+  await page.goto("/");
+  const skip = link(page, "質問の欄を飛ばして、新しい記事へ移る");
+  await tabTo(page, skip);
+  await expect(skip).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press("Enter");
+
+  await expect(page.getByRole("heading", { name: "新しい記事" })).toBeFocused();
+  await tabTo(page, cards(page).first());
+  await expect(page).toHaveURL("/"); // 「戻る」を押す回数は増えない
+});
+
+test("絞り込みの選択肢を、上下の矢印キーで選べる。記事は動かない", async ({ page }) => {
+  await page.goto("/articles");
+  await tabTo(page, results(page).getByText("カテゴリ", { exact: true }));
+
+  await page.keyboard.press("ArrowDown");
+  await expect(results(page).getByRole("link", { name: /^AI\/ML/ })).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowRight"); // 記事を移る近道のキー
+  await expect(results(page).getByRole("link", { name: /^Backend/ })).toBeFocused();
+  await expect(page).toHaveURL("/articles");
+  await page.keyboard.press("Enter");
+
+  await expect(page).toHaveURL("/articles?category=Backend");
 });
 
 test("一覧の行の上で、上下の矢印キーを押すと、横の記事が切り替わる", async ({ page }) => {

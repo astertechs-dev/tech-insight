@@ -6,6 +6,7 @@ import { Main } from "./main";
 import { PageTitle } from "./page-title";
 import { Examples } from "./search/examples";
 import { SearchBox } from "./search/search-box";
+import { SkipLink } from "./skip-link";
 import { SwitchLink } from "./switch-link";
 import { Waiting } from "./waiting";
 
@@ -27,6 +28,7 @@ export function Home({ conditions, listing, view, waiting, onLeave, onOpen }: Ho
   return (
     <Main>
       <PageTitle name="記事を探す" />
+      <SkipLink to="latest">質問の欄を飛ばして、新しい記事へ移る</SkipLink>
       <div className="@container flex flex-col gap-5">
         <h1 className="text-hero">何を解決したいですか？</h1>
         <SearchBox conditions={conditions} onAsk={onLeave} />
