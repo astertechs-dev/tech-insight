@@ -242,7 +242,7 @@ test("返事を待つ間にほかの画面へ移っても、戻ると、その�
   const refused = page.waitForResponse("**/api/v1/articles");
   answer.resolve();
   await refused;
-  await link(page, "記事を書く").click();
+  await link(page, "続きを書く").click();
   await expect(author(page)).toHaveAccessibleDescription("入力してください");
   await expect(author(page)).toBeFocused();
 
@@ -251,7 +251,7 @@ test("返事を待つ間にほかの画面へ移っても、戻ると、その�
   await page.keyboard.type("Mori");
   await button(page, "公開する").click();
   await link(page, "一覧に戻る").click();
-  await link(page, "記事を書く").click();
+  await link(page, "続きを書く").click();
   await expect(title(page)).toHaveValue("題名");
   await expect(title(page)).toBeDisabled();
   await button(page, "公開しています…").press("Enter");

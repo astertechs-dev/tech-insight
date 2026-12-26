@@ -6,7 +6,7 @@ import { useEffect } from "react";
 import { type ApiError, isInvalid, isNotFound, isUnanswered } from "@/lib/api/error";
 import { postArticle } from "@/lib/api/mutations";
 import { LIST_PATH } from "@/lib/conditions";
-import { type Draft, EMPTY_DRAFT, isSame, newPostKey } from "@/lib/draft";
+import { type Draft, EMPTY_DRAFT, isSame, isStarted, newPostKey } from "@/lib/draft";
 import { Button, BUTTON_CLASSES, LOOK_CLASSES } from "../button";
 import { useDraft } from "../draft-provider";
 import { Main } from "../main";
@@ -89,7 +89,6 @@ export function NewArticle({ deleted }: NewArticleProps) {
   }
 
   const name = deleted ? "記事を編集" : "記事を書く";
-  const started = draft.title || draft.content || draft.category || draft.published_at;
 
   return (
     <Main shape="writing">
@@ -99,7 +98,7 @@ export function NewArticle({ deleted }: NewArticleProps) {
           (replaced ? (
             <Button onClick={() => store.write(replaced)}>消したものを元に戻す</Button>
           ) : (
-            started && (
+            isStarted(draft) && (
               <Button onClick={() => store.replace()} aria-disabled={sending}>
                 すべて消す
               </Button>

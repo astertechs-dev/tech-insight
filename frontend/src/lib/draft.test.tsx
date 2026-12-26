@@ -120,6 +120,20 @@ describe("書きかけを残す", () => {
     });
   });
 
+  it("書く画面の外から様子を見ても、映す画面があるとは答えない", () => {
+    const store = new DraftStore("new");
+    const notify = vi.fn();
+    const stop = store.peek(notify);
+
+    store.write(written({ title: "題名" }));
+    expect(notify).toHaveBeenCalledOnce();
+    expect(store.read().watched).toBe(false);
+
+    stop();
+    store.write(undefined);
+    expect(notify).toHaveBeenCalledOnce();
+  });
+
   it("画面が、変わったことを受け取れるようになるまでは、映す画面がないと答える", () => {
     const store = new DraftStore("new");
     const before = store.read();

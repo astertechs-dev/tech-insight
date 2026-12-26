@@ -82,6 +82,7 @@ export class DraftStore {
   private readonly key: string;
   private readonly refresh: () => Promise<void>;
   private readonly watchers = new Set<() => void>();
+  private readonly onlookers = new Set<() => void>();
   private writing?: Writing;
 
   /**
@@ -115,6 +116,12 @@ export class DraftStore {
       this.watchers.delete(notify);
       this.update({ watched: this.watchers.size > 0 });
     };
+  };
+
+  /** 書く画面の外から、様子が変わるたびに `notify` を呼ぶ。`watch` と違い、映す画面には数えない。 */
+  peek = (notify: () => void) => {
+    this.onlookers.add(notify);
+    return () => void this.onlookers.delete(notify);
   };
 
   /** 送っている間は、書き換えない。 */
@@ -184,7 +191,7 @@ export class DraftStore {
 
   private update(changes: Partial<Writing>) {
     this.writing = { ...this.read(), ...changes };
-    this.watchers.forEach((notify) => notify());
+    [...this.watchers, ...this.onlookers].forEach((notify) => notify());
     this.startOver();
   }
 
@@ -278,6 +285,21 @@ const hasFields = (draft: Stored<Draft>) =>
 const isLines = (lines: Stored<Lines>) =>
   Number.isInteger(lines?.start) && Number.isInteger(lines?.end);
 
+/** API が受け取る値。本文のほかは、API が前後の空白を取り除く。 */
+export function received(field: keyof Draft, value: string | undefined): string | undefined {
+  return field === "content" ? value : value?.trim();
+}
+
+/** 新しい記事を書き始めているか。著者には、前に公開したときの名前が、はじめから入っている。 */
+export function isStarted({ title, content, category, published_at }: Draft): boolean {
+  return Boolean(title || content || category || published_at);
+}
+
+/** 公開した記事から、変えたところがあるか。前後に付けた空白のように、保存しても残らない違いは、数えない。 */
+export function isChanged(draft: Draft, article: ArticleUpdate): boolean {
+  return toUpdate(draft, { article, unsettled: [] }) !== undefined;
+}
+
 /** 新しい投稿に付ける番号を作る。 */
 export function newPostKey(): string {
   // `crypto.randomUUID` は、HTTPS か localhost で開いたときにしか使えない
@@ -309,18 +331,15 @@ export function toUpdate(draft: Draft, { article, sent }: Base): ArticleUpdate |
   const { title, content, author, category, published_at, version } = article;
   // 欄に入れると、日時の秒や、改行の形が失われる。変えていない項目は、記事のものをそのまま送る
   const before = draftOf(article);
-  const changed = FIELDS.filter((field) => trimmed(draft, field) !== trimmed(before, field));
+  const valueOf = (from: Draft, field: keyof Draft) => received(field, from[field]);
+  const changed = FIELDS.filter((field) => valueOf(draft, field) !== valueOf(before, field));
   if (!changed.length && !sent) return undefined;
   return {
     ...{ title, content, author, category, published_at },
-    ...Object.fromEntries(changed.map((field) => [field, trimmed(draft, field)])),
+    ...Object.fromEntries(changed.map((field) => [field, valueOf(draft, field)])),
     version,
   };
 }
-
-/** API は、本文のほかの項目から、前後の空白を取り除く。 */
-const trimmed = (draft: Draft, field: keyof Draft) =>
-  field === "content" ? draft.content : draft[field]?.trim();
 
 /** どの項目も、同じ内容か。 */
 export function isSame(one: Draft, other: Draft): boolean {

@@ -8,7 +8,15 @@ import { putArticle } from "@/lib/api/mutations";
 import { articleQuery, getArticle } from "@/lib/api/queries";
 import type { ArticleUpdate } from "@/lib/api/schema";
 import { editHref, hrefWith, parseConditions } from "@/lib/conditions";
-import { type Draft, draftOf, EMPTY_DRAFT, isSame, toUpdate, type Written } from "@/lib/draft";
+import {
+  type Draft,
+  draftOf,
+  EMPTY_DRAFT,
+  isChanged,
+  isSame,
+  toUpdate,
+  type Written,
+} from "@/lib/draft";
 import { clashesIn, type Edited, merge, rewrite, settle } from "@/lib/merge";
 import { Answer, useAnswer } from "../answer";
 import { Button, BUTTON_CLASSES, LOOK_CLASSES } from "../button";
@@ -55,8 +63,7 @@ function Editor({ id }: { id: number }) {
   const article = edited?.base.article;
   const draft = edited?.draft ?? EMPTY_DRAFT;
   const clashes = edited ? clashesIn(edited) : [];
-  // 前後に付けた空白のように、保存しても残らない違いは、変更とみなさない
-  const changed = article !== undefined && !!toUpdate(draft, { article, unsettled: [] });
+  const changed = article !== undefined && isChanged(draft, article);
   // ぶつかったところを選び終えたら、その場で保存できるようにする。断られたら、理由の近くのボタンで保存し直す
   const [chosen, setChosen] = useState(false);
   // まだ残っていれば、手で直し終えることもある。そこで枠を出すと、書いている欄から現在地を奪う
