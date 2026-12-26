@@ -55,7 +55,7 @@ const optionsFor = (language: string): Options => ({
         aria-label="表"
         lang="ja"
         tabIndex={0}
-        className="overflow-x-auto scroll-hint"
+        className="overflow-x-auto scroll-hint-ground"
       >
         <table lang={language}>{children}</table>
       </div>

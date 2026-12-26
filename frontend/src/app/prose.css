@@ -186,12 +186,16 @@
   }
 }
 
-/* 横に続きがあるときだけ、その側の端を暗くする。端まで送ると、中身と一緒に動く面が隠す */
-@utility scroll-hint {
-  --shade: color-mix(in oklab, var(--color-ink) 22%, transparent);
+/*
+ * 横に続きがあるときだけ、その側の端に影を付ける。端まで送ると、中身と一緒に動く面が隠す。
+ * `scroll-hint-ground` のように、下の面の色を付けて呼ぶ。影は、文字の色を薄めて作る。
+ */
+@utility scroll-hint-* {
+  --surface: --value(--color-*);
+  --shade: color-mix(in oklab, currentcolor 22%, transparent);
   background:
-    linear-gradient(to right, var(--color-ground) 50%, transparent) left / 2.5rem 100% local,
-    linear-gradient(to left, var(--color-ground) 50%, transparent) right / 2.5rem 100% local,
+    linear-gradient(to right, var(--surface) 50%, transparent) left / 2.5rem 100% local,
+    linear-gradient(to left, var(--surface) 50%, transparent) right / 2.5rem 100% local,
     linear-gradient(to right, var(--shade), transparent) left / 0.875rem 100%,
     linear-gradient(to left, var(--shade), transparent) right / 0.875rem 100%;
   background-repeat: no-repeat;
