@@ -34,7 +34,7 @@ const clear = async (page: Page, target: Locator) => {
 const walk = async (page: Page, steps: number) => {
   for (let i = 0; i < steps; i++) {
     await page.keyboard.press("Tab");
-    expect(await clear(page, page.locator(":focus"))).toBe(true);
+    await expect.poll(() => clear(page, page.locator(":focus"))).toBe(true);
   }
 };
 /** 本文が届くのを待つ */
@@ -46,6 +46,7 @@ const remove = async (page: Page, path: string) => {
   await start(page).click();
   await choice(page, "削除する").click();
   await expect(undo(page)).toBeVisible();
+  await expect(overview(page)).toBeVisible(); // 狭い画面では、一覧に戻るまで隠れている
 };
 
 /** 元に戻せないことを伝える、長いお知らせに替える */
