@@ -16,7 +16,7 @@ describe("API への受け渡し", () => {
     );
     const request = new Request("http://localhost:3000/api/v1/articles?a=%E8%AA%9E", {
       method: "POST",
-      headers: { "content-type": "application/json", cookie: "theme=dark" },
+      headers: { "content-type": "application/json", "idempotency-key": "a", cookie: "theme=dark" },
       body: '{"title":"題名"}',
     });
 
@@ -27,6 +27,7 @@ describe("API への受け渡し", () => {
     expect(init).toMatchObject({ method: "POST", body: '{"title":"題名"}' });
     expect(Object.fromEntries(init?.headers as Headers)).toEqual({
       "content-type": "application/json",
+      "idempotency-key": "a",
     });
     expect(response.status).toBe(201);
     expect(response.headers.get("location")).toBe("/api/v1/articles/1");

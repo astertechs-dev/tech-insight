@@ -1,8 +1,9 @@
 """記事の API。"""
 
 from typing import Annotated
+from uuid import UUID
 
-from fastapi import APIRouter, Path, Query, Request, Response
+from fastapi import APIRouter, Header, Path, Query, Request, Response
 
 from techinsight.articles import queries, service
 from techinsight.articles.schemas import (
@@ -26,6 +27,13 @@ router = APIRouter(
 )
 
 ArticleId = Annotated[int, Path(ge=1, lt=2**63, description="記事の番号")]
+PostKey = Annotated[
+    UUID | None,
+    Header(
+        alias="Idempotency-Key",
+        description="投稿ごとに作る UUID。同じ番号と内容で送り直しても、記事は増えない",
+    ),
+]
 
 NOT_FOUND = describe({404: "記事がない"})
 CONFLICT = describe({409: "読んだ後に、記事が更新されている"})
@@ -43,8 +51,9 @@ def create_article(
     given: ArticleInput,
     request: Request,
     response: Response,
+    key: PostKey = None,
 ) -> ArticleDetail:
-    article = service.create_article(session, embedder, given)
+    article = service.create_article(session, embedder, given, key)
     response.headers["Location"] = request.app.url_path_for("get_article", article_id=article.id)
     return article
 

@@ -84,13 +84,14 @@ def test_answer_never_contains_what_someone_else_saved(
     assert (saved["title"], saved["version"]) == (GIVEN["title"], 2)
 
 
-def test_requires_the_version(client: TestClient, url: str) -> None:
-    given = {name: value for name, value in GIVEN.items() if name != "version"}
-
-    response = client.put(url, json=given)
+def test_requires_every_field_and_the_version(client: TestClient, url: str) -> None:
+    """投稿では省ける公開日時も、省くと、書き換えた日時に変わってしまう。"""
+    response = client.put(url, json={})
 
     assert response.status_code == 422
-    assert response.json()["errors"] == [{"field": "version", "message": "入力してください"}]
+    assert response.json()["errors"] == [
+        {"field": field, "message": "入力してください"} for field in GIVEN
+    ]
 
 
 def test_missing_article_is_explained(client: TestClient) -> None:

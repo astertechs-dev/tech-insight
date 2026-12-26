@@ -1,6 +1,6 @@
 """記事の API の入力と出力の形。"""
 
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -24,13 +24,20 @@ class ArticleInput(BaseModel):
     author: Author
     category: Annotated[CategoryName, Field(description="登録されているカテゴリの名前")]
     published_at: Annotated[
-        PublishedAt, Field(description="タイムゾーンがなければ、日本時間とみなす")
+        PublishedAt,
+        Field(
+            default_factory=lambda: datetime.now(UTC),
+            description="省くと、投稿したときになる。タイムゾーンがなければ、日本時間とみなす",
+        ),
     ]
 
 
 class ArticleUpdate(ArticleInput):
     """書き換えた後の内容。変えない項目も、すべて送る。"""
 
+    published_at: Annotated[
+        PublishedAt, Field(description="タイムゾーンがなければ、日本時間とみなす")
+    ]
     version: Version
 
 

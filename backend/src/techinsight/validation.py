@@ -21,6 +21,7 @@ _EXPLANATIONS = {
     "less_than_equal": "{le} 以下の数にしてください",
     "literal_error": "{expected} のどれかにしてください",
     "extra_forbidden": "この名前の項目はありません",
+    "uuid_parsing": "UUID を入力してください",
     "json_invalid": "JSON として読めません",
     "model_attributes_type": "項目と値の組で送ってください",
 }

@@ -8,7 +8,7 @@ import {
   draftOf,
   DraftStore,
   EMPTY_DRAFT,
-  toInput,
+  newPostKey,
   toUpdate,
   UNREAD,
 } from "./draft";
@@ -25,6 +25,10 @@ const BASE: Base = {
   article: { ...DRAFT, title: "ほかの人の題名", version: 3 },
   unsettled: [{ field: "title", mine: { start: 0, end: 1 }, theirs: { start: 0, end: 1 } }],
   sent: DRAFT,
+};
+const POST = {
+  key: "8e03978e-40d5-43e8-bc93-6894a57f9324",
+  sent: [DRAFT, { ...DRAFT, published_at: undefined }],
 };
 const REFUSED = { type: "/problems/invalid-input", title: "だめです", detail: "", errors: [] };
 
@@ -103,6 +107,19 @@ describe("書きかけを残す", () => {
     await vi.waitFor(() => expect(store.read().written).toBeUndefined());
   });
 
+  it("ほかのタブで書き換えたら、この画面で断られた理由は、もう伝えない", async () => {
+    const { store } = open();
+    await store.publish(DRAFT, () => Promise.reject(new ApiError(REFUSED)));
+    expect(store.read().refusal).toBeDefined();
+
+    new DraftStore("new").write(written({ author: "Mori" })); // ほかのタブで公開すると、著者だけが残る
+    notifyFromOtherTab();
+    expect(store.read()).toMatchObject({
+      written: written({ author: "Mori" }),
+      refusal: undefined,
+    });
+  });
+
   it("画面が、変わったことを受け取れるようになるまでは、映す画面がないと答える", () => {
     const store = new DraftStore("new");
     const before = store.read();
@@ -169,10 +186,11 @@ describe("書きかけを残す", () => {
   );
 
   it("残っていた項目のうち、文字ではないものと、知らないものは捨てる", () => {
-    const kept = { draft: { ...DRAFT, content: null, category: 3, slug: "x" }, base: BASE };
+    const known = { base: BASE, post: POST };
+    const kept = { draft: { ...DRAFT, content: null, category: 3, slug: "x" }, ...known };
     localStorage.setItem("draft:new", JSON.stringify({ written: kept, replaced: kept }));
 
-    const read = { draft: { ...DRAFT, content: "", category: "" }, base: BASE };
+    const read = { draft: { ...DRAFT, content: "", category: "" }, ...known };
     expect(reopened()).toEqual({ ...UNREAD, written: read, replaced: read });
   });
 
@@ -194,6 +212,15 @@ describe("書きかけを残す", () => {
 
     expect(reopened().written).toEqual({ draft: DRAFT, base: undefined });
   });
+
+  it.each([null, "8e03978e", { ...POST, key: 1 }, { key: POST.key }])(
+    "投稿の番号と内容がそろっていなければ、使わない: %j",
+    (post) => {
+      localStorage.setItem("draft:new", JSON.stringify({ written: { draft: DRAFT, post } }));
+
+      expect(reopened().written).toEqual({ draft: DRAFT, post: undefined });
+    },
+  );
 });
 
 describe("公開する", () => {
@@ -260,6 +287,29 @@ describe("公開する", () => {
     expect(reopened()).toEqual({ ...UNREAD, written: merged, replaced });
   });
 
+  it("新しい記事なら、返事がなくても、消したものを元に戻せる", async () => {
+    const { store } = open();
+    store.replace();
+    await store.publish(EMPTY_DRAFT, async (revise) => {
+      revise({ draft: EMPTY_DRAFT, post: POST });
+      throw new ApiError(NO_ANSWER);
+    });
+
+    expect(reopened().replaced).toEqual({ draft: DRAFT });
+  });
+
+  it("送る前に直したものは、返事を待つ間に閉じても残る。置き換える前のものにも戻せる", () => {
+    const { store } = open();
+    store.replace(written({ title: "置き換えた題名" }));
+    const sent = { draft: DRAFT, post: POST };
+    void store.publish(DRAFT, (revise) => {
+      revise(sent);
+      return new Promise(() => {});
+    });
+
+    expect(reopened()).toEqual({ ...UNREAD, written: sent, replaced: { draft: DRAFT } });
+  });
+
   it("返事が届く前に画面を移っていたら、すぐに次の記事を書ける", async () => {
     const { store, leave } = open();
     leave();
@@ -314,17 +364,12 @@ describe("公開する", () => {
   });
 });
 
-describe("toInput", () => {
-  it("選んだ日時は、そのまま送る", () => {
-    expect(toInput(DRAFT)).toEqual(DRAFT);
-  });
+describe("newPostKey", () => {
+  it("呼ぶたびに、違う UUID を作る", () => {
+    const [one, other] = [newPostKey(), newPostKey()];
 
-  it("日時を選んでいなければ、送るときの日時にする", () => {
-    vi.useFakeTimers({ now: new Date("2026-12-24T03:00:00Z") });
-
-    expect(toInput(EMPTY_DRAFT).published_at).toBe("2026-12-24T03:00:00.000Z");
-
-    vi.useRealTimers();
+    expect(one).toMatch(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/);
+    expect(other).not.toBe(one);
   });
 });
 
