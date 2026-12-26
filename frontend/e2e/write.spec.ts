@@ -186,6 +186,39 @@ test("API から返事がなければ理由を伝え、書いたものを残す"
   discard(new URL(page.url()).pathname);
 });
 
+test("公開の返事だけが届かなくても、続けて公開すると、記事は 1 件しかできない", async ({
+  page,
+  request,
+  discard,
+}) => {
+  const name = "返事の届かない人";
+  await page.goto("/articles/new");
+  await title(page).fill("題名");
+  await body(page).fill("本文");
+  await author(page).fill(name);
+  await category(page, "Backend").check();
+  await page.route(
+    "**/api/v1/articles",
+    async (route) => {
+      await route.fetch(); // 記事はできている
+      await route.abort();
+    },
+    { times: 1 },
+  );
+  await body(page).press("ControlOrMeta+Enter");
+  await expect(page.getByRole("main").getByRole("alert")).toContainText(
+    "公開できたか、分かりません",
+  );
+
+  await page.reload(); // 閉じて、開き直しても変わらない
+  await body(page).press("ControlOrMeta+Enter");
+  await expect(heading(page)).toHaveText("題名");
+  const posted = await request.get(`/api/v1/articles?${new URLSearchParams({ author: name })}`);
+  const { items } = await posted.json();
+  for (const { id } of items) discard(`/articles/${id}`);
+  expect(items).toHaveLength(1);
+});
+
 test("返事を待つ間にほかの画面へ移っても、戻ると、その続きから始まる", async ({
   page,
   discard,

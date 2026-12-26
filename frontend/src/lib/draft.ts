@@ -24,7 +24,12 @@ export type Written = {
   draft: Draft;
   /** 公開した記事を編集しているなら、もとにした記事 */
   base?: Base;
+  /** 新しい記事として送り、公開できたか分からないままなら、そのときの番号と日時 */
+  post?: Post;
 };
+
+/** 新しい記事を送るときに付けるもの。同じものを付けて送り直せば、記事は 1 件しかできない */
+export type Post = { key: string; at: string };
 
 /** もとにした記事 */
 export type Base = {
@@ -130,7 +135,7 @@ export class DraftStore {
    * @param sent 公開する内容。断られたら、どの項目を直せばよいのかを示すために、理由と一緒に覚えておく
    * @param send API に送り、公開した記事の番号を答える。断られたら `ApiError` を投げる。
    *   書いた人に決めてもらうことがあって、公開しなかったら、続きを書けるように残すものを答える。
-   *   書いたものを直してから送るときは、その前に `revise` で伝える。断られたら、直したものを残す
+   *   書いたものを直してから送るときは、その前に `revise` で伝える。待つ間に閉じても、断られても、直したものを残す
    * @param next 公開したら、代わりに残すもの
    */
   async publish(
@@ -140,14 +145,21 @@ export class DraftStore {
   ): Promise<boolean> {
     if (this.read().sending) return false;
     const { replaced } = this.read();
-    const before = JSON.stringify(this.load());
+    let before = JSON.stringify(this.load());
     // 返事を待つ間に、ほかのタブで続きを書き始めていたら、消さない
-    const save = (kept: Kept) =>
-      JSON.stringify(this.load()) === before ? this.save(kept) : this.load();
+    const save = (kept: Kept) => {
+      if (JSON.stringify(this.load()) !== before) return this.load();
+      const saved = this.save(kept);
+      before = JSON.stringify(this.load());
+      return saved;
+    };
     let revised: Written | undefined;
     this.update({ sending: true });
     try {
-      const answer = await send((written) => (revised = written));
+      const answer = await send((written) => {
+        revised = written;
+        save({ written, replaced });
+      });
       if (typeof answer !== "number") {
         const kept = save({ written: answer, replaced });
         this.update({ ...kept, sending: false, refusal: undefined });
@@ -157,9 +169,9 @@ export class DraftStore {
       this.update({ published: answer });
       return true;
     } catch (error) {
-      // 返事がなければ、前の内容には戻せないようにする。戻すと、何を送ったのかが分からなくなる
-      const undo = isUnanswered(error as ApiError) ? undefined : replaced;
-      const kept = revised && save({ written: revised, replaced: undo });
+      // 保存の返事がなければ、前の内容には戻せないようにする。戻すと、何を送ったのかが分からなくなる
+      const unsure = revised?.base?.sent && isUnanswered(error as ApiError);
+      const kept = revised && save({ written: revised, replaced: unsure ? undefined : replaced });
       const refusal = { sent: revised?.draft ?? sent, reason: (error as ApiError).reason };
       this.update({ ...kept, sending: false, refusal });
       return false;
@@ -219,7 +231,12 @@ type Stored<T> = { [part in keyof T]?: unknown } | null | undefined;
 function toWritten(value: Stored<Written>): Written | undefined {
   if (!value?.draft) return undefined;
   const base = value.base as Stored<Base>;
-  return { draft: toDraft(value.draft), base: isBase(base) ? base : undefined };
+  const post = value.post as Stored<Post>;
+  return {
+    draft: toDraft(value.draft),
+    base: isBase(base) ? base : undefined,
+    post: isPost(post) ? post : undefined,
+  };
 }
 
 /** 知らない項目や、文字ではない値は、書かれていないものとする。 */
@@ -248,15 +265,28 @@ function isBase(base: Stored<Base>): base is Base {
   );
 }
 
+const isPost = (post: Stored<Post>): post is Post =>
+  typeof post?.key === "string" && typeof post.at === "string";
+
 const hasFields = (draft: Stored<Draft>) =>
   FIELDS.every((field) => typeof draft?.[field] === "string");
 
 const isLines = (lines: Stored<Lines>) =>
   Number.isInteger(lines?.start) && Number.isInteger(lines?.end);
 
-/** 新しい記事を、API に送る形にする。 */
-export function toInput({ published_at, ...draft }: Draft): ArticleInput {
-  return { ...draft, published_at: published_at ?? new Date().toISOString() };
+/** 新しい記事を、API に送る形にする。日時を選んでいなければ、はじめに送ったときの日時にする。 */
+export function toInput({ published_at, ...draft }: Draft, { at }: Post): ArticleInput {
+  return { ...draft, published_at: published_at ?? at };
+}
+
+/** 新しい記事をはじめて送るときに付ける、番号と日時を決める。 */
+export function newPost(): Post {
+  // `crypto.randomUUID` は、HTTPS か localhost で開いたときにしか使えない
+  const digits = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
+  const key = digits.replace(/^(.{8})(.{4})(.{4})(.{4})/, "$1-$2-$3-$4-");
+  return { key, at: new Date().toISOString() };
 }
 
 /** 公開した記事を、欄に入れる形にする。 */

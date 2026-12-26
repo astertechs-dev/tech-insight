@@ -23,16 +23,21 @@ const CHOICES = {
 const WRITTEN = { title: "題名", content: "本文", author: "Mori", category: "Backend" };
 
 const post = vi.fn<(input: ArticleInput) => Response | Promise<Response>>();
+/** 投稿に付いていた番号。送った順 */
+let keys: (string | null)[];
 const getChoices = vi.fn<() => Response>();
 
 beforeEach(() => {
   localStorage.clear();
   router.replace.mockClear();
+  keys = [];
   post.mockReset().mockImplementation((input) => Response.json({ id: 7, ...input }));
   getChoices.mockReset().mockImplementation(() => Response.json(CHOICES));
-  vi.stubGlobal("fetch", async (request: Request) =>
-    request.method === "POST" ? post(await request.json()) : getChoices(),
-  );
+  vi.stubGlobal("fetch", async (request: Request) => {
+    if (request.method !== "POST") return getChoices();
+    keys.push(request.headers.get("idempotency-key"));
+    return post(await request.json());
+  });
 });
 
 afterEach(() => onlineManager.setOnline(true));
@@ -221,6 +226,39 @@ describe("NewArticle", () => {
     expect(reason).toHaveTextContent("公開できたか、分かりません");
     expect(reason).toHaveTextContent("ネットワークにつながっていません。");
     expect(body()).toHaveValue("本文");
+  });
+
+  it("返事がないまま閉じても、届かなくても、同じものとして送り直す。書き直したら、別のものとして送る", async () => {
+    post.mockReturnValueOnce(new Promise(() => {})).mockRejectedValue(new TypeError());
+    const { user, unmount } = open(WRITTEN);
+    await user.click(publish());
+    unmount();
+
+    renderInApp(<NewArticle />);
+    await user.click(publish());
+    await screen.findByText(/そのまま、もう一度公開してください。/);
+    await user.click(publish());
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(3));
+    const [first, ...others] = post.mock.calls;
+    expect(others).toEqual([first, first]); // 公開した日時も、はじめに送ったときのまま
+    expect(new Set(keys).size).toBe(1);
+
+    await waitFor(() => expect(title()).toBeEnabled());
+    await user.type(title(), "を直す");
+    await user.click(publish());
+    await waitFor(() => expect(keys).toHaveLength(4));
+    expect(keys[3]).not.toBe(keys[0]);
+  });
+
+  it("断られたら、公開されていないので、次は別のものとして送る", async () => {
+    post.mockImplementation(() => refuse({ title: "入力してください" }));
+    const { user } = open(WRITTEN);
+    await user.click(publish());
+    await waitFor(() => expect(title()).toBeInvalid());
+
+    await user.click(publish());
+    await waitFor(() => expect(keys).toHaveLength(2));
+    expect(keys[1]).not.toBe(keys[0]);
   });
 
   it("すべて消すと、前に断られた理由も消える", async () => {

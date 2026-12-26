@@ -4,10 +4,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { isNotFound } from "@/lib/api/error";
+import { type ApiError, isNotFound, isUnanswered } from "@/lib/api/error";
 import { postArticle } from "@/lib/api/mutations";
 import { LIST_PATH } from "@/lib/conditions";
-import { EMPTY_DRAFT, toInput } from "@/lib/draft";
+import { EMPTY_DRAFT, newPost, toInput } from "@/lib/draft";
 import { Button, BUTTON_CLASSES, LOOK_CLASSES } from "../button";
 import { useDraft } from "../draft-provider";
 import { Main } from "../main";
@@ -36,13 +36,19 @@ export function NewArticle({ deleted }: NewArticleProps) {
   }, [published, router]);
 
   async function publish() {
+    // 前に送ったものに返事がなく、書き直してもいなければ、同じものとして送り直す
+    const post = written?.post ?? newPost();
     // 続けて書く人のために、著者の名前だけを残す
     const next = deleted ? undefined : { draft: { ...EMPTY_DRAFT, author: draft.author } };
     const done = await store.publish(
       draft,
-      async () => {
+      async (revise) => {
+        revise({ ...written, draft, post });
         try {
-          return (await postArticle(toInput(draft))).id;
+          return (await postArticle(toInput(draft, post), post.key)).id;
+        } catch (error) {
+          if (!isUnanswered(error as ApiError)) revise({ ...written, draft, post: undefined });
+          throw error;
         } finally {
           // 返事が届かなくても、公開できていることがある
           void client.invalidateQueries();

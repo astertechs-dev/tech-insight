@@ -2,14 +2,19 @@ import { callApi } from "./client";
 import { ApiError, isUnanswered } from "./error";
 import type { ArticleInput, ArticleUpdate } from "./schema";
 
-/** 記事を公開し、番号の付いた記事を受け取る。 */
-export function postArticle(input: ArticleInput) {
-  // 続けて試すと 2 件になるので、公開できていないかを、先に確かめてもらう
+/**
+ * 記事を公開し、公開した記事を受け取る。
+ *
+ * @param key 投稿の番号。返事が届かなくても、同じ番号と内容で送り直せば、記事は 1 件しかできない
+ */
+export function postArticle(input: ArticleInput, key: string) {
   return orUnsure(
-    callApi((api) => api.POST("/api/v1/articles", { body: input })),
+    callApi((api) =>
+      api.POST("/api/v1/articles", { params: { header: { "Idempotency-Key": key } }, body: input }),
+    ),
     {
       title: "公開できたか、分かりません",
-      next: "一覧に見当たらなければ、もう一度公開してください。",
+      next: "そのまま、もう一度公開してください。公開できていたときも、同じ記事が 2 つになることはありません。",
     },
   );
 }
