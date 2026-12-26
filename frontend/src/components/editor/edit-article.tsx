@@ -1,7 +1,6 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { type ApiError, isConflict, isNotFound, isUnanswered } from "@/lib/api/error";
@@ -18,6 +17,7 @@ import { KeepPlace } from "../keep-place";
 import { Main } from "../main";
 import { useNotify } from "../notice-provider";
 import { PageTitle } from "../page-title";
+import { ScreenLink } from "../screen-link";
 import { ArticleForm } from "./article-form";
 import { Clashes } from "./clashes";
 import { EditorHead } from "./editor-head";
@@ -166,9 +166,9 @@ function Editor({ id }: { id: number }) {
             </Button>
           )
         )}
-        <Link href={back} className={`${BUTTON_CLASSES} ${LOOK_CLASSES.plain} px-3.5`}>
+        <ScreenLink href={back} className={`${BUTTON_CLASSES} ${LOOK_CLASSES.plain} px-3.5`}>
           記事に戻る
-        </Link>
+        </ScreenLink>
       </EditorHead>
       <KeepPlace to={heading}>
         {clashes.length > 0 && (

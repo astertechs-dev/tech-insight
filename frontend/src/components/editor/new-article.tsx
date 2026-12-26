@@ -1,7 +1,6 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { type ApiError, isInvalid, isNotFound, isUnanswered } from "@/lib/api/error";
@@ -13,6 +12,7 @@ import { useDraft } from "../draft-provider";
 import { Main } from "../main";
 import { useNotify } from "../notice-provider";
 import { PageTitle } from "../page-title";
+import { ScreenLink } from "../screen-link";
 import { ArticleForm } from "./article-form";
 import { EditorHead } from "./editor-head";
 import { Stopped } from "./stopped";
@@ -105,9 +105,9 @@ export function NewArticle({ deleted }: NewArticleProps) {
               </Button>
             )
           ))}
-        <Link href={LIST_PATH} className={`${BUTTON_CLASSES} ${LOOK_CLASSES.plain} px-3.5`}>
+        <ScreenLink href={LIST_PATH} className={`${BUTTON_CLASSES} ${LOOK_CLASSES.plain} px-3.5`}>
           一覧に戻る
-        </Link>
+        </ScreenLink>
       </EditorHead>
       {deleted && (
         <Stopped
