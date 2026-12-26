@@ -104,17 +104,7 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
     try {
       await deleteArticle(id, version);
     } catch (error) {
-      if (!isNotFound(error as ApiError)) {
-        setSending(false);
-        void client.invalidateQueries(); // ほかの人が更新しているか、消えていることもある
-        if (dialog.current?.open) setFailure(error as ApiError);
-        else
-          notify("記事を削除できませんでした。", {
-            href: hrefWith(conditions, { article: id }),
-            name: "記事を開く",
-          });
-        return;
-      }
+      if (!isNotFound(error as ApiError)) return report(error as ApiError);
       notice = "この記事は、すでに削除されています";
     }
 
@@ -132,6 +122,20 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
     }
   }
 
+  /** 消せなかったことを、枠の中で伝える。枠が閉じていれば、お知らせで伝える。 */
+  function report(failure: ApiError) {
+    setSending(false);
+    void client.invalidateQueries(); // ほかの人が更新しているか、消えていることもある
+    if (dialog.current?.open) return setFailure(failure);
+
+    const unsure = isUnanswered(failure);
+    if (unsure) askAgain();
+    notify(unsure ? `${failure.message}。` : "記事を削除できませんでした。", {
+      href: hrefWith(conditions, { article: article.id }),
+      name: "記事を開く",
+    });
+  }
+
   return (
     <>
       <button
@@ -139,7 +143,7 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
         onClick={open}
         className="min-h-control underline-offset-3 hover:underline"
       >
-        この記事を削除
+        {sending ? "削除しています…" : "この記事を削除"}
       </button>
       <dialog
         ref={dialog}
