@@ -285,10 +285,6 @@
   /* 今は押せないもの。現在地を失わないように、選べるままにしてある。色は `Button` で決める */
   [aria-disabled="true"] {
     cursor: default;
-
-    @media (forced-colors: active) {
-      color: GrayText;
-    }
   }
 
   /* 後ろの画面を暗くして、押せないことを示す。古いブラウザーでは、ここに上の色を使えないので、直接書く */
@@ -322,4 +318,14 @@
 /* 並べ替えて見せるときに、Tab キーと読み上げの順を、見た目に合わせる。対応していないブラウザーでは、HTML の順になる */
 @utility reading-visual {
   reading-flow: flex-visual;
+}
+
+/*
+ * OS で高コントラストにしていると、部品で決めた色は使われず、押せないものも、押せるものと同じ色になる。
+ * `Button` の色より優先するように、`@layer` の外に置く。
+ */
+@media (forced-colors: active) {
+  [aria-disabled="true"] {
+    color: GrayText;
+  }
 }
