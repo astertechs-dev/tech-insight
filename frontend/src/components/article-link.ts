@@ -1,8 +1,8 @@
 import { type Conditions, hrefWith } from "@/lib/conditions";
 
-/** 一覧の 1 行。`ROW_LINK_CLASSES` のリンクが広がるので、どこを押しても記事が開く */
+/** 一覧の 1 行。`ROW_LINK_CLASSES` のリンクが広がるので、どこを押しても記事が開く。横に開いている記事の行には、色を付ける */
 export const ROW_CLASSES =
-  "group relative isolate before:absolute before:inset-0 before:-z-10 hover:before:bg-hover active:before:bg-hover data-open:before:bg-opened forced-colors:data-open:border";
+  "group relative isolate before:absolute before:inset-0 before:-z-10 hover:before:bg-hover active:before:bg-hover beside:data-open:before:bg-opened beside:forced-colors:data-open:border";
 
 /** `ROW_CLASSES` の行に置くリンク。行全体に広がる */
 export const ROW_LINK_CLASSES =

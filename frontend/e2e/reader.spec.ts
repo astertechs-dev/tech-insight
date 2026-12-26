@@ -1,4 +1,4 @@
-import { expect } from "@playwright/test";
+import { expect, type Locator } from "@playwright/test";
 import { expectAccessible } from "./accessibility";
 import {
   back,
@@ -259,10 +259,13 @@ test("キーボードだけで、一覧を飛ばして記事へ移り、次の�
 
 test.describe("横に並べられない画面", () => {
   test.use({ viewport: { width: 390, height: 844 } });
+  const color = (row: Locator) =>
+    row.evaluate((link) => getComputedStyle(link.closest("li")!, "::before").backgroundColor);
 
   test("記事を開いている間は一覧を隠し、戻ると元の行に戻る", async ({ page }) => {
     await page.goto("/articles");
     await expect(reader(page)).toBeHidden(); // 選ぶまでは、一覧だけを見せる
+    expect(await color(rows(page).first())).toBe(await color(rows(page).nth(1)));
     const row = rows(page).nth(5);
     await row.evaluate((link) => link.scrollIntoView()); // 行の上の端は、画面からはみ出す
     const [name, height] = [await row.textContent(), await top(row)];
