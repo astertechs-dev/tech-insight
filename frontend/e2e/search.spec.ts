@@ -181,6 +181,8 @@ test("近い記事がなければ、質問の例か、キーワードで探し�
   answer.resolve();
   await expect(page.getByRole("heading", { name: "この語を含む記事はありません" })).toBeVisible();
   await expect(page.getByRole("list", { name: "キーワードの例" })).toBeVisible();
+  // 押したリンクはなくなるので、答えから続けて操作できるようにする
+  await expect(page.getByRole("group", { name: "結果と絞り込み" })).toBeFocused();
 });
 
 test("質問を残したまま、絞り込みと解除ができる", async ({ page }) => {

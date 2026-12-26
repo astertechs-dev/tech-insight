@@ -37,10 +37,12 @@ function isSeparated({ q = "" }: Conditions): boolean {
 type VerdictProps = {
   articles: Ranking | Matches;
   conditions: Conditions;
+  /** 案内のリンクで探し直したあとに呼ぶ。押したリンクは、次の答えではなくなる */
+  onAsk: () => void;
 };
 
 /** 探した結果の答え。並べた記事よりも先に見せる。 */
-export function Verdict({ articles, conditions }: VerdictProps) {
+export function Verdict({ articles, conditions, onAsk }: VerdictProps) {
   const ranked = articles.kind === "ranking";
   const topics = ranked ? topicCountOf(articles) : 0;
   // 件数だけを太くする
@@ -60,9 +62,9 @@ export function Verdict({ articles, conditions }: VerdictProps) {
         </h2>
         <p className="mt-1 text-ui text-ink-faint empty:hidden">
           {ranked ? (
-            <RankingHint articles={articles} conditions={conditions} />
+            <RankingHint articles={articles} conditions={conditions} onAsk={onAsk} />
           ) : (
-            <MatchesHint articles={articles} conditions={conditions} />
+            <MatchesHint articles={articles} conditions={conditions} onAsk={onAsk} />
           )}
         </p>
       </div>
@@ -79,7 +81,7 @@ function topicCountOf(ranking: Ranking): number {
   return topics.every(({ name }) => name !== undefined) ? topics.length : 0;
 }
 
-type HintProps<T> = { articles: T; conditions: Conditions };
+type HintProps<T> = VerdictProps & { articles: T };
 
 /** 質問に近い記事が、絞り込みを外しても、1 件もないか。準備中の記事があるうちは、決められない */
 export function nothingLike({ near, pending }: Ranking): boolean {
@@ -87,12 +89,14 @@ export function nothingLike({ near, pending }: Ranking): boolean {
 }
 
 /** 答えのあとに、次に何をすればよいかを伝える。 */
-function RankingHint({ articles, conditions }: HintProps<Ranking>) {
+function RankingHint({ articles, conditions, onAsk }: HintProps<Ranking>) {
   const { near, pending } = articles;
   const otherWays = (
     <>
       言い回しを変えるか、
-      <WayLink href={askHref(conditions, { mode: "keyword", page: 1 })}>キーワードで探す</WayLink>
+      <WayLink href={askHref(conditions, { mode: "keyword", page: 1 })} onAsk={onAsk}>
+        キーワードで探す
+      </WayLink>
       と、見つかることがあります。
     </>
   );
@@ -104,7 +108,7 @@ function RankingHint({ articles, conditions }: HintProps<Ranking>) {
       )}
       {near.count === 0 && near.threshold !== null && (
         <span className="mr-2">
-          <WithoutFilters conditions={conditions} />
+          <WithoutFilters conditions={conditions} onAsk={onAsk} />
         </span>
       )}
       {pending > 0 &&
@@ -113,11 +117,13 @@ function RankingHint({ articles, conditions }: HintProps<Ranking>) {
   );
 }
 
-function MatchesHint({ articles, conditions }: HintProps<Matches>) {
+function MatchesHint({ articles, conditions, onAsk }: HintProps<Matches>) {
   if (articles.total > 0) return "題名に含む記事を先に、それぞれ新しい順に並べています。";
 
   const semantic = (
-    <WayLink href={askHref(conditions, { mode: "semantic", page: 1 })}>意味で探す</WayLink>
+    <WayLink href={askHref(conditions, { mode: "semantic", page: 1 })} onAsk={onAsk}>
+      意味で探す
+    </WayLink>
   );
   return (
     <>
@@ -128,7 +134,7 @@ function MatchesHint({ articles, conditions }: HintProps<Matches>) {
       )}
       {chosenFilters(articles.conditions).length > 0 ? (
         <>
-          <WithoutFilters conditions={conditions} />
+          <WithoutFilters conditions={conditions} onAsk={onAsk} />
           か、{semantic}と、見つかることがあります。
         </>
       ) : (
@@ -138,18 +144,22 @@ function MatchesHint({ articles, conditions }: HintProps<Matches>) {
   );
 }
 
-function WithoutFilters({ conditions }: { conditions: Conditions }) {
+function WithoutFilters({ conditions, onAsk }: Omit<VerdictProps, "articles">) {
   return (
-    <WayLink href={askHref(conditions, { ...NO_FILTERS, page: 1 })}>絞り込みをすべて外す</WayLink>
+    <WayLink href={askHref(conditions, { ...NO_FILTERS, page: 1 })} onAsk={onAsk}>
+      絞り込みをすべて外す
+    </WayLink>
   );
 }
 
 /** 答えの文の中から、ほかの探し方に移るリンク。 */
-function WayLink(props: { href: string; children: string }) {
+function WayLink({ onAsk, ...props }: { href: string; onAsk: () => void; children: string }) {
   return (
     <SwitchLink
-      // 移った先の答えでは、元の探し方に戻るリンクが、同じ場所に来る
-      onClick={ignoreSecondClick}
+      onClick={() => {
+        ignoreSecondClick(); // 移った先の答えでは、元の探し方に戻るリンクが、同じ場所に来る
+        onAsk();
+      }}
       className="font-bold text-ink underline underline-offset-3"
       {...props}
     />

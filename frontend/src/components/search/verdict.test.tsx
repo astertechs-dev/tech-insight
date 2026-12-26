@@ -1,23 +1,27 @@
 import { cleanup, fireEvent, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Matches, Ranking } from "@/lib/api/queries";
 import { parseConditions } from "@/lib/conditions";
 import { renderInApp } from "@/test/render";
 import { keywordResults, semanticResults } from "@/test/search-results";
 import { Verdict } from "./verdict";
 
-afterEach(() => window.history.replaceState(null, "", "/"));
+const onAsk = vi.fn<() => void>();
+afterEach(() => {
+  window.history.replaceState(null, "", "/");
+  onAsk.mockClear();
+});
 
 function renderVerdict(results: Parameters<typeof semanticResults>[0], params = {}) {
   const conditions = parseConditions({ q: "止めたくない", ...params });
   const ranking: Ranking = { kind: "ranking", conditions, ...semanticResults(results) };
-  renderInApp(<Verdict articles={ranking} conditions={conditions} />);
+  renderInApp(<Verdict articles={ranking} conditions={conditions} onAsk={onAsk} />);
 }
 
 function renderMatches(q: string, total: number, params = {}) {
   const conditions = parseConditions({ q, mode: "keyword", ...params });
   const matches: Matches = { kind: "matches", conditions, ...keywordResults({ total }) };
-  renderInApp(<Verdict articles={matches} conditions={conditions} />);
+  renderInApp(<Verdict articles={matches} conditions={conditions} onAsk={onAsk} />);
   return screen.getByRole("heading").textContent;
 }
 
@@ -160,11 +164,17 @@ describe("Verdict", () => {
       );
     });
 
+    it.each(["絞り込みをすべて外す", "意味で探す"])("「%s」を押したら、知らせる", (name) => {
+      renderMatches("Redis", 0, { category: "Frontend" });
+      fireEvent.click(screen.getByRole("link", { name }));
+      expect(onAsk).toHaveBeenCalledOnce();
+    });
+
     it("絞り込みを外して次の答えを待つ間も、見えている答えに合う案内を残す", () => {
       const without = parseConditions({ q: "Redis", mode: "keyword" });
       const conditions = { ...without, category: "Frontend" };
       const matches: Matches = { kind: "matches", conditions, ...keywordResults({}) };
-      renderInApp(<Verdict articles={matches} conditions={without} />);
+      renderInApp(<Verdict articles={matches} conditions={without} onAsk={onAsk} />);
 
       expect(screen.getByRole("heading")).toHaveTextContent(/^この絞り込みの中に/);
       expect(screen.getByRole("link", { name: "絞り込みをすべて外す" })).toBeVisible();
