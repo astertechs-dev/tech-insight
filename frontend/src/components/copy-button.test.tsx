@@ -13,10 +13,11 @@ test("コピーできたことを、しばらくの間だけ伝える", async ()
 
   await user.click(button());
 
+  // コピーは押した後に終わるので、結果が出るまで待つ
+  expect(await screen.findByText("コードをコピーしました")).toHaveAttribute("aria-live", "polite");
   expect(await navigator.clipboard.readText()).toBe("npm test");
-  expect(screen.getByText("コードをコピーしました")).toHaveAttribute("aria-live", "polite");
 
-  act(() => vi.advanceTimersByTime(2_000));
+  await act(() => vi.advanceTimersByTimeAsync(2_000));
   expect(screen.queryByText("コードをコピーしました")).toBeNull();
 });
 
@@ -27,6 +28,6 @@ test("コピーできなければ、できなかったと伝える", async () =>
 
   await user.click(button());
 
-  expect(screen.getByText("コードをコピーできませんでした")).toBeVisible();
+  expect(await screen.findByText("コードをコピーできませんでした")).toBeVisible();
   expect(button()).toBeEnabled();
 });
