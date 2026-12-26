@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { type Draft, EMPTY_DRAFT, type Refusal } from "@/lib/draft";
+import { flushSync } from "react-dom";
+import type { Reason } from "@/lib/api/error";
+import { type Draft, EMPTY_DRAFT, FIELDS, type Refusal } from "@/lib/draft";
+import { tooLong } from "@/lib/limits";
 import { useModifierKey } from "@/lib/modifier-key";
 import { Button } from "../button";
 import { Failure } from "../failure";
@@ -7,6 +10,7 @@ import { AuthorField } from "./author-field";
 import { BodyField, type Side } from "./body-field";
 import { CategoryField } from "./category-field";
 import { DateField } from "./date-field";
+import { Mistakes } from "./mistakes";
 import { TitleField } from "./title-field";
 
 /**
@@ -33,20 +37,23 @@ type ArticleFormProps = {
   ready: boolean;
   onChange: (changes: Partial<Draft>) => void;
   refusal: Refusal | undefined;
+  /** 公開できたか分からないままなら、次にすること。断られた理由の代わりに見せる */
+  unsure?: Pick<Reason, "title" | "detail">;
   /** 送っている間は、書き換えられない */
   sending: boolean;
-  /** 上に、同じことをする目立つボタンがあるか。あれば、こちらは控えめにする */
+  /** 送るボタンを控えめにするか。上に同じことをする目立つボタンがあるときと、送るものがないときに使う */
   secondary?: boolean;
   onSubmit: () => void;
 };
 
-/** 記事の項目を書く欄。間違いは、API が返した理由を、その項目のすぐ下に出す。 */
+/** 記事の項目を書く欄。間違いは、API が返した理由を、その項目のすぐ下に出す。長すぎるものは、送る前に伝える。 */
 export function ArticleForm({
   action,
   draft,
   ready,
   onChange,
   refusal,
+  unsure,
   sending,
   secondary,
   onSubmit,
@@ -59,12 +66,21 @@ export function ArticleForm({
   const [side, setSide] = useState<Side>("source");
   const locked = !ready || sending;
 
-  /** 直してほしいこと。その項目を書き換えたら、出すのをやめる */
+  /** 直してほしいこと。API が断った理由は、その項目を書き換えたら、出すのをやめる */
   function mistakeIn(field: keyof Draft): string | undefined {
-    if (!refusal || draft[field] !== refusal.sent[field]) return undefined;
+    const problem = tooLong(field, draft[field]);
+    if (problem || !refusal || draft[field] !== refusal.sent[field]) return problem;
     return refusal.reason.errors.find((error) => error.field === field)?.message;
   }
+
+  /** 項目の欄へ移る。本文は、狭い画面では隠れていることがあるので、先に見せる。 */
+  function visit(field: keyof Draft) {
+    if (field === "content") flushSync(() => setSide("source"));
+    form.current!.querySelector<HTMLElement>(`[name="${field}"]`)?.focus();
+  }
+
   const general = refusal?.reason.errors.every(({ field }) => !(field in EMPTY_DRAFT));
+  const failure = unsure ?? (general ? refusal!.reason : undefined);
 
   // 本文に間違いがあれば、直せるように、書く側を見せる
   const [answered, setAnswered] = useState(refusal);
@@ -95,7 +111,7 @@ export function ArticleForm({
   return (
     <form
       ref={form}
-      noValidate // 決まりは API だけに置く
+      noValidate // 間違いは、ブラウザーの吹き出しではなく、欄のそばで伝える
       autoComplete="off"
       onSubmit={(event) => {
         event.preventDefault();
@@ -146,8 +162,9 @@ export function ArticleForm({
               error={mistakeIn("published_at")}
             />
           </fieldset>
-          {general && <Failure reason={refusal!.reason} />}
+          {failure && <Failure reason={failure} />}
           <div className="grid gap-2 @3xl:min-w-50 @3xl:justify-self-end @editor:justify-self-stretch">
+            <Mistakes fields={FIELDS.filter(mistakeIn)} onVisit={visit} />
             <Button
               type="submit"
               look={secondary ? "plain" : "primary"}

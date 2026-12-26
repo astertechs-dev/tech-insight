@@ -13,8 +13,10 @@ type WayOutProps = {
 /** 見せる記事がないときに、記事のあるところへ案内する。 */
 export function WayOut({ articles, conditions, onMove }: WayOutProps) {
   const { kind, total } = articles;
+  // 次の一覧を待つ間も、押したリンクがなくならないように、見えている一覧の条件で決める
+  const filtered = chosenFilters(articles.conditions).length > 0;
   // 探したときは、答えのところに、絞り込みを外すリンクがある
-  if (total === 0 && (kind !== "listing" || chosenFilters(conditions).length === 0)) return null;
+  if (total === 0 && (kind !== "listing" || !filtered)) return null;
 
   const [name, changes] =
     total > 0

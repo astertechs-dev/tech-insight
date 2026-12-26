@@ -49,7 +49,12 @@ export function Clashes({ clashes, sending, onSettle, onSave }: ClashesProps) {
 
   return (
     <Stopped
-      title="ほかの人が先に保存した内容と、違うところがあります"
+      title={
+        <>
+          ほかの人が先に保存した内容と、
+          <span className="wrap-anywhere break-keep">違うところがあります</span>
+        </>
+      }
       text={`まだ保存していません。このまま保存すると、下の ${clashes.length.toLocaleString("ja-JP")} か所を、あなたの変更で上書きします。ほかのところの変更は、どちらも残します。`}
       button={
         clashes.length > 1 && (
@@ -73,7 +78,7 @@ export function Clashes({ clashes, sending, onSettle, onSave }: ClashesProps) {
         ))}
       </ol>
       {clashes.length > shown && (
-        <div className="mt-4.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-line pt-4">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-line pt-4">
           <p className="text-ui text-ink-muted">
             このほかに {(clashes.length - shown).toLocaleString("ja-JP")} か所
           </p>
@@ -88,7 +93,7 @@ export function Clashes({ clashes, sending, onSettle, onSave }: ClashesProps) {
         </div>
       )}
       {/* 見比べ終えたところで、下まで探しに行かなくても、保存できるようにする */}
-      <div className="mt-4.5 flex justify-end border-t border-line pt-4">
+      <div className="mt-4 flex justify-end border-t border-line pt-4">
         <Button look="primary" onClick={onSave} aria-disabled={sending}>
           {sending ? "保存しています…" : "上書きして保存する"}
         </Button>
@@ -124,7 +129,7 @@ function Comparison({ clash, locked, onSettle }: ComparisonProps) {
   const inBody = field === "content";
   const [mine, current] = contrast(textOf(field, clash.mine), textOf(field, clash.theirs));
   return (
-    <li className="@container mt-4.5 border-t border-line pt-4">
+    <li className="@container mt-4 border-t border-line pt-4">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <h3 id={id} tabIndex={-1} className="text-ui font-bold">
           {NAMES[field]}

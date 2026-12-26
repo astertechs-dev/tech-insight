@@ -38,7 +38,7 @@ export function CodeBlock({ code, language, file, ...props }: CodeBlockProps) {
         role="group"
         aria-label={name ? `コード（${name}）` : "コード"}
         tabIndex={0} // マウスがなくても、横に送れるようにする
-        className="overflow-x-auto px-4 pt-3.5 pb-4 font-mono text-code -outline-offset-2"
+        className="overflow-x-auto scroll-hint-code-ground p-4 font-mono text-code -outline-offset-2"
       >
         <code>
           {language ? (

@@ -4,7 +4,7 @@ import { apiOrigin } from "@/lib/api/origin";
 const TIMEOUT_MS = 30_000;
 
 /** 渡す見出し。ほかは 2 つのサーバーの間の都合なので、そのまま渡すと食い違う */
-const REQUEST_HEADERS = ["accept", "content-type"];
+const REQUEST_HEADERS = ["accept", "content-type", "idempotency-key"];
 const RESPONSE_HEADERS = ["content-type", "location", "x-request-id"];
 
 /**

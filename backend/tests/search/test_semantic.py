@@ -123,6 +123,31 @@ def test_near_articles_are_strong_when_the_best_one_is_close_enough(
     assert search(client, category="Frontend")["near"]["strong"] is True
 
 
+@pytest.mark.parametrize("q", ["？？？", "...", "→", "🚀", "👨‍👩‍👧"])
+def test_nothing_is_near_a_question_without_words(
+    client: TestClient, add_searchable: AddArticle, q: str
+) -> None:
+    """記号や絵文字だけでは、知りたいことが分からない。それでも、近い順の一覧は返す。"""
+    add_searchable("0.802", category="Backend")
+
+    found = search(client, q)
+
+    assert found["near"] == {"count": 0, "threshold": None, "strong": False}
+    assert titles(found) == ["0.802"]
+    assert {facet["count"] for facet in found["facets"]["categories"]} == {0}
+
+
+@pytest.mark.parametrize("q", ["C", "404", "🚀 公開", "ﾃｽﾄ"])
+def test_one_word_is_enough_to_look_for_near_articles(
+    client: TestClient, add_searchable: AddArticle, q: str
+) -> None:
+    add_searchable("0.802")
+
+    found = search(client, q)
+
+    assert (found["near"]["count"], found["near"]["strong"]) == (1, True)
+
+
 def test_filters_do_not_change_what_is_near(client: TestClient, add_searchable: AddArticle) -> None:
     add_searchable("0.802", category="Backend")
     add_searchable("0.772", category="Frontend", author="Sato")

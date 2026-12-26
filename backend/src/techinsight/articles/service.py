@@ -1,8 +1,10 @@
 """記事を 1 件ずつ読み書きする。"""
 
 import logging
+from uuid import UUID, uuid5
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from techinsight.articles.models import Article, Category
@@ -45,10 +47,25 @@ def get_article(session: Session, article_id: int) -> ArticleDetail:
     return _detail(article)
 
 
-def create_article(session: Session, embedder: Embedder, given: ArticleInput) -> ArticleDetail:
-    article = Article()
+def create_article(
+    session: Session, embedder: Embedder, given: ArticleInput, key: UUID | None = None
+) -> ArticleDetail:
+    """記事を作る。`key` も内容も同じ投稿は、送り直されたものとみなし、前に作った記事を返す。"""
+    # 省かれた項目は、送り直すたびに値が変わることがあるので、比べない
+    post_key = key and uuid5(key, given.model_dump_json(exclude_unset=True))
+    article = Article(post_key=post_key)
     _fill(session, article, given)
     session.add(article)
+    try:
+        session.flush()  # 同じ投稿を書き込んでいる途中なら、それが終わるまで、ここで待つ
+    except IntegrityError:
+        session.rollback()
+        if post_key is None:  # 送り直しではない。空の値で探すと、関係のない記事が見つかる
+            raise
+        posted = session.scalar(select(Article).where(Article.post_key == post_key))
+        if posted is None:
+            raise
+        return _detail(posted)
     return _save(session, embedder, article)
 
 

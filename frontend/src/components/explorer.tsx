@@ -82,6 +82,7 @@ export function Explorer({ Markdown, homeView = "cards" }: ExplorerProps) {
       article={article}
       shown={shown}
       listKey={listKey}
+      waiting={outdated}
       head={
         <ListHead
           articles={data}
@@ -98,7 +99,14 @@ export function Explorer({ Markdown, homeView = "cards" }: ExplorerProps) {
           onMove={() => split.current?.showList()}
         />
       }
-      ask={<SearchBox conditions={conditions} compact onAsk={start} />}
+      ask={
+        <SearchBox
+          conditions={conditions}
+          compact
+          missed={data?.kind === "matches" && data.total === 0 ? data.conditions.q : undefined}
+          onAsk={start}
+        />
+      }
       reader={
         shown !== undefined ? (
           <Reader
@@ -111,10 +119,7 @@ export function Explorer({ Markdown, homeView = "cards" }: ExplorerProps) {
             onReturn={() => split.current?.returnToList() ?? false}
           />
         ) : (
-          data &&
-          data.kind !== "listing" && (
-            <NothingFound articles={data} conditions={conditions} onAsk={start} />
-          )
+          data && data.kind !== "listing" && <NothingFound articles={data} onAsk={start} />
         )
       }
     />

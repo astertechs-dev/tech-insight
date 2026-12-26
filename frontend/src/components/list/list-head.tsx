@@ -16,7 +16,7 @@ type ListHeadProps = {
   waiting: boolean;
   /** 受け取れなかったか。理由は、一覧のところで伝える */
   failed: boolean;
-  /** 探し方を変えたあとに呼ぶ */
+  /** 探し方を変えたり、答えの案内で探し直したりしたあとに呼ぶ */
   onAsk: () => void;
 };
 
@@ -28,7 +28,7 @@ export function ListHead({ articles, conditions, waiting, failed, onAsk }: ListH
   return (
     <>
       {article === undefined && <PageTitle name={nameOfPage(conditions, page)} />}
-      <Title className="line-clamp-3 text-question wrap-anywhere">
+      <Title className="line-clamp-3 text-heading wrap-anywhere">
         {q && mode === "semantic" ? q : listName(conditions)}
       </Title>
       <Waiting active={waiting}>{q ? "探しています…" : "記事を読み込んでいます…"}</Waiting>
@@ -38,7 +38,7 @@ export function ListHead({ articles, conditions, waiting, failed, onAsk }: ListH
       >
         {!failed && <ListStatus articles={articles} />}
         {articles && articles.kind !== "listing" && (
-          <Verdict articles={articles} conditions={conditions} />
+          <Verdict articles={articles} conditions={conditions} onAsk={onAsk} />
         )}
         {articles && (
           <FilterBar facets={articles.facets} conditions={conditions}>

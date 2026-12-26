@@ -38,14 +38,18 @@ def search_by_meaning(
     session: Session, embedder: Embedder, query: SemanticQuery
 ) -> SemanticResults:
     # 全角の英数字や半角カナで尋ねても、同じ結果になるようにする
-    question = embedder.embed_query(normalize("NFKC", query.q))
+    text = normalize("NFKC", query.q)
+    question = embedder.embed_query(text)
     scored, newest = _score(embedder.name, question), select_newest(*conditions(query))
     counts = _count(session, scored, newest)
 
     # 境目は、絞り込む前のすべての記事で決める。絞り込みで、同じ記事の扱いが変わらないようにする
     steps = [step for step, *_ in counts] or [0]
     lowest, highest = min(steps), max(steps)
-    near_from = _near_from(lowest, highest, [step for step, short, *_ in counts if not short])
+    if any(character.isalnum() for character in text):
+        near_from = _near_from(lowest, highest, [step for step, short, *_ in counts if not short])
+    else:  # 記号や絵文字だけの質問も、ベクトルはどれかの記事と近くなる。知りたいことは分からない
+        near_from = highest + 1
     near_keys = session.scalars(
         select(scored.c.content_key).where(scored.c.step >= near_from)
     ).all()
@@ -59,7 +63,7 @@ def search_by_meaning(
         near=Near(
             count=sum(count for step, *_, count in counts if step >= near_from),
             threshold=_similarity(near_from) if near_from <= highest else None,
-            strong=highest >= STRONG_FLOOR,
+            strong=near_from <= highest and highest >= STRONG_FLOOR,
         ),
         distribution=_distribution(counts, lowest, highest),
         facets=count_facets(

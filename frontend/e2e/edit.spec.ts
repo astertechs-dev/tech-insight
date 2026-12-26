@@ -87,6 +87,24 @@ test("変更は、再読み込みしても残る。取り消しても、元に�
   await expect(title(page)).toHaveValue("");
 });
 
+test("2 つのタブで編集して、片方で保存すると、もう片方にも、保存した内容が見える", async ({
+  page,
+  context,
+  post,
+}) => {
+  const path = await post("題名", CONTENT);
+  const other = await context.newPage();
+  for (const tab of [page, other]) await tab.goto(`${path}/edit`);
+  await title(page).fill("新しい題名");
+  await expect(title(other)).toHaveValue("新しい題名");
+
+  await button(page, "保存する").click();
+  await expect(heading(page)).toHaveText("新しい題名");
+
+  await expect(other.getByText(/^書きかけは、このブラウザーに自動で残ります/)).toBeVisible();
+  await expect(title(other)).toHaveValue("新しい題名");
+});
+
 test("ほかの人が、違うところを先に直していたら、どちらの変更も残して保存する", async ({
   page,
   request,
@@ -236,7 +254,7 @@ test("編集している間に記事が消されても、書いたものは残�
   await expect(page.getByRole("heading", { name: "このページはありません" })).toBeVisible();
 });
 
-test("返事を待つ間に移った先で、保存できなかったと分かっても、続きを書く画面に戻れる", async ({
+test("返事を待つ間に移った先で、返事が届かないと分かっても、続きを書く画面に戻れる", async ({
   page,
   post,
 }) => {
@@ -253,7 +271,7 @@ test("返事を待つ間に移った先で、保存できなかったと分か�
   await expect(heading(page)).toHaveText("題名");
   fail();
 
-  await expect(notice(page)).toContainText("保存できませんでした");
+  await expect(notice(page)).toContainText("保存できたか、分かりません");
   await link(page, "編集する画面を開く").click();
   await expect(page).toHaveURL(`${path}/edit?sort=oldest`);
   await expect(title(page)).toHaveValue("新しい題名");
@@ -307,6 +325,8 @@ test("狭い画面でも、横にはみ出さずに、編集して、両方の�
 
   await expect(panel(page)).toBeFocused();
   await expect(panel(page).getByRole("heading", { level: 2 })).toBeInViewport({ ratio: 1 });
+  const phrase = panel(page).getByText("違うところがあります", { exact: true });
+  expect(await phrase.evaluate((text) => text.getClientRects().length)).toBe(1); // 途中で折り返さない
   const theirs = panel(page).getByRole("group", { name: "今の記事" });
   const mine = panel(page).getByRole("group", { name: "あなたの変更" });
   expect(await top(theirs)).toBeLessThan(await top(mine)); // 上下に並ぶ
@@ -338,7 +358,7 @@ test("キーボードだけで、記事から編集の画面へ移り、保存�
   await expect(heading(page)).toHaveText("題名の続き");
 });
 
-for (const id of ["999999999", "abc"]) {
+for (const id of ["999999999", "abc", "%ff"]) {
   test(`記事のない URL（/articles/${id}/edit）を開くと、404 で伝える`, async ({ page }) => {
     const response = await page.goto(`/articles/${id}/edit`);
 

@@ -1,9 +1,9 @@
-import Link from "next/link";
 import type { ArticleDetail } from "@/lib/api/schema";
 import { dateOf } from "@/lib/article";
 import { type Conditions, editHref, LIST_PATH } from "@/lib/conditions";
 import { ArticleFacts, Dot } from "../article-facts";
 import { CopyButton } from "../copy-button";
+import { EditLink } from "../write-link";
 import { DeleteArticle } from "./delete-article";
 
 type ArticleFootProps = {
@@ -37,12 +37,11 @@ export function ArticleFoot({ article, conditions }: ArticleFootProps) {
         >
           リンクをコピー
         </CopyButton>
-        <Link
+        <EditLink
+          article={article}
           href={editHref({ ...conditions, article: article.id })}
           className="inline-flex min-h-control items-center underline-offset-3 hover:underline"
-        >
-          編集
-        </Link>
+        />
         <DeleteArticle article={article} conditions={conditions} />
       </div>
     </footer>

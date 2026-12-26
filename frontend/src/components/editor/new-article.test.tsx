@@ -1,5 +1,5 @@
 import { onlineManager } from "@tanstack/react-query";
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ArticleInput } from "@/lib/api/schema";
@@ -23,32 +23,49 @@ const CHOICES = {
 const WRITTEN = { title: "題名", content: "本文", author: "Mori", category: "Backend" };
 
 const post = vi.fn<(input: ArticleInput) => Response | Promise<Response>>();
+/** 投稿に付いていた番号。送った順 */
+let keys: (string | null)[];
 const getChoices = vi.fn<() => Response>();
 
 beforeEach(() => {
   localStorage.clear();
   router.replace.mockClear();
+  keys = [];
   post.mockReset().mockImplementation((input) => Response.json({ id: 7, ...input }));
   getChoices.mockReset().mockImplementation(() => Response.json(CHOICES));
-  vi.stubGlobal("fetch", async (request: Request) =>
-    request.method === "POST" ? post(await request.json()) : getChoices(),
-  );
+  vi.stubGlobal("fetch", async (request: Request) => {
+    if (request.method !== "POST") return getChoices();
+    keys.push(request.headers.get("idempotency-key"));
+    return post(await request.json());
+  });
 });
 
 afterEach(() => onlineManager.setOnline(true));
 
 /** API が断るときの返事 */
-function refuse(errors: Record<string, string>, reason = "入力に間違いがあります") {
+function refuse(errors: Record<string, string>) {
   return Response.json(
     {
       type: "/problems/invalid-input",
-      title: reason,
+      title: "入力に間違いがあります",
       detail: "直してください",
       errors: Object.entries(errors).map(([field, message]) => ({ field, message })),
     },
     { status: 422 },
   );
 }
+
+/** データベースが止まっているときの返事 */
+const unavailable = () =>
+  Response.json(
+    {
+      type: "/problems/database-unavailable",
+      title: "データベースが応答しません",
+      detail: "少し待ってください",
+      errors: [],
+    },
+    { status: 503 },
+  );
 
 const title = () => screen.getByRole("textbox", { name: "タイトル" });
 const body = () => screen.getByRole("textbox", { name: "本文" });
@@ -132,6 +149,18 @@ describe("NewArticle", () => {
     await waitFor(() => expect(router.replace).toHaveBeenCalledExactlyOnceWith("/articles/8"));
   });
 
+  it("ほかの画面にいる間に返事が届かなければ、公開できなかったとは言わない", async () => {
+    const answer = deferred<Response>();
+    post.mockReturnValue(answer.promise);
+    const { user, rerender } = open(WRITTEN);
+    await user.click(publish());
+    rerender(null);
+    answer.reject(new TypeError("Failed to fetch"));
+
+    await waitFor(() => expect(notice()).toHaveTextContent("公開できたか、分かりません"));
+    expect(kept()).toMatchObject(WRITTEN);
+  });
+
   it.each([
     ["新しい記事", undefined, "書く画面を開く", "/articles/new"],
     ["消された記事の書きかけ", "7", "編集する画面を開く", "/articles/7/edit"],
@@ -168,6 +197,79 @@ describe("NewArticle", () => {
     expect(notice()).toHaveTextContent(/^$/);
   });
 
+  it("直すところが 2 つ以上あれば、送るボタンの近くにまとめ、選ぶと、その欄へ移る", async () => {
+    post.mockImplementation(() =>
+      refuse({
+        title: "入力してください",
+        content: "入力してください",
+        category: "入力してください",
+      }),
+    );
+    const { user } = open({ author: "Mori" });
+    const left = () => screen.queryByRole("group", { name: /^直すところが/ });
+    expect(left()).not.toBeInTheDocument();
+    await screen.findByRole("radio", { name: "Backend" });
+    await user.click(publish());
+    await waitFor(() => expect(title()).toHaveFocus());
+
+    expect(left()).toHaveAccessibleName("直すところが 3 つあります");
+    // 数が変わったときに、数字だけでなく、文の全体を読み上げる
+    const spoken = screen.getByText("直すところが 3 つあります");
+    expect(spoken).toHaveAttribute("aria-live", "polite");
+    expect(spoken).toHaveAttribute("aria-atomic", "true");
+    const names = within(left()!).getAllByRole("button");
+    expect(names.map((name) => name.textContent)).toEqual(["タイトル", "本文", "カテゴリ"]);
+    await user.click(names[2]!);
+    expect(screen.getByRole("radio", { name: "Backend" })).toHaveFocus();
+    await user.click(names[1]!);
+    expect(body()).toHaveFocus();
+
+    await user.keyboard("本文");
+    expect(left()).toHaveAccessibleName("直すところが 2 つあります");
+    await user.type(title(), "題名");
+    expect(left()).not.toBeInTheDocument(); // 残りの 1 つは、その欄のそばで伝えている
+    expect(screen.getByRole("radiogroup", { name: /カテゴリ/ })).toBeInvalid();
+  });
+
+  it("長すぎるものは、公開する前から、今の長さと一緒に伝える", async () => {
+    const { user } = open({ title: "あ".repeat(200) });
+    expect(title()).toBeValid();
+
+    await user.type(title(), "い");
+    expect(title()).toBeInvalid();
+    expect(title()).toHaveAccessibleDescription(
+      "200 文字以内で入力してください。今は 201 文字です。",
+    );
+    await user.keyboard("{Backspace}");
+    expect(title()).toBeValid();
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it("初めて使う名前を著者に書いたら、新しい著者になると伝える", async () => {
+    const { user } = open();
+    await waitFor(() => expect(document.querySelector("datalist option")).toBeInTheDocument());
+    const isNew = () => screen.queryByText("新しい著者です") !== null;
+
+    await user.type(author(), "sa");
+    expect(isNew()).toBe(false); // 「Sato」を書いている途中かもしれない
+    await user.tab();
+    expect(isNew()).toBe(true);
+    expect(author()).toHaveAccessibleDescription("新しい著者です");
+
+    await user.clear(author());
+    await user.type(author(), " Sato ");
+    expect(isNew()).toBe(false);
+    await user.type(author(), "shi");
+    expect(isNew()).toBe(true);
+
+    // 「さとう」を「佐藤」に変換している途中かもしれない
+    fireEvent.compositionStart(author());
+    fireEvent.change(author(), { target: { value: "さとう" } });
+    expect(isNew()).toBe(false);
+    fireEvent.compositionEnd(author());
+    expect(isNew()).toBe(true);
+  });
+
   it("直した欄の理由だけが消え、断られたときの内容に戻すと、また出る", async () => {
     post.mockImplementation(() => refuse({ title: "だめです", author: "長すぎます" }));
     const { user } = open(WRITTEN);
@@ -197,14 +299,14 @@ describe("NewArticle", () => {
   });
 
   it.each([
-    ["項目の間違いではない", () => refuse({}, "データベースが応答しません")],
-    ["知らない項目の間違い", () => refuse({ slug: "だめです" }, "データベースが応答しません")],
-  ])("%sなら、理由をボタンのそばに出し、現在地は動かさない", async (_, answer) => {
+    ["項目の間違いではない", unavailable, "データベースが応答しません"],
+    ["知らない項目の間違い", () => refuse({ slug: "だめです" }), "入力に間違いがあります"],
+  ])("%sなら、理由をボタンのそばに出し、現在地は動かさない", async (_, answer, reason) => {
     post.mockImplementation(answer);
     const { user } = open(WRITTEN);
     await user.click(publish());
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("データベースが応答しません");
+    expect(await screen.findByRole("alert")).toHaveTextContent(reason);
     await waitFor(() => expect(title()).toBeEnabled());
     expect(publish()).toHaveFocus();
     expect(screen.queryByRole("button", { name: "もう一度試す" })).not.toBeInTheDocument();
@@ -212,12 +314,109 @@ describe("NewArticle", () => {
 
   it("ネットワークにつながっていなくても、待ち続けずに、送れなかったことを伝える", async () => {
     onlineManager.setOnline(false);
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
     post.mockRejectedValue(new TypeError("Failed to fetch"));
     const { user } = open(WRITTEN);
     await user.click(publish());
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("公開できたか、分かりません");
+    const reason = await screen.findByRole("alert");
+    expect(reason).toHaveTextContent("公開できたか、分かりません");
+    expect(reason).toHaveTextContent("ネットワークにつながっていません。");
     expect(body()).toHaveValue("本文");
+  });
+
+  it("返事がないまま閉じても、届かなくても、データベースが応答しなくても、同じものとして送り直す", async () => {
+    post
+      .mockReturnValueOnce(new Promise(() => {}))
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockImplementationOnce(unavailable);
+    const { user, unmount } = open(WRITTEN);
+    await user.click(publish());
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    unmount();
+
+    renderInApp(<NewArticle />);
+    const reason = await screen.findByRole("alert"); // 開き直した後も、次にすることが分かる
+    expect(reason).toHaveTextContent("公開できたか、分かりません");
+    expect(reason).toHaveTextContent("そのまま、もう一度公開してください。");
+    await user.click(publish());
+    await screen.findByText(/API から返事がありません。そのまま、もう一度公開してください。/);
+    await user.click(publish());
+    await screen.findByText("データベースが応答しません");
+    await user.click(publish());
+
+    await waitFor(() => expect(router.replace).toHaveBeenCalled());
+    // 公開日時は、選んでいなければ送らない。API が、記事を作るときに決める
+    expect(post.mock.calls).toEqual(Array(4).fill([WRITTEN]));
+    expect(new Set(keys).size).toBe(1);
+  });
+
+  it("公開できたか分からないまま書き直したら、一覧を確かめるように伝える", async () => {
+    post.mockRejectedValue(new TypeError("Failed to fetch"));
+    const { user } = open(WRITTEN);
+    await user.click(publish());
+    await screen.findByText(/そのまま、もう一度公開してください。/);
+
+    await user.type(title(), "を直す");
+    expect(screen.getByRole("alert")).toHaveTextContent(/書き直す前の内容で.*一覧を確かめて/);
+    await user.keyboard("{Backspace>3/}"); // 書き戻せば、同じものになる
+    expect(screen.getByRole("alert")).toHaveTextContent("そのまま、もう一度公開してください。");
+  });
+
+  const LOOK_FIRST = /書き直す前の内容で、もう公開できているかもしれません。一覧を確かめて/;
+  it.each([
+    [
+      "間違いがあって",
+      () => refuse({ title: "だめです" }),
+      "前に公開したときの返事を、受け取れていません。",
+      /そのまま、もう一度公開してください。/, // 間違いのあったものは、公開されていない
+    ],
+    [
+      "返事がなくて",
+      () => Promise.reject(new TypeError("Failed to fetch")),
+      "API から返事がありません。",
+      LOOK_FIRST,
+    ],
+    [
+      "データベースが応答しなくて",
+      unavailable,
+      "データベースが応答しません少し待ってください",
+      LOOK_FIRST,
+    ],
+  ])(
+    "書き直したものが%s公開できなければ、理由と、書き直す前の内容で公開できているかもしれないことを伝える",
+    async (_, answer, why, afterwards) => {
+      post.mockRejectedValueOnce(new TypeError("Failed to fetch")).mockImplementationOnce(answer);
+      const { user } = open(WRITTEN);
+      await user.click(publish());
+      await screen.findByText(/そのまま、もう一度公開してください。/);
+
+      await user.type(title(), "を直す");
+      await user.click(publish());
+      await waitFor(() => expect(keys).toHaveLength(2));
+      await waitFor(() => expect(title()).toBeEnabled());
+      expect(screen.getByRole("alert")).toHaveTextContent(why);
+      expect(screen.getByRole("alert")).toHaveTextContent(LOOK_FIRST);
+
+      // 書き戻せば、同じものとして送り直す
+      await user.type(title(), "{Backspace>3/}");
+      expect(screen.getByRole("alert")).toHaveTextContent(afterwards);
+      await user.click(publish());
+      await waitFor(() => expect(router.replace).toHaveBeenCalled());
+      expect(post.mock.calls[2]).toEqual([WRITTEN]);
+      expect(keys[2]).toBe(keys[0]);
+    },
+  );
+
+  it("断られたら、公開されていないので、次は別のものとして送る", async () => {
+    post.mockImplementation(() => refuse({ title: "入力してください" }));
+    const { user } = open(WRITTEN);
+    await user.click(publish());
+    await waitFor(() => expect(title()).toBeInvalid());
+
+    await user.click(publish());
+    await waitFor(() => expect(keys).toHaveLength(2));
+    expect(keys[1]).not.toBe(keys[0]);
   });
 
   it("すべて消すと、前に断られた理由も消える", async () => {

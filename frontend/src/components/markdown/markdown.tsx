@@ -11,6 +11,7 @@ import remarkGfm from "remark-gfm";
 import { languageOf } from "@/lib/article";
 import { ID_PREFIX, jump } from "@/lib/jump";
 import { CodeBlock } from "./code-block";
+import { addContents } from "./contents";
 import { startHeadingsFromH2 } from "./headings";
 import { markLines } from "./lines";
 
@@ -19,7 +20,7 @@ const optionsFor = (language: string): Options => ({
   // 改行は、そのまま改行として見せる。Qiita や Zenn と同じ
   remarkPlugins: [remarkGfm, remarkBreaks, startHeadingsFromH2],
   // 「[準備](#準備)」のように、本文の中の見出しへ移れるようにする。GitHub と同じ
-  rehypePlugins: [[rehypeSlug, { prefix: ID_PREFIX }], markLines],
+  rehypePlugins: [[rehypeSlug, { prefix: ID_PREFIX }], addContents, markLines],
   urlTransform: (url) =>
     url.startsWith("#") && !url.startsWith(`#${ID_PREFIX}`)
       ? `#${ID_PREFIX}${url.slice(1)}`
@@ -40,6 +41,12 @@ const optionsFor = (language: string): Options => ({
     },
   },
   components: {
+    nav: ({ children }) => (
+      <nav aria-label="目次" lang="ja">
+        <p aria-hidden>目次</p>
+        <ol lang={language}>{children}</ol>
+      </nav>
+    ),
     pre: ({ node, ...props }) => <CodeBlock {...props} {...readCode(node)} />,
     table: ({ children }) => (
       // 画面より広い表は、表だけを横に送って読む
@@ -48,7 +55,7 @@ const optionsFor = (language: string): Options => ({
         aria-label="表"
         lang="ja"
         tabIndex={0}
-        className="overflow-x-auto scroll-hint"
+        className="overflow-x-auto scroll-hint-ground"
       >
         <table lang={language}>{children}</table>
       </div>

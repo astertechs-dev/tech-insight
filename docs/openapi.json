@@ -210,6 +210,27 @@
         ],
         "summary": "記事を投稿する",
         "operationId": "create_article_api_v1_articles_post",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "投稿ごとに作る UUID。同じ番号と内容で送り直しても、記事は増えない",
+              "title": "Idempotency-Key"
+            },
+            "description": "投稿ごとに作る UUID。同じ番号と内容で送り直しても、記事は増えない"
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -1069,7 +1090,7 @@
             "type": "string",
             "format": "date-time",
             "title": "Published At",
-            "description": "タイムゾーンがなければ、日本時間とみなす"
+            "description": "省くと、投稿したときになる。タイムゾーンがなければ、日本時間とみなす"
           }
         },
         "additionalProperties": false,
@@ -1078,8 +1099,7 @@
           "title",
           "content",
           "author",
-          "category",
-          "published_at"
+          "category"
         ],
         "title": "ArticleInput",
         "description": "投稿する内容。"

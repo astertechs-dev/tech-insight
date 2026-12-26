@@ -49,7 +49,7 @@ const PAGES: [name: string, path: string, prepare?: (page: Page) => Promise<void
   [
     "記事を編集している画面",
     "/articles/940/edit",
-    // 動き出すまでは、押せない印に薄くしてある
+    // 動き出すまでは、押せない印に、灰色にしてある
     (page) =>
       expect(page.getByRole("button", { name: "保存する" }).last()).toHaveAttribute(
         "aria-disabled",

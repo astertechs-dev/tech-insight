@@ -11,17 +11,29 @@ export const NO_ANSWER: Reason = {
   errors: [],
 };
 
+/** 返事がないのは、使う人の端末が、ネットワークにつながっていないためである。 */
+const OFFLINE: Reason = {
+  ...NO_ANSWER,
+  title: "ネットワークにつながっていません",
+  detail: "つながりを確かめてから、もう一度試してください。",
+};
+
 /** API を呼んだ結果が、成功ではなかった。 */
 export class ApiError extends Error {
   readonly reason: Reason;
 
   /** @param cause API が返した理由か、通信に失敗した原因 */
   constructor(cause: unknown) {
-    const reason = isReason(cause) ? cause : NO_ANSWER;
+    const reason = isReason(cause) ? cause : isOffline() ? OFFLINE : NO_ANSWER;
     super(reason.title, { cause });
     this.name = "ApiError";
     this.reason = reason;
   }
+}
+
+/** 入力の間違いで断られた。ほかの失敗と違って、何も保存されていないことが分かる。 */
+export function isInvalid(error: Pick<ApiError, "reason">): boolean {
+  return error.reason.type === "/problems/invalid-input";
 }
 
 /** 記事が消されたか、はじめからなかった。 */
@@ -35,8 +47,13 @@ export function isConflict(error: ApiError): boolean {
 }
 
 /** 返事がなかった。断られたとは限らず、API に届いていることもある。 */
-export function isUnanswered(error: ApiError): boolean {
+export function isUnanswered(error: Pick<ApiError, "reason">): boolean {
   return error.reason.type === NO_ANSWER.type;
+}
+
+/** 画面のサーバーには `onLine` がないので、いつも `false` になる。 */
+function isOffline() {
+  return globalThis.navigator?.onLine === false;
 }
 
 function isReason(value: unknown): value is Reason {

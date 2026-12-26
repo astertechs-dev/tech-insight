@@ -11,7 +11,7 @@ import {
 import { combine, type Hunk, hunksOf, type Lines, linesOf, pick } from "./lines";
 
 /** 公開した記事の書きかけ */
-export type Edited = Required<Written>;
+export type Edited = Written & Required<Pick<Written, "base">>;
 
 /** ぶつかったところと、2 人の書いた行 */
 export type Clash = { place: Place; mine: string[]; theirs: string[] };

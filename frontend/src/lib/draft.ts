@@ -24,6 +24,15 @@ export type Written = {
   draft: Draft;
   /** 公開した記事を編集しているなら、もとにした記事 */
   base?: Base;
+  /** 新しい記事として送り、公開できたか分からないままのもの */
+  post?: Post;
+};
+
+/** 新しい記事の投稿。番号も内容も同じものを送り直せば、記事は 1 件しかできない */
+export type Post = {
+  key: string;
+  /** 返事のない内容。書き直してからも送っていれば、2 つ以上ある */
+  sent: Draft[];
 };
 
 /** もとにした記事 */
@@ -71,20 +80,29 @@ export const UNREAD: Writing = { saved: true, sending: false, watched: false };
  */
 export class DraftStore {
   private readonly key: string;
+  private readonly refresh: () => Promise<void>;
   private readonly watchers = new Set<() => void>();
+  private readonly onlookers = new Set<() => void>();
   private writing?: Writing;
 
-  /** @param name どの記事の書きかけか */
-  constructor(name: string) {
+  /**
+   * @param name どの記事の書きかけか
+   * @param refresh もとの記事を受け取り直す。ほかのタブで、書いたものがなくなったときに呼ぶ
+   */
+  constructor(name: string, refresh = async () => {}) {
     this.key = `draft:${name}`;
+    this.refresh = refresh;
   }
 
   read = (): Writing => {
     if (!this.writing) {
       this.writing = { ...UNREAD, ...this.load() };
-      window.addEventListener("storage", ({ key }) => {
+      window.addEventListener("storage", async ({ key }) => {
         // ほかのタブで変わったときに届く。すべてを消したときは null になる
-        if (key === this.key || key === null) this.update(this.load());
+        if (key !== this.key && key !== null) return;
+        // ほかのタブで保存したのなら、受け取ってある記事は古い。前の内容に戻って見えないように、先に受け取り直す
+        if (this.read().written && !this.load().written) await this.refresh();
+        this.update({ ...this.load(), refusal: undefined });
       });
     }
     return this.writing;
@@ -98,6 +116,12 @@ export class DraftStore {
       this.watchers.delete(notify);
       this.update({ watched: this.watchers.size > 0 });
     };
+  };
+
+  /** 書く画面の外から、様子が変わるたびに `notify` を呼ぶ。`watch` と違い、映す画面には数えない。 */
+  peek = (notify: () => void) => {
+    this.onlookers.add(notify);
+    return () => void this.onlookers.delete(notify);
   };
 
   /** 送っている間は、書き換えない。 */
@@ -122,7 +146,7 @@ export class DraftStore {
    * @param sent 公開する内容。断られたら、どの項目を直せばよいのかを示すために、理由と一緒に覚えておく
    * @param send API に送り、公開した記事の番号を答える。断られたら `ApiError` を投げる。
    *   書いた人に決めてもらうことがあって、公開しなかったら、続きを書けるように残すものを答える。
-   *   書いたものを直してから送るときは、その前に `revise` で伝える。断られたら、直したものを残す
+   *   書いたものを直してから送るときは、その前に `revise` で伝える。待つ間に閉じても、断られても、直したものを残す
    * @param next 公開したら、代わりに残すもの
    */
   async publish(
@@ -132,14 +156,21 @@ export class DraftStore {
   ): Promise<boolean> {
     if (this.read().sending) return false;
     const { replaced } = this.read();
-    const before = JSON.stringify(this.load());
+    let before = JSON.stringify(this.load());
     // 返事を待つ間に、ほかのタブで続きを書き始めていたら、消さない
-    const save = (kept: Kept) =>
-      JSON.stringify(this.load()) === before ? this.save(kept) : this.load();
+    const save = (kept: Kept) => {
+      if (JSON.stringify(this.load()) !== before) return this.load();
+      const saved = this.save(kept);
+      before = JSON.stringify(this.load());
+      return saved;
+    };
     let revised: Written | undefined;
     this.update({ sending: true });
     try {
-      const answer = await send((written) => (revised = written));
+      const answer = await send((written) => {
+        revised = written;
+        save({ written, replaced });
+      });
       if (typeof answer !== "number") {
         const kept = save({ written: answer, replaced });
         this.update({ ...kept, sending: false, refusal: undefined });
@@ -149,9 +180,9 @@ export class DraftStore {
       this.update({ published: answer });
       return true;
     } catch (error) {
-      // 返事がなければ、前の内容には戻せないようにする。戻すと、何を送ったのかが分からなくなる
-      const undo = isUnanswered(error as ApiError) ? undefined : replaced;
-      const kept = revised && save({ written: revised, replaced: undo });
+      // 保存の返事がなければ、前の内容には戻せないようにする。戻すと、何を送ったのかが分からなくなる
+      const unsure = revised?.base?.sent && isUnanswered(error as ApiError);
+      const kept = revised && save({ written: revised, replaced: unsure ? undefined : replaced });
       const refusal = { sent: revised?.draft ?? sent, reason: (error as ApiError).reason };
       this.update({ ...kept, sending: false, refusal });
       return false;
@@ -160,7 +191,7 @@ export class DraftStore {
 
   private update(changes: Partial<Writing>) {
     this.writing = { ...this.read(), ...changes };
-    this.watchers.forEach((notify) => notify());
+    [...this.watchers, ...this.onlookers].forEach((notify) => notify());
     this.startOver();
   }
 
@@ -211,7 +242,15 @@ type Stored<T> = { [part in keyof T]?: unknown } | null | undefined;
 function toWritten(value: Stored<Written>): Written | undefined {
   if (!value?.draft) return undefined;
   const base = value.base as Stored<Base>;
-  return { draft: toDraft(value.draft), base: isBase(base) ? base : undefined };
+  const post = value.post as Stored<Post>;
+  return {
+    draft: toDraft(value.draft),
+    base: isBase(base) ? base : undefined,
+    post:
+      typeof post?.key === "string" && Array.isArray(post.sent)
+        ? { key: post.key, sent: post.sent.map(toDraft) }
+        : undefined,
+  };
 }
 
 /** 知らない項目や、文字ではない値は、書かれていないものとする。 */
@@ -246,13 +285,33 @@ const hasFields = (draft: Stored<Draft>) =>
 const isLines = (lines: Stored<Lines>) =>
   Number.isInteger(lines?.start) && Number.isInteger(lines?.end);
 
-/** 新しい記事を、API に送る形にする。 */
-export function toInput({ published_at, ...draft }: Draft): ArticleInput {
-  return { ...draft, published_at: published_at ?? new Date().toISOString() };
+/** API が受け取る値。本文のほかは、API が前後の空白を取り除く。 */
+export function received(field: keyof Draft, value: string | undefined): string | undefined {
+  return field === "content" ? value : value?.trim();
+}
+
+/** 新しい記事を書き始めているか。著者には、前に公開したときの名前が、はじめから入っている。 */
+export function isStarted({ title, content, category, published_at }: Draft): boolean {
+  return Boolean(title || content || category || published_at);
+}
+
+/** 公開した記事から、変えたところがあるか。前後に付けた空白のように、保存しても残らない違いは、数えない。 */
+export function isChanged(draft: Draft, article: ArticleUpdate): boolean {
+  return toUpdate(draft, { article, unsettled: [] }) !== undefined;
+}
+
+/** 新しい投稿に付ける番号を作る。 */
+export function newPostKey(): string {
+  // `crypto.randomUUID` は、HTTPS か localhost で開いたときにしか使えない
+  const digits = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
+  return digits.replace(/^(.{8})(.{4})(.{4})(.{4})/, "$1-$2-$3-$4-");
 }
 
 /** 公開した記事を、欄に入れる形にする。 */
-export function draftOf({ title, content, author, category, published_at }: ArticleInput): Draft {
+export function draftOf(article: Required<ArticleInput>): Draft {
+  const { title, content, author, category, published_at } = article;
   return {
     title,
     content: content.replace(/\r\n?/g, "\n"), // 欄に入れると、ブラウザーが改行をこの形にそろえる
@@ -272,14 +331,12 @@ export function toUpdate(draft: Draft, { article, sent }: Base): ArticleUpdate |
   const { title, content, author, category, published_at, version } = article;
   // 欄に入れると、日時の秒や、改行の形が失われる。変えていない項目は、記事のものをそのまま送る
   const before = draftOf(article);
-  // 本文のほかは、API が前後の空白を取り除く
-  const valueOf = (field: keyof Draft) =>
-    field === "content" ? draft.content : draft[field]?.trim();
-  const changed = FIELDS.filter((field) => valueOf(field) !== before[field]);
+  const valueOf = (from: Draft, field: keyof Draft) => received(field, from[field]);
+  const changed = FIELDS.filter((field) => valueOf(draft, field) !== valueOf(before, field));
   if (!changed.length && !sent) return undefined;
   return {
     ...{ title, content, author, category, published_at },
-    ...Object.fromEntries(changed.map((field) => [field, valueOf(field)])),
+    ...Object.fromEntries(changed.map((field) => [field, valueOf(draft, field)])),
     version,
   };
 }

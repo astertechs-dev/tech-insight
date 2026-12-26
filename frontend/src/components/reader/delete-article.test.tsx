@@ -37,6 +37,7 @@ const refused = (status: number, type: string) => () =>
     { status },
   );
 const NOT_FOUND = refused(404, "article-not-found");
+const unanswered = () => Promise.reject<Response>(new TypeError("offline"));
 
 /** API に届いた、消してほしいという頼み */
 const answer = vi.fn<(url: string) => Response | Promise<Response>>();
@@ -55,8 +56,8 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
-function open(article = ARTICLE) {
-  const conditions = parseConditions({ category: "Backend", page: "2" });
+function open(article = ARTICLE, page = 2) {
+  const conditions = parseConditions({ category: "Backend", page: String(page) });
   const reader = (article: ArticleDetail, opened?: number) => (
     <article tabIndex={-1}>
       <DeleteArticle article={article} conditions={{ ...conditions, article: opened }} />
@@ -82,6 +83,8 @@ function open(article = ARTICLE) {
 const button = (name: string) => screen.getByRole("button", { name });
 const start = () => button("この記事を削除");
 const dialog = () => screen.queryByRole("dialog", { name: "この記事を削除しますか？" });
+/** ボタンを押さずに、枠を閉じる */
+const shut = () => act(() => (dialog() as HTMLDialogElement).close());
 const notice = () => screen.getByRole("region", { name: "お知らせ" });
 const place = () => window.location.pathname + window.location.search;
 
@@ -145,6 +148,36 @@ describe("DeleteArticle", () => {
     expect(window.history.length).toBe(entries);
   });
 
+  it.each([
+    ["1 件だけの記事を開いて", 1, true, ""],
+    ["1 件だけの記事を選ばずに見て", 1, false, ""],
+    ["2 件ある記事の 1 件を開いて", 2, true, "&page=2"],
+  ])("最後のページに%s消すと、記事のあるページに戻る", async (_, count, opened, page) => {
+    const { client, user, ask, preview } = open();
+    const items = [5, 6].slice(0, count).map((id) => ({ ...ARTICLE, id, excerpt: "" }));
+    client.setQueryData(articlesQuery(LISTING.conditions).queryKey, { ...LISTING, items });
+    if (!opened) {
+      window.history.replaceState(null, "", "/articles?category=Backend&page=2");
+      preview();
+    }
+    await ask();
+    await user.click(button("削除する"));
+
+    await waitFor(() => expect(notice()).toHaveTextContent(/^削除しました$/));
+    expect(place()).toBe(`/articles?category=Backend${page}`);
+  });
+
+  it("記事のないページと並べて開いた記事を消すと、消した後の最後のページに戻る", async () => {
+    const { client, user, ask } = open(ARTICLE, 9);
+    const conditions = parseConditions({ category: "Backend", page: "9" });
+    client.setQueryData(articlesQuery(conditions).queryKey, { ...LISTING, page: 9, total: 41 });
+    await ask();
+    await user.click(button("削除する"));
+
+    await waitFor(() => expect(notice()).toHaveTextContent(/^削除しました$/));
+    expect(place()).toBe("/articles?category=Backend&page=2"); // 残った 40 件は、2 ページに収まる
+  });
+
   it("消した記事が一覧の始めにあっても、一覧だけを先に受け取り直す", async () => {
     const { client, user, ask, preview } = open();
     const list = articlesQuery(parseConditions({ category: "Backend", page: "2" })).queryKey;
@@ -174,6 +207,7 @@ describe("DeleteArticle", () => {
   });
 
   it("確かめている間に記事が更新されても、見せたものを変えず、その版だけを消そうとする", async () => {
+    answer.mockImplementation(refused(409, "article-conflict"));
     const { user, ask, receive } = open();
     await ask();
     receive({ ...ARTICLE, title: "書き換えた題名", version: 4 });
@@ -181,7 +215,7 @@ describe("DeleteArticle", () => {
     await user.click(button("削除する"));
     expect(answer).toHaveBeenLastCalledWith("/api/v1/articles/5?version=3");
 
-    answer.mockClear();
+    await user.click(await screen.findByRole("button", { name: "最新の内容を確かめる" }));
     await user.click(start());
     expect(dialog()).toHaveTextContent("書き換えた題名");
   });
@@ -209,8 +243,18 @@ describe("DeleteArticle", () => {
     expect(button("削除する")).toBeVisible();
   });
 
+  it("ほかの人の更新で断られた後は、Esc キーで閉じても、最新の内容を始めから見せる", async () => {
+    answer.mockImplementation(refused(409, "article-conflict"));
+    const { user, ask } = open();
+    await ask();
+    await user.click(button("削除する"));
+    await screen.findByRole("alert");
+    shut();
+    expect(screen.getByRole("article")).toHaveFocus();
+  });
+
   it("返事がなければ、もう一度試せる。先に消えていたら、そう伝えて一覧に戻る", async () => {
-    answer.mockRejectedValueOnce(new TypeError("offline"));
+    answer.mockImplementationOnce(unanswered);
     const { user, ask } = open();
     await ask();
     await user.click(button("削除する"));
@@ -232,7 +276,7 @@ describe("DeleteArticle", () => {
     expect(fireEvent(dialog()!, new Event("cancel", { cancelable: true }))).toBe(true);
     await user.click(button("削除する"));
 
-    await user.click(button("削除しています…"));
+    await user.click(within(dialog()!).getByRole("button", { name: "削除しています…" }));
     await user.click(button("キャンセル"));
     expect(fireEvent(dialog()!, new Event("cancel", { cancelable: true }))).toBe(false); // Esc キー
     expect(dialog()).toBeInTheDocument();
@@ -242,6 +286,30 @@ describe("DeleteArticle", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("database-unavailable の理由");
     expect(button("削除する")).toHaveAttribute("aria-disabled", "false");
   });
+
+  it.each([
+    ["消せなければ、そう", refused(503, "x"), "記事を削除できませんでした", ARTICLE],
+    ["返事がなければ、分からないと", unanswered, "削除できたか、分かりません", undefined],
+  ])(
+    "返事を待つ間に枠が閉じても、消している途中だと分かる。%s伝える",
+    async (_, result, text, kept) => {
+      const waiting = deferred<void>();
+      answer.mockImplementation(() => waiting.promise.then(result));
+      const { client, user, ask } = open();
+      client.setQueryData(articleQuery(5).queryKey, ARTICLE);
+      await ask();
+      await user.click(button("削除する"));
+      shut(); // Esc キーを続けて押すと、断っても、ブラウザーが閉じる
+      await user.click(button("削除しています…"));
+      expect(dialog()).toBeInTheDocument();
+      shut();
+
+      waiting.resolve();
+      await waitFor(() => expect(notice()).toHaveTextContent(text));
+      expect(start()).toBeVisible();
+      expect(client.getQueryData(articleQuery(5).queryKey)).toEqual(kept);
+    },
+  );
 
   it.each([
     ["消えたら、消した記事を忘れて", DELETED, /^削除しました$/, false],

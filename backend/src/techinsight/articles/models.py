@@ -62,6 +62,10 @@ class Article(Base):
     version: Mapped[int] = mapped_column(
         server_default="1", comment="書き換えるたびに 1 増える。同時の更新に気づくために使う"
     )
+    post_key: Mapped[UUID | None] = mapped_column(
+        unique=True,
+        comment="投稿に付いていた番号と、内容から作る。送り直された投稿に気づくために使う",
+    )
 
     # 検索に使う 2 つの列。題名か本文が変わると、PostgreSQL が必ず一緒に作り直す
     content_key: Mapped[UUID] = mapped_column(

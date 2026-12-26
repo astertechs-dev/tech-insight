@@ -14,6 +14,7 @@ export function TitleField({ value, onChange, error }: TitleFieldProps) {
         <div className="grid grid-cols-1">
           <textarea
             {...control}
+            name="title"
             rows={1}
             value={value}
             onChange={(event) => onChange(event.target.value.replace(/[\r\n]+/g, ""))}
@@ -21,12 +22,12 @@ export function TitleField({ value, onChange, error }: TitleFieldProps) {
               // Ctrl キーか ⌘ キーと一緒に押したときは、送るボタンの近道になる
               if (event.key === "Enter" && !event.ctrlKey && !event.metaKey) event.preventDefault();
             }}
-            className={`col-start-1 row-start-1 h-full resize-none overflow-hidden text-head ${INPUT_CLASSES}`}
+            className={`col-start-1 row-start-1 h-full resize-none overflow-hidden text-heading ${INPUT_CLASSES}`}
           />
           {/* 同じ文字を、同じ幅で、見えないように置き、欄をその高さに合わせる */}
           <span
             aria-hidden
-            className="invisible col-start-1 row-start-1 px-3 py-1.5 text-head wrap-anywhere whitespace-pre-wrap"
+            className="invisible col-start-1 row-start-1 px-3 py-1.5 text-heading wrap-anywhere whitespace-pre-wrap"
           >
             {value}&#8203;
           </span>

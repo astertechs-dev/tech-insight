@@ -1,6 +1,7 @@
-import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
+import { dehydrate } from "@tanstack/react-query";
 import { notFound } from "next/navigation";
 import { EditArticle } from "@/components/editor/edit-article";
+import { Prefetched } from "@/components/prefetched";
 import { isNotFound } from "@/lib/api/error";
 import { articleQuery, choicesQuery } from "@/lib/api/queries";
 import { articleIn } from "@/lib/conditions";
@@ -19,8 +20,8 @@ export default async function EditArticlePage({ params }: PageProps<"/articles/[
   if (isNotFound(queryClient.getQueryState(article.queryKey)?.error)) notFound();
 
   return (
-    <HydrationBoundary state={dehydrate(queryClient)}>
+    <Prefetched state={dehydrate(queryClient)}>
       <EditArticle id={id} />
-    </HydrationBoundary>
+    </Prefetched>
   );
 }

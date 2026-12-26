@@ -2,7 +2,7 @@ import { CircleAlert, CircleCheck } from "lucide-react";
 import { type ReactNode, useId, useLayoutEffect, useRef } from "react";
 
 type StoppedProps = {
-  title: string;
+  title: ReactNode;
   /** このままだとどうなるかと、次にできること */
   text: ReactNode;
   /** 決めてもらうことが、もう残っていないか */
@@ -30,9 +30,9 @@ export function Stopped({ title, text, settled, button, children }: StoppedProps
       ref={section}
       tabIndex={-1}
       aria-labelledby={id}
-      className="mt-6 rounded-card border border-line-strong p-4.5 outline-none"
+      className="mt-6 rounded-card border border-line-strong p-4 outline-none"
     >
-      <div ref={head} className="flex scroll-my-6 flex-wrap items-center gap-x-3.5 gap-y-3">
+      <div ref={head} className="flex scroll-my-6 flex-wrap items-center gap-x-4 gap-y-3">
         <span
           className={`grid size-11 flex-none place-items-center rounded-full bg-control ${settled ? "text-ink-muted" : "text-danger"}`}
         >

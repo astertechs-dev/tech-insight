@@ -1,4 +1,4 @@
-import { expect } from "@playwright/test";
+import { expect, type Locator } from "@playwright/test";
 import { expectAccessible } from "./accessibility";
 import {
   back,
@@ -182,7 +182,7 @@ test("記事の URL を直接開いても読める。リンクをコピーする
   );
 });
 
-for (const id of ["999999999", "0", "abc"]) {
+for (const id of ["999999999", "0", "abc", "%ff"]) {
   test(`記事のない URL（/articles/${id}）を開くと、404 で伝える`, async ({ page }) => {
     const response = await page.goto(`/articles/${id}`);
 
@@ -259,12 +259,15 @@ test("キーボードだけで、一覧を飛ばして記事へ移り、次の�
 
 test.describe("横に並べられない画面", () => {
   test.use({ viewport: { width: 390, height: 844 } });
+  const color = (row: Locator) =>
+    row.evaluate((link) => getComputedStyle(link.closest("li")!, "::before").backgroundColor);
 
   test("記事を開いている間は一覧を隠し、戻ると元の行に戻る", async ({ page }) => {
     await page.goto("/articles");
     await expect(reader(page)).toBeHidden(); // 選ぶまでは、一覧だけを見せる
-    const row = rows(page).nth(11);
-    await row.scrollIntoViewIfNeeded();
+    expect(await color(rows(page).first())).toBe(await color(rows(page).nth(1)));
+    const row = rows(page).nth(5);
+    await row.evaluate((link) => link.scrollIntoView()); // 行の上の端は、画面からはみ出す
     const [name, height] = [await row.textContent(), await top(row)];
     await row.click();
 
@@ -278,11 +281,11 @@ test.describe("横に並べられない画面", () => {
 
     await row.click();
     await link(page, "次の記事").click();
-    await expect(reader(page).getByText("13 / 1,000")).toBeVisible();
+    await expect(reader(page).getByText("7 / 1,000")).toBeVisible();
 
     await link(page, "一覧に戻る").click();
-    await expect(rows(page).nth(12)).toBeFocused();
-    await expect(rows(page).nth(12)).toBeInViewport({ ratio: 1 });
+    await expect(rows(page).nth(6)).toBeFocused();
+    await expect(rows(page).nth(6)).toBeInViewport({ ratio: 1 });
   });
 
   test("質問した答えでは、いちばん近い記事を、一覧より先に見せる", async ({ page }) => {
@@ -402,6 +405,20 @@ replicas: 3 # 台数
     await page.goBack();
     await expect(page).toHaveURL("/articles?category=DevOps&year=2020");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("DevOps、2020 年 の記事");
+  });
+
+  test("長い記事では、目次から、読みたい見出しへ移れる", async ({ page, post }) => {
+    const sections = ["準備", "切り替え", "戻し方"].map(
+      (name) => `# ${name}\n\n${"説明が続く。".repeat(100)}`,
+    );
+    await page.goto(await post("長い記事", sections.join("\n\n")));
+    const contents = reader(page).getByRole("navigation", { name: "目次" });
+    await contents.getByRole("link", { name: "切り替え" }).click();
+
+    const target = reader(page).getByRole("heading", { name: "切り替え" });
+    await expect(target).toBeFocused();
+    await expect(target).toBeInViewport({ ratio: 1 });
+    await expectAccessible(page);
   });
 
   test("長い記事の下から次の記事へ移ると、始めから読める", async ({ page }) => {

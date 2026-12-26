@@ -1,5 +1,6 @@
 import { ExternalLink } from "lucide-react";
 import { useId, useRef, useState } from "react";
+import { positionAfter } from "@/lib/lines";
 import { Choice } from "../choice";
 import { SEGMENTS_CLASSES } from "../segments";
 import { Mistake, Required } from "./field";
@@ -32,11 +33,23 @@ export function BodyField({ value, onChange, error, side, onTurn }: BodyFieldPro
   const source = useRef<HTMLTextAreaElement>(null);
   /** 書いているところの行。書き始めるまでは、先頭 */
   const [line, setLine] = useState(1);
-  const locate = ({ value, selectionEnd }: HTMLTextAreaElement) =>
+  /** 最後にカーソルがあったところと、そのときの本文 */
+  const caret = useRef<{ text: string; position: number }>(undefined);
+  const locate = ({ value, selectionEnd }: HTMLTextAreaElement) => {
+    caret.current = { text: value, position: selectionEnd };
     setLine(lineAt(value, selectionEnd));
+  };
+
+  /** 離れている間に、ほかの人の変更と合わせて本文が変わると、カーソルは終わりへ動く。書いていたところに戻す。 */
+  function restore(field: HTMLTextAreaElement) {
+    if (!caret.current || caret.current.text === field.value) return;
+    const { text, position } = caret.current;
+    const moved = positionAfter(text, field.value, position);
+    field.setSelectionRange(moved, moved);
+  }
 
   return (
-    <div className="@container rounded-card border border-line">
+    <div className="@container rounded-card border border-line-field">
       <div className="grid grid-cols-1 rounded-t-card border-b border-line bg-panel @3xl:grid-cols-2">
         <div className="flex min-h-12 flex-wrap items-center gap-x-4 py-1 pr-2 pl-4">
           <div className="mr-auto flex flex-wrap items-center gap-x-3">
@@ -64,7 +77,7 @@ export function BodyField({ value, onChange, error, side, onTurn }: BodyFieldPro
           </fieldset>
           <Toolbar
             source={source}
-            className={`-ml-2.5 flex-wrap @3xl:ml-0 @3xl:flex ${side === "source" ? "flex" : "hidden"}`}
+            className={`flex-wrap @max-3xl:-ml-2 @3xl:flex @max-3xl:pointer-coarse:-ml-3 ${side === "source" ? "flex" : "hidden"}`}
           />
         </div>
         <p
@@ -78,6 +91,7 @@ export function BodyField({ value, onChange, error, side, onTurn }: BodyFieldPro
         <textarea
           ref={source}
           id={id}
+          name="content"
           required
           aria-invalid={Boolean(error)}
           aria-describedby={error && `${id}-error`}
@@ -87,8 +101,9 @@ export function BodyField({ value, onChange, error, side, onTurn }: BodyFieldPro
             locate(currentTarget); // キーもマウスも使わずに書き換わると、onSelect は呼ばれない
           }}
           onSelect={({ currentTarget }) => locate(currentTarget)}
+          onFocus={({ currentTarget }) => restore(currentTarget)}
           spellCheck={false}
-          className={`h-writing min-h-40 w-full resize-y px-4 py-3.5 font-mono text-field focus:inset-ring-2 focus:inset-ring-focus focus:outline-hidden aria-[invalid=true]:not-focus:inset-ring aria-[invalid=true]:not-focus:inset-ring-danger @3xl:block ${side === "source" ? "block" : "hidden"}`}
+          className={`h-writing min-h-40 w-full resize-y p-4 font-mono text-field focus:inset-ring-2 focus:inset-ring-focus focus:outline-hidden aria-[invalid=true]:not-focus:inset-ring aria-[invalid=true]:not-focus:inset-ring-danger @3xl:block ${side === "source" ? "block" : "hidden"}`}
         />
         {/* 高さは、左の欄に合わせる */}
         <div

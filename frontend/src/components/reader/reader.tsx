@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { articleQuery, relatedQuery, relatedTo } from "@/lib/api/queries";
 import type { Conditions } from "@/lib/conditions";
 import { Answer, useAnswer } from "../answer";
 import { ArticleTitle } from "../article-title";
+import { KeepPlace } from "../keep-place";
 import { PageTitle } from "../page-title";
 import { Banner } from "../thumbnail";
 import { ArticleBody, type WithMarkdown } from "./article-body";
@@ -31,6 +32,7 @@ type ReaderProps = WithMarkdown & {
 
 /** 1 件の記事を読むところ。 */
 export function Reader({ id, preview, leading, conditions, Markdown, onReturn }: ReaderProps) {
+  const frame = useRef<HTMLElement>(null);
   const spot = useSpot(id, conditions);
   const { data: article, outdated } = useAnswer(articleQuery(id));
   const { data: related } = useAnswer(relatedQuery(id));
@@ -50,6 +52,7 @@ export function Reader({ id, preview, leading, conditions, Markdown, onReturn }:
 
   return (
     <article
+      ref={frame}
       id={READER_ID}
       tabIndex={-1}
       aria-label={title}
@@ -78,16 +81,18 @@ export function Reader({ id, preview, leading, conditions, Markdown, onReturn }:
         }}
       </Answer>
       {/* 記事を受け取れなければ、理由だけを伝える */}
-      {article && (
-        <>
-          {/* 次の記事が届くまでは、見えている前の記事のものを残す */}
-          <ArticleFoot key={article.id} article={article} conditions={conditions} />
-          <div className={besideOnly}>
-            <Steps spot={spot} />
-            <Related id={id} conditions={conditions} />
-          </div>
-        </>
-      )}
+      <KeepPlace to={frame}>
+        {article && (
+          <>
+            {/* 次の記事が届くまでは、見えている前の記事のものを残す */}
+            <ArticleFoot key={article.id} article={article} conditions={conditions} />
+            <div className={besideOnly}>
+              <Steps spot={spot} />
+              <Related id={id} conditions={conditions} />
+            </div>
+          </>
+        )}
+      </KeepPlace>
     </article>
   );
 }

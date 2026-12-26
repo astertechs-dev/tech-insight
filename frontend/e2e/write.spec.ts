@@ -154,7 +154,20 @@ test("足りない項目があれば、それぞれの欄のそばで伝え、�
   await expect(title(page)).toHaveAccessibleDescription("入力してください");
   const texts = ["入力してください", "入力してください", "選んでください", "日時を選んでください"];
   expect(await mistakes(page)).toEqual(texts);
+  const summary = page.getByRole("group", { name: "直すところが 4 つあります" });
+  await expect(summary.getByRole("button")).toHaveText([
+    "タイトル",
+    "著者",
+    "カテゴリ",
+    "公開日時",
+  ]);
   await expectAccessible(page);
+
+  // まとめからも、その欄へ移れる
+  await summary.getByRole("button", { name: "公開日時" }).click();
+  await expect(page.getByLabel("選んだ日時")).toBeFocused();
+  await summary.getByRole("button", { name: "タイトル" }).click();
+  await expect(title(page)).toBeFocused();
 
   // 直したところから、消えていく
   await page.keyboard.type("題名");
@@ -186,6 +199,39 @@ test("API から返事がなければ理由を伝え、書いたものを残す"
   discard(new URL(page.url()).pathname);
 });
 
+test("公開の返事だけが届かなくても、続けて公開すると、記事は 1 件しかできない", async ({
+  page,
+  request,
+  discard,
+}) => {
+  const name = "返事の届かない人";
+  await page.goto("/articles/new");
+  await title(page).fill("題名");
+  await body(page).fill("本文");
+  await author(page).fill(name);
+  await category(page, "Backend").check();
+  await page.route(
+    "**/api/v1/articles",
+    async (route) => {
+      await route.fetch(); // 記事はできている
+      await route.abort();
+    },
+    { times: 1 },
+  );
+  await body(page).press("ControlOrMeta+Enter");
+  const reason = page.getByRole("main").getByRole("alert");
+  await expect(reason).toContainText("公開できたか、分かりません");
+
+  await page.reload(); // 閉じて、開き直しても変わらない
+  await expect(reason).toContainText("そのまま、もう一度公開してください。");
+  await body(page).press("ControlOrMeta+Enter");
+  await expect(heading(page)).toHaveText("題名");
+  const posted = await request.get(`/api/v1/articles?${new URLSearchParams({ author: name })}`);
+  const { items } = await posted.json();
+  for (const { id } of items) discard(`/articles/${id}`);
+  expect(items).toHaveLength(1);
+});
+
 test("返事を待つ間にほかの画面へ移っても、戻ると、その続きから始まる", async ({
   page,
   discard,
@@ -209,7 +255,7 @@ test("返事を待つ間にほかの画面へ移っても、戻ると、その�
   const refused = page.waitForResponse("**/api/v1/articles");
   answer.resolve();
   await refused;
-  await link(page, "記事を書く").click();
+  await link(page, "続きを書く").click();
   await expect(author(page)).toHaveAccessibleDescription("入力してください");
   await expect(author(page)).toBeFocused();
 
@@ -218,7 +264,7 @@ test("返事を待つ間にほかの画面へ移っても、戻ると、その�
   await page.keyboard.type("Mori");
   await button(page, "公開する").click();
   await link(page, "一覧に戻る").click();
-  await link(page, "記事を書く").click();
+  await link(page, "続きを書く").click();
   await expect(title(page)).toHaveValue("題名");
   await expect(title(page)).toBeDisabled();
   await button(page, "公開しています…").press("Enter");
@@ -303,6 +349,12 @@ test("左右に並ばない画面では、書くことと、見え方を見る�
   await expect(body(page)).toBeFocused();
   await expect(source).toBeChecked();
   expect(await width(page)).toBe(320);
+  await result.check();
+  await page
+    .getByRole("group", { name: /^直すところが/ })
+    .getByRole("button", { name: "本文" })
+    .click();
+  await expect(body(page)).toBeFocused();
 
   // 文字を 2 倍に拡大しても、横にはみ出さない
   await page.addStyleTag({ content: "html { font-size: 200% }" });
