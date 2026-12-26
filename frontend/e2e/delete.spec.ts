@@ -183,6 +183,27 @@ test("選ばずに見ていた記事を消すと、次の記事と入れ替わ�
   await expect(reader(page)).toBeFocused();
 });
 
+test("書きかけのある記事を消してから戻ると、書いたものを、新しい記事として公開できる", async ({
+  page,
+  post,
+}) => {
+  const path = await post("書きかけのある記事", "消した本文");
+  await page.goto(`${path}/edit`);
+  const body = page.getByRole("textbox", { name: "本文" });
+  await body.fill("書き足した本文");
+  await link(page, "記事に戻る").click();
+  await read(page, "消した本文");
+  await start(page).click();
+  await choice(page, "削除する").click();
+  await expect(notice(page)).toContainText("削除しました");
+  await expect(link(page, "書きかけのある記事")).toHaveCount(0); // 一覧を受け取り直すまで待つ
+
+  await page.goBack();
+  await expect(page).toHaveURL(`${path}/edit`);
+  await expect(page.getByRole("region", { name: "この記事は、削除されています" })).toBeVisible();
+  await expect(body).toHaveValue("書き足した本文");
+});
+
 test("選ばずに見ていた記事が、返事のないまま消えていたら、枠を閉じてから、消えていたと伝える", async ({
   page,
   post,

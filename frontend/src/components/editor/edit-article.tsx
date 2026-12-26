@@ -26,10 +26,11 @@ import { Stopped } from "./stopped";
 
 /** 公開した記事を編集する画面。 */
 export function EditArticle({ id }: { id: number }) {
-  const { refusal } = useDraft(String(id)).writing;
-  // 保存しようとして、消されていると分かったら、書いたものを、新しい記事として公開してもらう
+  const { written, refusal } = useDraft(String(id)).writing;
+  const { failure } = useAnswer(articleQuery(id));
+  // 書いたものがあるのに、記事が消されていたら、新しい記事として公開してもらう。開いたときか、保存しようとしたときに分かる
   const [deleted, setDeleted] = useState(false);
-  if (!deleted && isNotFound(refusal)) setDeleted(true);
+  if (!deleted && (isNotFound(refusal) || (written && isNotFound(failure)))) setDeleted(true);
   return deleted ? <NewArticle deleted={String(id)} /> : <Editor id={id} />;
 }
 
