@@ -1,5 +1,6 @@
 """文章からベクトルを計算する。"""
 
+import os
 from pathlib import Path
 from threading import Lock
 from typing import Annotated, Protocol
@@ -7,7 +8,7 @@ from typing import Annotated, Protocol
 import numpy as np
 from fastapi import Depends, Request
 from numpy.typing import NDArray
-from onnxruntime import InferenceSession
+from onnxruntime import InferenceSession, SessionOptions
 from tokenizers import Tokenizer, Truncation
 
 from techinsight.embedding.models import DIMENSIONS
@@ -15,6 +16,10 @@ from techinsight.embedding.models import DIMENSIONS
 type Vector = NDArray[np.float32]
 
 MAX_TOKENS = 1024  # これより長い記事は、始めの部分だけを使う
+
+# 1 件の計算を分担するスレッドの数。決めないと CPU の数だけ使い、待ち合う時間が増えて、遅くなる。
+# 24 スレッドの計算機では、4 つのときが、決めないときの 4 倍ほど速く、8 つに増やしても変わらなかった
+MAX_THREADS = 4
 
 # 質問のベクトルから、中身のない質問のベクトルを、この割合だけ引く。引かないと、「テスト」のような
 # 短い記事が、どの質問とも近くなる。割合の決め方は docs/adr/0002 に書いた
@@ -45,8 +50,10 @@ class OnnxEmbedder:
         tokenizer = Tokenizer.from_file(str(directory / "tokenizer.json"))
         tokenizer.truncation = Truncation(max_length=MAX_TOKENS)
         self._tokenizer = tokenizer.compile()
+        options = SessionOptions()
+        options.intra_op_num_threads = min(MAX_THREADS, os.process_cpu_count() or 1)
         self._model = InferenceSession(
-            directory / "model_q4.onnx", providers=["CPUExecutionProvider"]
+            directory / "model_q4.onnx", options, providers=["CPUExecutionProvider"]
         )
         # 同時に計算しても少ししか速くならず、使うメモリが件数の分だけ増えるので、1 件ずつ計算する。
         # 質問は記事とは別の列に並べる。長い記事の計算には 1 秒以上かかり、投稿が重なると長く待つ
