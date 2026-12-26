@@ -2,7 +2,7 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import { type ApiError, isConflict, isNotFound, isUnanswered } from "@/lib/api/error";
 import { putArticle } from "@/lib/api/mutations";
 import { articleQuery, getArticle } from "@/lib/api/queries";
@@ -32,27 +32,49 @@ import { EditorHead } from "./editor-head";
 import { NewArticle } from "./new-article";
 import { Stopped } from "./stopped";
 
+type EditArticleProps = {
+  id: number;
+  /** サーバーで尋ねたときに、記事がなかったか */
+  missing?: boolean;
+};
+
 /** 公開した記事を編集する画面。 */
-export function EditArticle({ id }: { id: number }) {
-  const { written, refusal } = useDraft(String(id)).writing;
-  const { failure } = useAnswer(articleQuery(id));
+export function EditArticle({ id, missing }: EditArticleProps) {
+  const { written, sending } = useDraft(String(id)).writing;
+  const { data, failure } = useAnswer(articleQuery(id));
   // 書いたものがあるのに、記事が消されていたら、新しい記事として公開してもらう。開いたときか、保存しようとしたときに
-  // 分かる。公開した返事がないまま開き直したときは、前に受け取った記事が残っていても、その続きから始める
-  const [deleted, setDeleted] = useState(false);
-  const gone = isNotFound(refusal) || (written && (written.post || isNotFound(failure)));
-  if (!deleted && gone) setDeleted(true);
-  return deleted ? <NewArticle deleted={String(id)} /> : <Editor id={id} />;
+  // 分かる。元に戻った記事が届いたら、編集の続きに戻す。ただし、公開した返事がないままなら、記事があっても、
+  // 二重に公開しないように、その続きから始める
+  const gone = !data && (missing || isNotFound(failure));
+  const republish = Boolean(written && (written.post || gone));
+  // 送っている間は、記事が消えても元に戻っても、送ったときの画面のままにする
+  const [republishing, setRepublishing] = useState(republish);
+  if (republishing !== republish && !sending) setRepublishing(republish);
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  return (
+    <KeepPlace to={heading} className="contents">
+      {republishing ? <NewArticle deleted={String(id)} /> : <Editor id={id} heading={heading} />}
+    </KeepPlace>
+  );
 }
 
-function Editor({ id }: { id: number }) {
+type EditorProps = {
+  id: number;
+  /** 画面の見出しを入れておくところ */
+  heading: RefObject<HTMLHeadingElement | null>;
+};
+
+function Editor({ id, heading }: EditorProps) {
   const { store, writing } = useDraft(String(id));
-  const { written, replaced, saved, sending, refusal, published, watched } = writing;
+  const { written, replaced, saved, sending, published, watched } = writing;
+  // 消されていると断られた後でも、この画面に戻ってきたなら、記事は元に戻っている
+  const refusal = isNotFound(writing.refusal) ? undefined : writing.refusal;
   const router = useRouter();
   const client = useQueryClient();
   const notify = useNotify();
   const conditions = parseConditions(Object.fromEntries(useSearchParams()));
   const back = hrefWith(conditions, { article: id });
-  const heading = useRef<HTMLHeadingElement>(null);
 
   const query = articleQuery(id);
   const { data: latest } = useAnswer(query);
@@ -104,7 +126,7 @@ function Editor({ id }: { id: number }) {
         }
       }
       // `fetchQuery` は、待つ間に画面を離れると受け取るのをやめて、前に受け取った記事を答える
-      const latest = await getArticle(id);
+      const latest = await getArticle(id).catch(askAgain);
       client.setQueryData(query.queryKey, latest);
       // 見せたところは、上書きすると決めて押している。見せた後の変更とだけ合わせる
       const again = merge({ draft, base: { ...edited!.base, unsettled: [] } }, latest);
@@ -137,13 +159,19 @@ function Editor({ id }: { id: number }) {
     const update = toUpdate(draft, base);
     if (!update) return;
     try {
-      client.setQueryData(query.queryKey, await putArticle(id, update));
+      client.setQueryData(query.queryKey, await putArticle(id, update).catch(askAgain));
     } catch (error) {
       if (isUnanswered(error as ApiError)) {
         revise({ draft, base: { article: base.article, unsettled: [], sent: draft } });
       }
       throw error;
     }
+  }
+
+  /** 消されていて断られたなら、前に受け取った記事を忘れて、尋ね直す。その答えで、`EditArticle` が画面を替える。 */
+  async function askAgain(error: ApiError): Promise<never> {
+    if (isNotFound(error)) await client.resetQueries({ queryKey: query.queryKey });
+    throw error;
   }
 
   return (
@@ -238,6 +266,12 @@ function Editor({ id }: { id: number }) {
 function resume(written?: Written, article?: ArticleUpdate): Edited | undefined {
   const base = written?.base ?? (article && { article, unsettled: [] });
   if (!base) return undefined;
-  const edited = { draft: written?.draft ?? draftOf(base.article), base };
+  const before = draftOf(base.article);
+  const draft = written?.draft ?? before;
+  // 消されていた間に、新しい記事として公開しようとしていたら、日時を選んでいないことがある
+  const edited = {
+    draft: { ...draft, published_at: draft.published_at ?? before.published_at },
+    base,
+  };
   return article ? merge(edited, article) : edited;
 }

@@ -7,6 +7,7 @@ import { type ApiError, isInvalid, isNotFound, isUnanswered } from "@/lib/api/er
 import { postArticle } from "@/lib/api/mutations";
 import { LIST_PATH } from "@/lib/conditions";
 import { type Draft, EMPTY_DRAFT, isSame, isStarted, newPostKey } from "@/lib/draft";
+import { rewrite } from "@/lib/merge";
 import { Button, BUTTON_CLASSES, LOOK_CLASSES } from "../button";
 import { useDraft } from "../draft-provider";
 import { Main } from "../main";
@@ -43,6 +44,13 @@ export function NewArticle({ deleted }: NewArticleProps) {
   useEffect(() => {
     if (published) router.replace(`/articles/${published}`);
   }, [published, router]);
+
+  /** 書いたものを残す。消された記事が元に戻ったら、続きを保存できるように、もとにした記事も一緒に残す。 */
+  function change(changes: Partial<Draft>) {
+    const next = { ...draft, ...changes };
+    const base = written?.base;
+    store.write({ ...(base ? rewrite({ draft, base }, next) : { draft: next }), post });
+  }
 
   async function publish() {
     // 同じ番号で送り直せば、公開できていたときも、同じ内容の記事は増えない。内容が違えば、別の記事になる
@@ -125,7 +133,7 @@ export function NewArticle({ deleted }: NewArticleProps) {
         action={deleted ? "republish" : "publish"}
         draft={draft}
         ready={watched}
-        onChange={(changes) => store.write({ draft: { ...draft, ...changes }, post })}
+        onChange={change}
         refusal={isNotFound(refusal) ? undefined : refusal} // 消されていることは、上の枠で伝えた
         unsure={whatToDo()}
         sending={sending}
