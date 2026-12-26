@@ -30,6 +30,8 @@
   --color-ink-faint: light-dark(#55606d, #98a2af);
   --color-line: light-dark(#e1e6eb, #2b323c);
   --color-line-strong: light-dark(#b9c2cc, #4a5563);
+  /* 書く欄と、選ぶところの枠。どこに書けるのかが、枠だけで分かるように、ほかの線より濃くする */
+  --color-line-field: light-dark(#848f9c, #5c6776);
 
   /* 役割のある色。青は、押してほしいボタン、リンク、近さにだけ使う */
   --color-action: light-dark(#17479e, #2f62c4);
@@ -241,6 +243,7 @@
     :root {
       --color-line: #78838f;
       --color-line-strong: #78838f;
+      --color-line-field: #78838f;
     }
   }
 

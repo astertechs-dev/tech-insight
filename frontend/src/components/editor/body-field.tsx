@@ -36,7 +36,7 @@ export function BodyField({ value, onChange, error, side, onTurn }: BodyFieldPro
     setLine(lineAt(value, selectionEnd));
 
   return (
-    <div className="@container rounded-card border border-line">
+    <div className="@container rounded-card border border-line-field">
       <div className="grid grid-cols-1 rounded-t-card border-b border-line bg-panel @3xl:grid-cols-2">
         <div className="flex min-h-12 flex-wrap items-center gap-x-4 py-1 pr-2 pl-4">
           <div className="mr-auto flex flex-wrap items-center gap-x-3">

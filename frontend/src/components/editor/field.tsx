@@ -3,7 +3,7 @@ import { type ReactNode, useId } from "react";
 
 /** 書き込む欄の見た目。文字の大きさは、欄ごとに決める */
 export const INPUT_CLASSES =
-  "block min-h-control w-full rounded-control bg-panel px-3 py-1.5 inset-ring inset-ring-line-strong focus:outline-hidden focus:inset-ring-2 focus:inset-ring-focus aria-[invalid=true]:not-focus:inset-ring-danger";
+  "block min-h-control w-full rounded-control bg-panel px-3 py-1.5 inset-ring inset-ring-line-field focus:outline-hidden focus:inset-ring-2 focus:inset-ring-focus aria-[invalid=true]:not-focus:inset-ring-danger";
 
 type FieldProps = {
   label: string;
