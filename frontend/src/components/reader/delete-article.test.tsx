@@ -41,13 +41,18 @@ const unanswered = () => Promise.reject<Response>(new TypeError("offline"));
 
 /** API に届いた、消してほしいという頼み */
 const answer = vi.fn<(url: string) => Response | Promise<Response>>();
+/** API に届いた、元に戻してほしいという頼み */
+const answerRestore = vi.fn<(url: string) => Response | Promise<Response>>();
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   answer.mockImplementation(DELETED);
+  answerRestore.mockImplementation(() => Response.json(ARTICLE));
   vi.stubGlobal("fetch", async ({ url, method }: Request) => {
+    const path = url.replace(window.location.origin, "");
+    if (method === "PUT") return answerRestore(path);
     expect(method).toBe("DELETE");
-    return answer(url.replace(window.location.origin, ""));
+    return answer(path);
   });
   window.history.replaceState(null, "", "/articles/5?category=Backend&page=2");
 });
@@ -89,13 +94,53 @@ const notice = () => screen.getByRole("region", { name: "お知らせ" });
 const place = () => window.location.pathname + window.location.search;
 
 describe("DeleteArticle", () => {
+  it("間違えて消しても、お知らせから元に戻せる。戻したら、その記事を、前と同じ一覧と並べて開ける", async () => {
+    const waiting = deferred<Response>();
+    answerRestore.mockReturnValue(waiting.promise);
+    const { client, user, ask, leave } = open();
+    await ask();
+    await user.click(button("削除する"));
+    const undo = await screen.findByRole("button", { name: "元に戻す" });
+    leave(); // この部品は、消した記事と一緒になくなる
+    const list = articlesQuery(LISTING.conditions).queryKey;
+    client.setQueryData(list, LISTING);
+
+    await user.click(undo);
+    expect(notice()).toHaveTextContent("元に戻しています…");
+    expect(answerRestore.mock.calls).toEqual([["/api/v1/articles/5/restore"]]);
+    waiting.resolve(Response.json(ARTICLE));
+
+    const opened = await screen.findByRole("link", { name: "記事を開く" });
+    expect(opened).toHaveAttribute("href", "/articles/5?category=Backend&page=2");
+    expect(notice()).toHaveTextContent(/^元に戻しました。/);
+    expect(notice()).toHaveFocus(); // 押したボタンがなくなっても、続けてリンクを選べる
+    expect(client.getQueryState(list)?.isInvalidated).toBe(true);
+  });
+
+  it("元に戻せなければ、理由を伝えて、もう一度試せるようにする", async () => {
+    answerRestore.mockImplementationOnce(refused(503, "database-unavailable"));
+    answerRestore.mockImplementationOnce(unanswered); // 返事がなければ、戻っていることがある
+    const { user, ask } = open();
+    await ask();
+    await user.click(button("削除する"));
+    await user.click(await screen.findByRole("button", { name: "元に戻す" }));
+    for (const text of [
+      "元に戻せませんでした。database-unavailable の理由。",
+      "元に戻せたか、分かりません。API から返事がありません。",
+    ]) {
+      await waitFor(() => expect(notice()).toHaveTextContent(text));
+      await user.click(button("もう一度試す"));
+    }
+    await waitFor(() => expect(notice()).toHaveTextContent(/^元に戻しました。/));
+  });
+
   it("題名が同じ記事とも見分けられるように見せ、確かめるまでは消さない", async () => {
     const { user } = open();
     expect(dialog()).not.toBeInTheDocument();
     await user.click(start());
 
     expect(dialog()).toHaveAccessibleDescription(
-      /^記事 5: ?副題 Backend Sato 2025\/9\/20 削除すると、元には戻せません。$/,
+      /^記事 5: ?副題 Backend Sato 2025\/9\/20 削除した直後なら、元に戻せます。$/,
     );
     // 開くと、はじめのボタンに現在地が移る。続けて Enter キーを押しても、消えない
     const choices = within(dialog()!).getAllByRole("button");
@@ -141,7 +186,7 @@ describe("DeleteArticle", () => {
     await ask();
     await user.click(button("削除する"));
 
-    await waitFor(() => expect(notice()).toHaveTextContent(/^削除しました$/));
+    await waitFor(() => expect(notice()).toHaveTextContent(/^削除しました元に戻す$/));
     expect(answer.mock.calls).toEqual([["/api/v1/articles/5?version=3"]]);
     expect(dialog()).not.toBeInTheDocument();
     expect(place()).toBe("/articles?category=Backend&page=2");
@@ -163,7 +208,7 @@ describe("DeleteArticle", () => {
     await ask();
     await user.click(button("削除する"));
 
-    await waitFor(() => expect(notice()).toHaveTextContent(/^削除しました$/));
+    await waitFor(() => expect(notice()).toHaveTextContent(/^削除しました元に戻す$/));
     expect(place()).toBe(`/articles?category=Backend${page}`);
   });
 
@@ -174,7 +219,7 @@ describe("DeleteArticle", () => {
     await ask();
     await user.click(button("削除する"));
 
-    await waitFor(() => expect(notice()).toHaveTextContent(/^削除しました$/));
+    await waitFor(() => expect(notice()).toHaveTextContent(/^削除しました元に戻す$/));
     expect(place()).toBe("/articles?category=Backend&page=2"); // 残った 40 件は、2 ページに収まる
   });
 
@@ -185,7 +230,7 @@ describe("DeleteArticle", () => {
     client.setQueryData(articleQuery(5).queryKey, ARTICLE);
     await ask();
     await user.click(button("削除する"));
-    await waitFor(() => expect(notice()).toHaveTextContent(/^削除しました$/));
+    await waitFor(() => expect(notice()).toHaveTextContent(/^削除しました元に戻す$/));
     preview();
 
     expect(client.getQueryState(list)?.isInvalidated).toBe(true);
@@ -264,6 +309,7 @@ describe("DeleteArticle", () => {
     answer.mockImplementation(NOT_FOUND);
     await user.click(button("削除する"));
     await waitFor(() => expect(notice()).toHaveTextContent("すでに削除されています"));
+    expect(button("元に戻す")).toBeVisible(); // はじめに送ったときに、消えていたのかもしれない
     expect(dialog()).not.toBeInTheDocument();
     expect(place()).toBe("/articles?category=Backend&page=2");
   });
@@ -312,7 +358,7 @@ describe("DeleteArticle", () => {
   );
 
   it.each([
-    ["消えたら、消した記事を忘れて", DELETED, /^削除しました$/, false],
+    ["消えたら、消した記事を忘れて", DELETED, /^削除しました元に戻す$/, false],
     ["すでに消えていたら、消した記事を忘れて", NOT_FOUND, /すでに/, false],
     ["消せなければ、記事を開くリンクを添えて", refused(503, "x"), /できませんでした/, true],
   ])(

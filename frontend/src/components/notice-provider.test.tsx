@@ -2,7 +2,7 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderInApp } from "@/test/render";
-import { useNotify } from "./notice-provider";
+import { type NoticeExtras, useNotify } from "./notice-provider";
 
 const place = vi.hoisted(() => ({ path: "" }));
 vi.mock("next/navigation", () => ({ usePathname: () => place.path }));
@@ -11,16 +11,14 @@ beforeEach(() => {
   place.path = "/articles/1/edit";
 });
 
-type ScreenProps = { text: string; retry?: { href: string; name: string } };
-
 /** `text` を伝えるボタンだけの画面 */
-function Screen({ text, retry }: ScreenProps) {
+function Screen({ text, extras }: { text: string; extras?: NoticeExtras }) {
   const notify = useNotify();
-  return <button onClick={() => notify(text, retry)}>伝える</button>;
+  return <button onClick={() => notify(text, extras)}>伝える</button>;
 }
 
-function open(text = "保存しました", retry?: ScreenProps["retry"]) {
-  const { rerender } = renderInApp(<Screen text={text} retry={retry} />);
+function open(text = "保存しました", extras?: NoticeExtras) {
+  const { rerender } = renderInApp(<Screen text={text} extras={extras} />);
   return {
     user: userEvent.setup(),
     move: (path: string, text = "保存しました") => {
@@ -48,15 +46,35 @@ describe("NoticeProvider", () => {
     expect(area()).toHaveFocus();
   });
 
-  it("やり直せる画面があれば、開くリンクを添える。開いたら、お知らせは閉じる", async () => {
-    const retry = { href: "#edit", name: "編集する画面を開く" };
-    const { user } = open("保存できませんでした。", retry);
+  it("続きをする画面があれば、開くリンクを添える。開いたら、お知らせは閉じる", async () => {
+    const link = { href: "#edit", name: "編集する画面を開く" };
+    const { user } = open("保存できませんでした。", { failed: true, link });
     await user.click(send());
 
-    const link = within(area()).getByRole("link", { name: "編集する画面を開く" });
-    expect(link).toHaveAttribute("href", "#edit");
-    await user.click(link);
+    const shown = within(area()).getByRole("link", { name: "編集する画面を開く" });
+    expect(shown).toHaveAttribute("href", "#edit");
+    await user.click(shown);
     expect(area()).toHaveTextContent(/^$/);
+  });
+
+  it("その場でできることがあれば、ボタンを添える。次に伝えるまでは、続けて押しても受け付けない", async () => {
+    const run = vi.fn();
+    const action = { name: "元に戻す", doing: "元に戻しています…", run };
+    const { user } = open("削除しました", { action });
+    await user.click(send());
+    // ボタンがあることも、読み上げで伝わる
+    expect(area().querySelector("[aria-live]")).toHaveTextContent(/^削除しました元に戻す$/);
+
+    const button = within(area()).getByRole("button", { name: "元に戻す" });
+    await user.click(button);
+    expect(button).toHaveTextContent("元に戻しています…");
+    expect(button).toHaveFocus();
+    await user.click(button);
+    expect(run).toHaveBeenCalledOnce();
+
+    await user.click(send());
+    await user.click(within(area()).getByRole("button", { name: "元に戻す" }));
+    expect(run).toHaveBeenCalledTimes(2);
   });
 
   it("伝えてから移った先でも見せ、そこを離れたら消す", async () => {

@@ -74,8 +74,11 @@ export function NewArticle({ deleted }: NewArticleProps) {
     const { watched, written: left } = store.read();
     if (watched) return;
     notify(`${left?.post ? UNSURE : "公開できませんでした"}。書きかけは残っています。`, {
-      href: `/articles/${deleted ? `${deleted}/edit` : "new"}`,
-      name: `${deleted ? "編集する" : "書く"}画面を開く`,
+      failed: true,
+      link: {
+        href: `/articles/${deleted ? `${deleted}/edit` : "new"}`,
+        name: `${deleted ? "編集する" : "書く"}画面を開く`,
+      },
     });
   }
 

@@ -127,8 +127,8 @@ function Editor({ id }: { id: number }) {
         ? "保存できたか、分かりません"
         : "保存できませんでした";
     notify(`${reason}。変更は残っています。`, {
-      href: editHref({ ...conditions, article: id }),
-      name: "編集する画面を開く",
+      failed: true,
+      link: { href: editHref({ ...conditions, article: id }), name: "編集する画面を開く" },
     });
   }
 

@@ -85,17 +85,17 @@ export const top = async (target: Locator) => (await target.boundingBox())?.y ??
 export const width = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth);
 
 /** Tab キーだけで、その部品か、その文字で始まるところまで進む。 */
-export async function tabTo(page: Page, target: Locator | string) {
+export async function tabTo(page: Page, target: Locator | string, key = "Tab") {
   const focused = page.locator(":focus");
   for (let i = 0; i < 40; i++) {
-    await page.keyboard.press("Tab");
+    await page.keyboard.press(key);
     const arrived =
       typeof target === "string"
         ? (await focused.textContent())?.startsWith(target)
         : (await target.and(focused).count()) > 0;
     if (arrived) return;
   }
-  throw new Error(`Tab キーで ${target} まで進めない`);
+  throw new Error(`${key} キーで ${target} まで進めない`);
 }
 
 /** React がその部品を受け持つまで待つ。受け持った要素には、印が付く。 */

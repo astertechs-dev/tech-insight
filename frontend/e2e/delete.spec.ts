@@ -5,6 +5,7 @@ const start = (page: Page) => page.getByRole("button", { name: "この記事を�
 const dialog = (page: Page) => page.getByRole("dialog", { name: "この記事を削除しますか？" });
 const choice = (page: Page, name: string) => dialog(page).getByRole("button", { name });
 const notice = (page: Page) => page.getByRole("region", { name: "お知らせ" });
+const undo = (page: Page) => notice(page).getByRole("button", { name: "元に戻す" });
 /** 本文が届くのを待つ */
 const read = (page: Page, text: string) => expect(reader(page).getByText(text)).toBeVisible();
 
@@ -33,7 +34,7 @@ for (const [screen, viewport] of [
 
       await start(page).click();
       await expect(dialog(page)).toHaveAccessibleDescription(
-        /^消す記事 ?: 副題 DevOps Tanaka 2020\/1\/1 削除すると、元には戻せません。$/,
+        /^消す記事 ?: 副題 DevOps Tanaka 2020\/1\/1 削除した直後なら、元に戻せます。$/,
       );
       await expect(dialog(page)).toBeInViewport({ ratio: 1 });
       await choice(page, "削除する").click();
@@ -49,6 +50,30 @@ for (const [screen, viewport] of [
     });
   });
 }
+
+test("間違えて消しても、すぐに元に戻せる。一覧の同じところに戻り、続けて読める", async ({
+  page,
+  post,
+}) => {
+  const path = await post("間違えて消す記事", "戻ってくる本文");
+  const list = "/articles?category=DevOps&author=Tanaka&sort=oldest";
+  await page.goto(list);
+  const order = () => rows(page).evaluateAll((all) => all.map((row) => row.getAttribute("href")));
+  const before = await order();
+  await link(page, /^間違えて消す記事/).click();
+  await read(page, "戻ってくる本文");
+  await start(page).click();
+  await choice(page, "削除する").click();
+  await expect(link(page, /^間違えて消す記事/)).toHaveCount(0);
+
+  await undo(page).click();
+  await expect(notice(page)).toContainText("元に戻しました");
+  await expect.poll(order).toEqual(before);
+  await expect(page).toHaveURL(list); // 見ているところからは、動かさない
+  await link(page, "記事を開く").click();
+  await expect(page).toHaveURL(path + new URL(list, page.url()).search);
+  await read(page, "戻ってくる本文");
+});
 
 test("続けて押しても、確かめる前には消えない", async ({ page, post }) => {
   const path = await post("押し間違えた記事", "残る本文");
@@ -110,6 +135,14 @@ test("キーボードだけで消せる。確かめている間は、後ろの�
   await expect(page).toHaveURL("/articles");
   await expect(notice(page)).toContainText("削除しました");
   await expect(page.locator(":focus")).toHaveId("results"); // 一覧にない記事だったので、一覧の始めに移る
+
+  await tabTo(page, undo(page), "Shift+Tab");
+  await page.keyboard.press("Enter");
+  await expect(notice(page)).toContainText("元に戻しました");
+  await page.keyboard.press("Tab");
+  await expect(link(page, "記事を開く")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await read(page, "消える本文");
 });
 
 test("読んだ後にほかの人が更新していたら、消さずに、最新の内容を見せる", async ({ page, post }) => {
@@ -246,6 +279,9 @@ test("選ばずに見ていた記事が、返事のないまま消えていた�
   await expect(link(page, "返事のないまま消える記事")).toHaveCount(0);
   await expect(reader(page)).not.toHaveAccessibleName("返事のないまま消える記事");
   await expect(reader(page)).toBeFocused();
+  // キャンセルを押したので、残っていると思っている。そのまま続けられるようにする
+  await undo(page).click();
+  await expect(link(page, "返事のないまま消える記事")).toBeVisible();
 });
 
 test("一覧に 1 件だけの記事を、選ばずに見たまま消すと、一覧の見出しから続けられる", async ({

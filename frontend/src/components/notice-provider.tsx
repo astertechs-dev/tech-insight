@@ -7,17 +7,33 @@ import { createContext, type ReactNode, use, useCallback, useState } from "react
 import { Button } from "./button";
 import { KeepPlace } from "./keep-place";
 
-type Notice = {
+/** お知らせに添えるもの */
+export type NoticeExtras = {
+  /** うまくいかなかったことを伝えているか */
+  failed?: boolean;
+  /** 続きをする画面へのリンク */
+  link?: { href: string; name: string };
+  /** その場でできること */
+  action?: {
+    name: string;
+    /** 押してから終わるまでの、ボタンの名前 */
+    doing: string;
+    /** 終わったら、うまくいかなくても、次のお知らせで伝える */
+    run: () => void;
+  };
+};
+
+type Notice = NoticeExtras & {
   text: string;
-  /** うまくいかなかったときに、続きをする画面へのリンク */
-  retry?: { href: string; name: string };
+  /** `action` を始めて、終わるのを待っているか */
+  running?: boolean;
   /** 見せている画面。まだ見せていなければ、ない */
   path?: string;
   /** 伝えた後に、ほかの画面へ移ったか */
   moved?: boolean;
 };
 
-type Notify = (text: string, retry?: Notice["retry"]) => void;
+type Notify = (text: string, extras?: NoticeExtras) => void;
 
 const NoticeContext = createContext<Notify>(() => {});
 
@@ -28,8 +44,13 @@ export const useNotify = () => use(NoticeContext);
 export function NoticeProvider({ children }: { children: ReactNode }) {
   const path = usePathname();
   const [notice, setNotice] = useState<Notice>();
-  const notify = useCallback<Notify>((text, retry) => setNotice({ text, retry }), []);
+  const notify = useCallback<Notify>((text, extras) => setNotice({ ...extras, text }), []);
   const close = () => setNotice(undefined);
+
+  function run(notice: Notice) {
+    setNotice({ ...notice, running: true });
+    notice.action?.run();
+  }
 
   // 読む前に消えないように、時間では消さない。
   // 保存や削除が終わると、たいていはすぐに画面を移るので、移った先でも見せ、そこを離れたら消す
@@ -37,7 +58,7 @@ export function NoticeProvider({ children }: { children: ReactNode }) {
     setNotice(notice.moved ? undefined : { ...notice, path, moved: notice.path !== undefined });
   }
 
-  const Icon = notice?.retry ? CircleAlert : CircleCheck;
+  const Icon = notice?.failed ? CircleAlert : CircleCheck;
   return (
     <NoticeContext value={notify}>
       <KeepPlace
@@ -56,20 +77,29 @@ export function NoticeProvider({ children }: { children: ReactNode }) {
             <Icon
               size={18}
               aria-hidden
-              className={`flex-none ${notice.retry ? "text-danger" : "text-ink-muted"}`}
+              className={`flex-none ${notice.failed ? "text-danger" : "text-ink-muted"}`}
             />
           )}
-          {/* 文字だけを読み上げる。先に置いておかないと、読み上げられないことがある */}
-          <p aria-live="polite">
-            {notice?.text}
-            {notice?.retry && (
-              <Link
-                href={notice.retry.href}
-                onClick={close}
-                className="inline-block font-bold underline underline-offset-3"
-              >
-                {notice.retry.name}
-              </Link>
+          {/* 文と、続けてできることだけを読み上げる。先に置いておかないと、読み上げられないことがある */}
+          <p aria-live="polite" className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            {notice && (
+              <span>
+                {notice.text}
+                {notice.link && (
+                  <Link
+                    href={notice.link.href}
+                    onClick={close}
+                    className="inline-block font-bold underline underline-offset-3"
+                  >
+                    {notice.link.name}
+                  </Link>
+                )}
+              </span>
+            )}
+            {notice?.action && (
+              <Button onClick={() => run(notice)} aria-disabled={notice.running}>
+                {notice.running ? notice.action.doing : notice.action.name}
+              </Button>
             )}
           </p>
           {notice && (

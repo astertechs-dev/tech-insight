@@ -4,7 +4,7 @@ import { hashKey, type QueryClient, useQueryClient } from "@tanstack/react-query
 import { useEffect, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { type ApiError, isConflict, isNotFound, isUnanswered } from "@/lib/api/error";
-import { deleteArticle } from "@/lib/api/mutations";
+import { deleteArticle, restoreArticle } from "@/lib/api/mutations";
 import {
   articleQuery,
   type Articles,
@@ -20,7 +20,7 @@ import { ArticleTitle } from "../article-title";
 import { Button } from "../button";
 import { Failure } from "../failure";
 import { lastPageOf } from "../list/pages";
-import { useNotify } from "../notice-provider";
+import { type NoticeExtras, useNotify } from "../notice-provider";
 
 /**
  * 枠を開いた後、触れるのをやめてから、「削除する」を受け付け始めるまでの時間（ミリ秒）。
@@ -107,7 +107,9 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
   async function askAgain() {
     const { queryKey } = articleQuery(article.id);
     await client.resetQueries({ queryKey });
-    if (isNotFound(client.getQueryState(queryKey)?.error)) notify(ALREADY_GONE);
+    if (isNotFound(client.getQueryState(queryKey)?.error)) {
+      notify(ALREADY_GONE, { action: restoring(article.id) });
+    }
     // この記事のことは、いま尋ねた。続けて尋ねると、消えていても、その返事が届くまで見え続ける
     const asked = hashKey(queryKey);
     void client.invalidateQueries({ predicate: ({ queryHash }) => queryHash !== asked });
@@ -124,7 +126,7 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
     }
 
     close();
-    notify(notice);
+    notify(notice, { action: restoring(id) });
     if (dialog.current) setDeleted(id);
     else forget(client, id);
     returnToList(id);
@@ -137,14 +139,39 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
     if (dialog.current?.open) setFailure(failure);
     else
       notify(unsure ? `${failure.message}。` : "記事を削除できませんでした。", {
-        href: hrefWith(conditions, { article: article.id }),
-        name: "記事を開く",
+        failed: true,
+        link: linkTo(article.id),
       });
 
     if (!unsure)
       void client.invalidateQueries(); // ほかの人が更新しているか、消していることもある
     else if (!dialog.current?.open) void askAgain();
   }
+
+  /** 消した記事を元に戻す、お知らせのボタン。押すころには、この部品は、消した記事と一緒になくなっている。 */
+  function restoring(id: number, name = "元に戻す"): NoticeExtras["action"] {
+    async function run() {
+      try {
+        await restoreArticle(id);
+      } catch (error) {
+        const failure = error as ApiError;
+        const result = isUnanswered(failure)
+          ? "元に戻せたか、分かりません"
+          : "元に戻せませんでした";
+        const action = restoring(id, "もう一度試す");
+        return notify(`${result}。${failure.message}。`, { failed: true, action });
+      }
+      void client.invalidateQueries();
+      notify("元に戻しました。", { link: linkTo(id) });
+    }
+    return { name, doing: "元に戻しています…", run };
+  }
+
+  /** 記事を、横に並べた一覧と一緒に開くリンク */
+  const linkTo = (id: number) => ({
+    href: hrefWith(conditions, { article: id }),
+    name: "記事を開く",
+  });
 
   /** 消した記事を閉じて、一覧の続きを見せる。 */
   function returnToList(id: number) {
@@ -198,7 +225,7 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
                 <ArticleTitle as="p" title={asked.title} />
                 <ArticleFacts article={asked} className="mt-2" />
               </div>
-              <p className="mt-4 text-ui text-ink-muted">削除すると、元には戻せません。</p>
+              <p className="mt-4 text-ui text-ink-muted">削除した直後なら、元に戻せます。</p>
             </div>
             {failure && <Failure reason={failure.reason} className="mt-4" />}
             <div className="mt-5 flex flex-wrap justify-end gap-2">
