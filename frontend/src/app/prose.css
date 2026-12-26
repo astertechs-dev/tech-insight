@@ -20,6 +20,7 @@
     font-weight: var(--font-weight-bold);
     line-height: 1.35;
     letter-spacing: -0.02em;
+    scroll-margin-top: 1rem; /* 目次などから移ったときに、画面の端に付かないようにする */
   }
   h2 {
     margin-top: 1.8em;
@@ -36,6 +37,47 @@
   }
   > :first-child {
     margin-top: 0;
+  }
+
+  /* 長い本文の目次。見出しが多くても、本文が見えなくなるほどは場所を取らない。続きがあれば、下の端に影を付ける */
+  nav {
+    max-height: 22rem;
+    overflow-y: auto;
+    padding: 0.875rem 1.125rem;
+    border-radius: var(--radius-card);
+    background:
+      linear-gradient(to top, var(--color-panel) 50%, transparent) bottom / 100% 2.5rem no-repeat
+        local,
+      linear-gradient(to top, color-mix(in oklab, currentcolor 22%, transparent), transparent)
+        bottom / 100% 0.875rem no-repeat,
+      var(--color-panel);
+    font-size: var(--text-ui);
+    line-height: var(--text-ui--line-height);
+  }
+  nav > p {
+    font-weight: var(--font-weight-bold);
+  }
+  nav > ol {
+    padding: 0;
+    list-style: none;
+  }
+  nav li + li {
+    margin-top: 0;
+  }
+  nav [data-level="1"] {
+    padding-left: 1.25em;
+  }
+  nav a {
+    display: block;
+    padding-block: 0.3em;
+    color: inherit;
+    text-decoration: none;
+
+    @media (pointer: coarse) {
+      display: flex;
+      align-items: center;
+      min-height: var(--spacing-control);
+    }
   }
 
   a {
@@ -149,12 +191,16 @@
   }
 }
 
-/* 横に続きがあるときだけ、その側の端を暗くする。端まで送ると、中身と一緒に動く面が隠す */
-@utility scroll-hint {
-  --shade: color-mix(in oklab, var(--color-ink) 22%, transparent);
+/*
+ * 横に続きがあるときだけ、その側の端に影を付ける。端まで送ると、中身と一緒に動く面が隠す。
+ * `scroll-hint-ground` のように、下の面の色を付けて呼ぶ。影は、文字の色を薄めて作る。
+ */
+@utility scroll-hint-* {
+  --surface: --value(--color-*);
+  --shade: color-mix(in oklab, currentcolor 22%, transparent);
   background:
-    linear-gradient(to right, var(--color-ground) 50%, transparent) left / 2.5rem 100% local,
-    linear-gradient(to left, var(--color-ground) 50%, transparent) right / 2.5rem 100% local,
+    linear-gradient(to right, var(--surface) 50%, transparent) left / 2.5rem 100% local,
+    linear-gradient(to left, var(--surface) 50%, transparent) right / 2.5rem 100% local,
     linear-gradient(to right, var(--shade), transparent) left / 0.875rem 100%,
     linear-gradient(to left, var(--shade), transparent) right / 0.875rem 100%;
   background-repeat: no-repeat;

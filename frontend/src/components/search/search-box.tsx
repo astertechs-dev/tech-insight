@@ -83,7 +83,7 @@ export function SearchBox({ conditions, compact, onAsk }: SearchBoxProps) {
       />
       <span
         aria-hidden
-        className="pointer-events-none absolute inset-0 rounded-card inset-ring inset-ring-line-strong peer-focus:inset-ring-2 peer-focus:inset-ring-focus"
+        className="pointer-events-none absolute inset-0 rounded-card inset-ring inset-ring-line-field peer-focus:inset-ring-2 peer-focus:inset-ring-focus"
       />
       {compact ? (
         <>

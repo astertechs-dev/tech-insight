@@ -30,6 +30,8 @@
   --color-ink-faint: light-dark(#55606d, #98a2af);
   --color-line: light-dark(#e1e6eb, #2b323c);
   --color-line-strong: light-dark(#b9c2cc, #4a5563);
+  /* 書く欄と、選ぶところの枠。どこに書けるのかが、枠だけで分かるように、ほかの線より濃くする */
+  --color-line-field: light-dark(#848f9c, #5c6776);
 
   /* 役割のある色。青は、押してほしいボタン、リンク、近さにだけ使う */
   --color-action: light-dark(#17479e, #2f62c4);
@@ -184,6 +186,15 @@
   --radius-control: 0.5rem;
   --radius-thumbnail: 0.625rem;
   --radius-card: 0.75rem;
+
+  /* 押すと開くもの。開いたことと、どこから出たのかが分かるように、少しだけ動かす */
+  --animate-open: open 160ms ease-out;
+  @keyframes open {
+    from {
+      opacity: 0;
+      translate: 0 -0.5rem;
+    }
+  }
 }
 
 /* いくつかから 1 つを選ぶ部品の中の、選んでいるもの。リンクでも、ボタンでも、ラジオボタンの隣の文字でも使える */
@@ -241,6 +252,7 @@
     :root {
       --color-line: #78838f;
       --color-line-strong: #78838f;
+      --color-line-field: #78838f;
     }
   }
 
@@ -270,9 +282,8 @@
     }
   }
 
-  /* 今は押せないもの。現在地を失わないように、選べるままにしてある */
+  /* 今は押せないもの。現在地を失わないように、選べるままにしてある。色は `Button` で決める */
   [aria-disabled="true"] {
-    opacity: 0.65;
     cursor: default;
   }
 
@@ -307,4 +318,14 @@
 /* 並べ替えて見せるときに、Tab キーと読み上げの順を、見た目に合わせる。対応していないブラウザーでは、HTML の順になる */
 @utility reading-visual {
   reading-flow: flex-visual;
+}
+
+/*
+ * OS で高コントラストにしていると、部品で決めた色は使われず、押せないものも、押せるものと同じ色になる。
+ * `Button` の色より優先するように、`@layer` の外に置く。
+ */
+@media (forced-colors: active) {
+  [aria-disabled="true"] {
+    color: GrayText;
+  }
 }
