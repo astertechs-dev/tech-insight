@@ -41,8 +41,10 @@ test("はじめの画面で、質問の欄を飛ばして、新しい記事へ�
   await expect(skip).toBeInViewport({ ratio: 1 });
   await page.keyboard.press("Enter");
 
-  await expect(page.getByRole("heading", { name: "新しい記事" })).toBeFocused();
-  await tabTo(page, cards(page).first());
+  await expect(page.getByRole("list", { name: "新しい記事" })).toBeFocused();
+  await expect(page.getByRole("heading", { name: "新しい記事" })).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press("Tab");
+  await expect(cards(page).first()).toBeFocused();
   await expect(page).toHaveURL("/"); // 「戻る」を押す回数は増えない
 });
 
