@@ -24,12 +24,12 @@ export type Written = {
   draft: Draft;
   /** 公開した記事を編集しているなら、もとにした記事 */
   base?: Base;
-  /** 新しい記事として送り、公開できたか分からないままなら、そのときの番号と日時 */
+  /** 新しい記事として送り、公開できたか分からないままなら、そのときの番号と内容 */
   post?: Post;
 };
 
-/** 新しい記事を送るときに付けるもの。同じものを付けて送り直せば、記事は 1 件しかできない */
-export type Post = { key: string; at: string };
+/** 新しい記事の投稿。番号も内容も同じものを送り直せば、記事は 1 件しかできない */
+export type Post = { key: string; draft: Draft };
 
 /** もとにした記事 */
 export type Base = {
@@ -235,7 +235,10 @@ function toWritten(value: Stored<Written>): Written | undefined {
   return {
     draft: toDraft(value.draft),
     base: isBase(base) ? base : undefined,
-    post: isPost(post) ? post : undefined,
+    post:
+      typeof post?.key === "string" && post.draft
+        ? { key: post.key, draft: toDraft(post.draft) }
+        : undefined,
   };
 }
 
@@ -265,28 +268,19 @@ function isBase(base: Stored<Base>): base is Base {
   );
 }
 
-const isPost = (post: Stored<Post>): post is Post =>
-  typeof post?.key === "string" && typeof post.at === "string";
-
 const hasFields = (draft: Stored<Draft>) =>
   FIELDS.every((field) => typeof draft?.[field] === "string");
 
 const isLines = (lines: Stored<Lines>) =>
   Number.isInteger(lines?.start) && Number.isInteger(lines?.end);
 
-/** 新しい記事を、API に送る形にする。日時を選んでいなければ、はじめに送ったときの日時にする。 */
-export function toInput({ published_at, ...draft }: Draft, { at }: Post): ArticleInput {
-  return { ...draft, published_at: published_at ?? at };
-}
-
-/** 新しい記事をはじめて送るときに付ける、番号と日時を決める。 */
-export function newPost(): Post {
+/** 新しい投稿に付ける番号を作る。 */
+export function newPostKey(): string {
   // `crypto.randomUUID` は、HTTPS か localhost で開いたときにしか使えない
   const digits = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
     byte.toString(16).padStart(2, "0"),
   ).join("");
-  const key = digits.replace(/^(.{8})(.{4})(.{4})(.{4})/, "$1-$2-$3-$4-");
-  return { key, at: new Date().toISOString() };
+  return digits.replace(/^(.{8})(.{4})(.{4})(.{4})/, "$1-$2-$3-$4-");
 }
 
 /** 公開した記事を、欄に入れる形にする。 */

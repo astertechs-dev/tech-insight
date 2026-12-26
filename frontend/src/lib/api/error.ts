@@ -31,6 +31,11 @@ export class ApiError extends Error {
   }
 }
 
+/** 入力の間違いで断られた。ほかの失敗と違って、何も保存されていないことが分かる。 */
+export function isInvalid(error: ApiError): boolean {
+  return error.reason.type === "/problems/invalid-input";
+}
+
 /** 記事が消されたか、はじめからなかった。 */
 export function isNotFound(error: Pick<ApiError, "reason"> | null | undefined): boolean {
   return error?.reason.type === "/problems/article-not-found";
@@ -42,7 +47,7 @@ export function isConflict(error: ApiError): boolean {
 }
 
 /** 返事がなかった。断られたとは限らず、API に届いていることもある。 */
-export function isUnanswered(error: ApiError): boolean {
+export function isUnanswered(error: Pick<ApiError, "reason">): boolean {
   return error.reason.type === NO_ANSWER.type;
 }
 

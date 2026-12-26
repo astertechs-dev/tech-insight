@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import type { Reason } from "@/lib/api/error";
 import { type Draft, EMPTY_DRAFT, type Refusal } from "@/lib/draft";
 import { useModifierKey } from "@/lib/modifier-key";
 import { Button } from "../button";
@@ -33,6 +34,8 @@ type ArticleFormProps = {
   ready: boolean;
   onChange: (changes: Partial<Draft>) => void;
   refusal: Refusal | undefined;
+  /** 公開できたか分からないままなら、次にすること。断られた理由の代わりに見せる */
+  unsure?: Pick<Reason, "title" | "detail">;
   /** 送っている間は、書き換えられない */
   sending: boolean;
   /** 上に、同じことをする目立つボタンがあるか。あれば、こちらは控えめにする */
@@ -47,6 +50,7 @@ export function ArticleForm({
   ready,
   onChange,
   refusal,
+  unsure,
   sending,
   secondary,
   onSubmit,
@@ -65,6 +69,7 @@ export function ArticleForm({
     return refusal.reason.errors.find((error) => error.field === field)?.message;
   }
   const general = refusal?.reason.errors.every(({ field }) => !(field in EMPTY_DRAFT));
+  const failure = unsure ?? (general ? refusal!.reason : undefined);
 
   // 本文に間違いがあれば、直せるように、書く側を見せる
   const [answered, setAnswered] = useState(refusal);
@@ -146,7 +151,7 @@ export function ArticleForm({
               error={mistakeIn("published_at")}
             />
           </fieldset>
-          {general && <Failure reason={refusal!.reason} />}
+          {failure && <Failure reason={failure} />}
           <div className="grid gap-2 @3xl:min-w-50 @3xl:justify-self-end @editor:justify-self-stretch">
             <Button
               type="submit"

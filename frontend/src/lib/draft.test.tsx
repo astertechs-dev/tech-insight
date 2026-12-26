@@ -8,8 +8,7 @@ import {
   draftOf,
   DraftStore,
   EMPTY_DRAFT,
-  newPost,
-  toInput,
+  newPostKey,
   toUpdate,
   UNREAD,
 } from "./draft";
@@ -27,7 +26,10 @@ const BASE: Base = {
   unsettled: [{ field: "title", mine: { start: 0, end: 1 }, theirs: { start: 0, end: 1 } }],
   sent: DRAFT,
 };
-const POST = { key: "8e03978e-40d5-43e8-bc93-6894a57f9324", at: "2026-12-24T03:00:00.000Z" };
+const POST = {
+  key: "8e03978e-40d5-43e8-bc93-6894a57f9324",
+  draft: { ...DRAFT, published_at: undefined },
+};
 const REFUSED = { type: "/problems/invalid-input", title: "だめです", detail: "", errors: [] };
 
 beforeEach(() => localStorage.clear());
@@ -199,7 +201,7 @@ describe("書きかけを残す", () => {
   });
 
   it.each([null, "8e03978e", { ...POST, key: 1 }, { key: POST.key }])(
-    "投稿の番号と日時がそろっていなければ、使わない: %j",
+    "投稿の番号と内容がそろっていなければ、使わない: %j",
     (post) => {
       localStorage.setItem("draft:new", JSON.stringify({ written: { draft: DRAFT, post } }));
 
@@ -349,27 +351,12 @@ describe("公開する", () => {
   });
 });
 
-describe("toInput", () => {
-  it("選んだ日時は、そのまま送る", () => {
-    expect(toInput(DRAFT, POST)).toEqual(DRAFT);
-  });
+describe("newPostKey", () => {
+  it("呼ぶたびに、違う UUID を作る", () => {
+    const [one, other] = [newPostKey(), newPostKey()];
 
-  it("日時を選んでいなければ、はじめに送ったときの日時にする", () => {
-    expect(toInput(EMPTY_DRAFT, POST).published_at).toBe(POST.at);
-  });
-});
-
-describe("newPost", () => {
-  it("送るたびに違う UUID と、今の日時を付ける", () => {
-    vi.useFakeTimers({ now: new Date(POST.at) });
-    const [one, other] = [newPost(), newPost()];
-    vi.useRealTimers();
-
-    expect(one).toEqual({
-      key: expect.stringMatching(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/),
-      at: POST.at,
-    });
-    expect(other.key).not.toBe(one.key);
+    expect(one).toMatch(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/);
+    expect(other).not.toBe(one);
   });
 });
 

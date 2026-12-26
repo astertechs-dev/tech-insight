@@ -206,11 +206,11 @@ test("公開の返事だけが届かなくても、続けて公開すると、�
     { times: 1 },
   );
   await body(page).press("ControlOrMeta+Enter");
-  await expect(page.getByRole("main").getByRole("alert")).toContainText(
-    "公開できたか、分かりません",
-  );
+  const reason = page.getByRole("main").getByRole("alert");
+  await expect(reason).toContainText("公開できたか、分かりません");
 
   await page.reload(); // 閉じて、開き直しても変わらない
+  await expect(reason).toContainText("そのまま、もう一度公開してください。");
   await body(page).press("ControlOrMeta+Enter");
   await expect(heading(page)).toHaveText("題名");
   const posted = await request.get(`/api/v1/articles?${new URLSearchParams({ author: name })}`);
