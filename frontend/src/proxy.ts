@@ -9,4 +9,5 @@ export function proxy({ nextUrl }: NextRequest) {
   }
 }
 
-export const config = { matcher: ["/articles/:path*", "/api/:path*"] };
+// API への呼び出しは通さない。10 MB を超える本文が途中で切れて、長すぎると伝えられなくなる
+export const config = { matcher: "/articles/:path*" };
