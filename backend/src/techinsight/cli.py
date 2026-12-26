@@ -3,6 +3,7 @@
 import argparse
 import json
 import logging
+import os
 import sys
 from collections.abc import Sequence
 from contextlib import closing
@@ -99,7 +100,8 @@ def _benchmark(_: argparse.Namespace) -> int:
             raise RuntimeError(f"{path} を読めない: {body}")
         return body
 
-    print(f"記事 {get('/articles')['total']:,} 件。どの操作も {TIMES} 回ずつ頼む")
+    total = get("/articles")["total"]
+    print(f"記事 {total:,} 件、CPU {os.process_cpu_count()} つ。どの操作も {TIMES} 回ずつ頼む")
     print("左の値は、100 回のうち 95 回が収まる時間")
     return _report(measure_speed(get))
 
