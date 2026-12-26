@@ -249,9 +249,9 @@ export class Split extends Component<SplitProps> {
 const rowOf = (article: number | undefined) =>
   article === undefined ? null : document.getElementById(articleLinkId(article))?.closest("li");
 
-/** 行の全体が見えていれば、画面の上からの高さを答える。 */
+/** 行が少しでも見えていれば、画面の上からの高さを答える。端で切れている行も、押して開ける。 */
 function visibleHeight(article: number | undefined): number | null {
   const row = rowOf(article)?.getBoundingClientRect();
-  const visible = row && row.height > 0 && row.top >= 0 && row.bottom <= window.innerHeight;
+  const visible = row && row.height > 0 && row.bottom > 0 && row.top < window.innerHeight;
   return visible ? row.top : null;
 }
