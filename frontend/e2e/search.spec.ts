@@ -260,7 +260,7 @@ test("幅 320px の画面で文字を 2 倍に拡大しても、横にはみ出�
   await page.setViewportSize({ width: 320, height: 640 });
   for (const path of [
     "/",
-    "/articles",
+    "/articles?year=2024", // 月も日も 2 桁の、いちばん長い日付が並ぶ
     pathTo({ q: DEPLOY.repeat(5) }),
     pathTo({ q: DINNER }),
     pathTo({ q: "PostgreSQL", mode: "keyword" }),
