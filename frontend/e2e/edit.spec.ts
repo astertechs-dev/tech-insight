@@ -254,6 +254,23 @@ test("編集している間に記事が消されても、書いたものは残�
   await expect(page.getByRole("heading", { name: "このページはありません" })).toBeVisible();
 });
 
+test("読んでいた記事が消された後で、編集を続けようとすると、すぐに消されていることが分かる", async ({
+  page,
+  request,
+  post,
+}) => {
+  const path = await post("題名", CONTENT);
+  await page.goto(`${path}/edit`);
+  await title(page).fill("書き直した題名");
+  await link(page, "記事に戻る").click();
+  await expect(reader(page)).toContainText("30 秒だけ待つ。");
+  await removeByOther(request, path);
+  await link(page, "編集を続ける").click();
+
+  await expect(page.getByRole("region", { name: "この記事は、削除されています" })).toBeVisible();
+  await expect(title(page)).toHaveValue("書き直した題名");
+});
+
 test("返事を待つ間に移った先で、返事が届かないと分かっても、続きを書く画面に戻れる", async ({
   page,
   post,

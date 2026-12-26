@@ -1,6 +1,7 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
+import { articleQuery } from "@/lib/api/queries";
 import { DraftStore, EMPTY_DRAFT } from "@/lib/draft";
 import { renderInApp } from "@/test/render";
 import EditArticleNotFound from "./not-found";
@@ -19,6 +20,8 @@ const ARTICLE = {
   author: "Sato",
   category: "DevOps",
   published_at: "2026-01-31T00:00:00Z",
+  created_at: "2026-01-31T00:00:00Z",
+  updated_at: "2026-01-31T00:00:00Z",
   version: 1,
 };
 const GONE = { type: "/problems/article-not-found", title: "記事が見つかりません", detail: "" };
@@ -38,6 +41,15 @@ it("消された記事の書きかけが残っていれば、取り出せる", (
   renderInApp(<EditArticleNotFound />);
 
   expect(screen.getByRole("textbox", { name: "タイトル" })).toHaveValue("書きかけの題名");
+  expect(screen.getByRole("button", { name: "新しい記事として公開する" })).toBeInTheDocument();
+});
+
+it("消される前に受け取った記事が残っていても、消されていることを伝える", () => {
+  new DraftStore("7").write({ draft: { ...EMPTY_DRAFT, title: "書きかけの題名" } });
+  const { client, rerender } = renderInApp(null);
+  client.setQueryData(articleQuery(7).queryKey, ARTICLE);
+  rerender(<EditArticleNotFound />);
+
   expect(screen.getByRole("button", { name: "新しい記事として公開する" })).toBeInTheDocument();
 });
 
