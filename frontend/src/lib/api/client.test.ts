@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { callApi } from "./client";
-import { ApiError } from "./error";
+import { ApiError, NO_ANSWER } from "./error";
 
 const fetch = vi.fn<typeof globalThis.fetch>();
 
@@ -51,6 +51,15 @@ describe("callApi", () => {
     fetch.mockImplementation(respond);
 
     expect(await reasonOf(getArticle())).toMatchObject({ title: "API から返事がありません" });
+  });
+
+  it("使う人の端末がネットワークにつながっていなければ、API のせいにしない", async () => {
+    vi.stubGlobal("navigator", { onLine: false });
+    fetch.mockRejectedValue(new TypeError("Failed to fetch"));
+
+    const reason = await reasonOf(getArticle());
+    expect(reason).toMatchObject({ title: "ネットワークにつながっていません" });
+    expect(reason.type).toBe(NO_ANSWER.type); // 返事がないときと同じように、届いたかは分からない
   });
 
   it("API の場所の設定が間違っているときも、ほかの失敗と同じように伝える", async () => {
