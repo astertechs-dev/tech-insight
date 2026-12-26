@@ -107,6 +107,105 @@ test.describe("画面が動き出した直後に押しても、取りこぼさ�
   });
 });
 
+test.describe("再読み込みの後に戻っても、画面が URL に追いつく", () => {
+  const count = (page: Page, shown: string) =>
+    expect(page.getByText(`1,000 件のうち、${shown} 件目`)).toBeVisible();
+  const writing = (page: Page) =>
+    expect(page.getByRole("heading", { name: "記事を書く", level: 1 })).toBeVisible();
+
+  /** Next.js が、次の画面を受け取れないようにする。受け取りを待たずに移ることを確かめる */
+  const cut = (page: Page) => page.route(/[?&]_rsc=/, () => {});
+
+  /** 再読み込みし、Next.js が URL の変化を見始めるまで待つ */
+  async function reload(page: Page) {
+    await page.reload();
+    await page.waitForFunction(() => Object.hasOwn(window.history, "replaceState"));
+  }
+
+  /** 画面が追いつくのを待たずに、続けて 2 回戻る */
+  async function goBackTwice(page: Page) {
+    await page.goBack({ waitUntil: "commit" });
+    // 開き直している途中なら、取りやめになったと知らされる
+    await page.goBack({ waitUntil: "commit" }).catch(() => {});
+  }
+
+  // 書く画面、新しい順、古い順、その 2 ページ目と移っておく
+  test.beforeEach(async ({ page }) => {
+    await page.goto("/articles/new");
+    await link(page, "すべての記事").click();
+    await count(page, "新しい順に 1〜20");
+    await link(page, "古い順").click();
+    await count(page, "古い順に 1〜20");
+    await link(page, "次へ").click();
+    await count(page, "古い順に 21〜40");
+  });
+
+  test("一覧から続けて戻る", async ({ page }) => {
+    await cut(page);
+    await reload(page);
+    await goBackTwice(page);
+    await count(page, "新しい順に 1〜20");
+    await page.goForward();
+    await count(page, "古い順に 1〜20");
+  });
+
+  test("書く画面から続けて戻る", async ({ page }) => {
+    await link(page, "記事を書く").click();
+    await writing(page);
+    await cut(page);
+    await reload(page);
+    await goBackTwice(page);
+    await expect(page).toHaveURL("/articles?sort=oldest");
+    await count(page, "古い順に 1〜20");
+  });
+
+  test("書く画面へ戻る途中で、一覧のリンクを押す", async ({ page }) => {
+    await cut(page);
+    await reload(page);
+    await page.evaluate(() => window.history.go(-3));
+    await expect(page).toHaveURL("/articles/new");
+    await link(page, "新しい順").click();
+    await count(page, "新しい順に 1〜20");
+    await expect(page).toHaveURL("/articles");
+  });
+
+  test("画面が動き出す前に戻る", async ({ page }) => {
+    /** JavaScript が届く前に戻り、届けて画面を動かし始める */
+    async function goBackEarly(steps: number, url: string) {
+      let start = () => {};
+      const started = new Promise<void>((resolve) => (start = resolve));
+      await page.route("**/_next/static/**/*.js", async (route) => {
+        await started;
+        await route.continue();
+      });
+      await page.reload({ waitUntil: "commit" });
+      await page.evaluate((steps) => window.history.go(steps), steps);
+      await expect(page).toHaveURL(url);
+      start();
+    }
+    await cut(page);
+
+    await goBackEarly(-1, "/articles?sort=oldest");
+    await count(page, "古い順に 1〜20");
+    await goBackEarly(-2, "/articles/new");
+    await writing(page);
+    await goBackEarly(1, "/articles");
+    await count(page, "新しい順に 1〜20");
+  });
+
+  test("再読み込みをしていなければ、書く画面からも、開き直さずに戻る", async ({ page }) => {
+    await link(page, "記事を書く").click();
+    await writing(page);
+    await cut(page);
+    let loaded = false;
+    page.on("load", () => (loaded = true));
+    await goBackTwice(page);
+    await expect(page).toHaveURL("/articles?sort=oldest");
+    await count(page, "古い順に 1〜20");
+    expect(loaded).toBe(false);
+  });
+});
+
 test("もう一度試して受け取れたとき、見ている場所を動かさない", async ({ page }) => {
   await page.goto("/articles");
   await page.route("**/api/v1/articles?*", (route) => route.abort());

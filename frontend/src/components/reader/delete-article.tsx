@@ -21,6 +21,7 @@ import { Button } from "../button";
 import { Failure } from "../failure";
 import { lastPageOf } from "../list/pages";
 import { type Message, useNotify } from "../notice-provider";
+import { changeUrl } from "../travel";
 
 /**
  * 枠を開いた後、触れるのをやめてから、「削除する」を受け付け始めるまでの時間（ミリ秒）。
@@ -178,7 +179,7 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
     const opened = articleIn(pathname) === id;
     if (opened || pathname + search === hrefWith(conditions, { article: undefined })) {
       // 履歴を足さずに置き換えて、「戻る」を押しても、消した記事を開かないようにする
-      window.history.replaceState(null, "", hrefWith(conditions, { article: undefined, page }));
+      changeUrl("replaceState", hrefWith(conditions, { article: undefined, page }));
     }
     // 選ばずに見ていた記事なら、押したボタンだけが消える。次に見える記事から続けられるようにする
     if (!opened) dialog.current?.closest("article")?.focus({ preventScroll: true });
