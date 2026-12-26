@@ -185,6 +185,20 @@ describe("一覧の見出しと、並んだ記事", () => {
     );
   });
 
+  it("絞り込みを外した一覧を待つ間も、押したリンクを残す", async () => {
+    const all = deferred<Response>();
+    fetchList.mockResolvedValueOnce(answer({})).mockReturnValueOnce(all.promise);
+    const { move } = renderList({ ...firstPage, author: "だれか" });
+    const wayOut = await screen.findByRole("link", { name: "絞り込みをすべて外す" });
+
+    move(firstPage);
+    expect(wayOut).toBeVisible();
+
+    all.resolve(answer({ items: [article(1)], total: 1 }));
+    expect(await screen.findByText("記事 1")).toBeVisible();
+    expect(wayOut).not.toBeInTheDocument();
+  });
+
   it("記事を開いている間は、画面の見出しを記事に譲り、開いている行に印を付ける", async () => {
     fetchList.mockResolvedValueOnce(answer({ items: [article(1), article(2)], total: 2 }));
     const { move } = renderList();
