@@ -9,6 +9,7 @@ only=${1:-}
 export COMPOSE_PROJECT_NAME=tech-insight-ci
 export WEB_PORT=13000 API_PORT=18000
 export WEB_ORIGIN=http://localhost:$WEB_PORT API_ORIGIN=http://localhost:$API_PORT
+export RESTART_POLICY=no # 途中で落ちたサービスが自動で戻ると、落ちたことに気づけない
 
 finish() {
   local status=$?
@@ -51,9 +52,3 @@ fi
 # 記事を増やすと元に戻せないので、最後に測る
 docker compose exec -T db psql -q -U techinsight <scripts/ten-thousand-articles.sql
 docker compose exec -T api techinsight benchmark
-
-# 途中で落ちても、自動で起動し直すので、ここまでの確認が通ってしまうことがある
-if docker compose ps --quiet | xargs docker inspect --format '{{.RestartCount}} 回 {{.Name}}' | grep -v '^0 '; then
-  echo "落ちて、起動し直したサービスがある"
-  exit 1
-fi
