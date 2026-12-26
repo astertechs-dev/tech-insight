@@ -71,12 +71,17 @@ export const UNREAD: Writing = { saved: true, sending: false, watched: false };
  */
 export class DraftStore {
   private readonly key: string;
+  private readonly onSettledElsewhere: () => void;
   private readonly watchers = new Set<() => void>();
   private writing?: Writing;
 
-  /** @param name どの記事の書きかけか */
-  constructor(name: string) {
+  /**
+   * @param name どの記事の書きかけか
+   * @param onSettledElsewhere ほかのタブで保存するか、取り消して、書いたものがなくなったときに呼ぶ
+   */
+  constructor(name: string, onSettledElsewhere = () => {}) {
     this.key = `draft:${name}`;
+    this.onSettledElsewhere = onSettledElsewhere;
   }
 
   read = (): Writing => {
@@ -84,7 +89,10 @@ export class DraftStore {
       this.writing = { ...UNREAD, ...this.load() };
       window.addEventListener("storage", ({ key }) => {
         // ほかのタブで変わったときに届く。すべてを消したときは null になる
-        if (key === this.key || key === null) this.update(this.load());
+        if (key !== this.key && key !== null) return;
+        const { written } = this.read();
+        this.update(this.load());
+        if (written && !this.read().written) this.onSettledElsewhere();
       });
     }
     return this.writing;

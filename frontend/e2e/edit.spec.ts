@@ -87,6 +87,24 @@ test("変更は、再読み込みしても残る。取り消しても、元に�
   await expect(title(page)).toHaveValue("");
 });
 
+test("2 つのタブで編集して、片方で保存すると、もう片方にも、保存した内容が見える", async ({
+  page,
+  context,
+  post,
+}) => {
+  const path = await post("題名", CONTENT);
+  const other = await context.newPage();
+  for (const tab of [page, other]) await tab.goto(`${path}/edit`);
+  await title(page).fill("新しい題名");
+  await expect(title(other)).toHaveValue("新しい題名");
+
+  await button(page, "保存する").click();
+  await expect(heading(page)).toHaveText("新しい題名");
+
+  await expect(other.getByText(/^書きかけは、このブラウザーに自動で残ります/)).toBeVisible();
+  await expect(title(other)).toHaveValue("新しい題名");
+});
+
 test("ほかの人が、違うところを先に直していたら、どちらの変更も残して保存する", async ({
   page,
   request,

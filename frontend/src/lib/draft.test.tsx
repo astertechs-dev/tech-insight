@@ -42,12 +42,13 @@ const notifyFromOtherTab = (key: string | null = "draft:new") =>
 
 /** 書きかけの記事と、それを見ている画面 */
 function open(draft: Partial<Draft> = DRAFT) {
-  const store = new DraftStore("new");
+  const settledElsewhere = vi.fn();
+  const store = new DraftStore("new", settledElsewhere);
   store.write(written(draft));
   const notify = vi.fn();
   const leave = store.watch(notify);
   notify.mockClear(); // 映せるようになった知らせは、数えない
-  return { store, notify, leave };
+  return { store, notify, leave, settledElsewhere };
 }
 
 describe("書きかけを残す", () => {
@@ -65,11 +66,12 @@ describe("書きかけを残す", () => {
   });
 
   it("ほかのタブで変わったら知らせ、新しいものを読む", () => {
-    const { store, notify, leave } = open({ title: "古い題名" });
+    const { store, notify, leave, settledElsewhere } = open({ title: "古い題名" });
 
     new DraftStore("new").write(written({ title: "新しい題名" }));
     notifyFromOtherTab();
     expect(notify).toHaveBeenCalledTimes(1);
+    expect(settledElsewhere).not.toHaveBeenCalled();
     expect(store.read().written).toEqual(written({ title: "新しい題名" }));
 
     notifyFromOtherTab("ほかのもの");
@@ -79,6 +81,7 @@ describe("書きかけを残す", () => {
     notifyFromOtherTab(null);
     expect(notify).toHaveBeenCalledTimes(2);
     expect(store.read().written).toBeUndefined();
+    expect(settledElsewhere).toHaveBeenCalledTimes(1);
 
     leave();
     store.write(written({ title: "題名" }));
