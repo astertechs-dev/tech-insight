@@ -62,6 +62,8 @@ const GIVE_UP_MS = 1_000;
  *   その間に押された `SwitchLink` は、画面に届かない。
  * - 再読み込みした直後に「戻る」を押すと、Next.js が、次の画面を受け取っても、見せないまま止まることがある。
  *   受け取ってしばらくしても変わらなければ、読み込み直す。まだ受け取っていなければ、届くまで待つ。
+ * - 受け取っている途中に、もう一度「戻る」を押しても、止まることがある。次の画面は新しく受け取らないので、
+ *   前の画面を受け取り終えたところで確かめる。
  *
  * 待っている間にほかのリンクが押されたら、そちらを取り消さないように、やめる。
  */
@@ -80,17 +82,22 @@ export function useCatchUp() {
   useEffect(() => {
     // Next.js が見始めるのは、すべての部品の準備ができた後なので、そこまで待つ
     let settling = setTimeout(() => catchUp());
-    let stopWatching = () => {};
+    const arrivals = new Map<string, () => void>(); // 受け取り終えるのを待っている画面と、待つのをやめる関数
     let { href } = window.location;
     const stop = () => {
       clearTimeout(settling);
-      stopWatching();
+      arrivals.forEach((stopWaiting) => stopWaiting());
+      arrivals.clear();
     };
     const wait = () => {
-      stop();
+      clearTimeout(settling);
       ({ href } = window.location);
       settling = setTimeout(() => catchUp(), SETTLE_MS);
-      stopWatching = watchArrival(() => catchUp(true));
+      arrivals.get(href)?.();
+      arrivals.set(
+        href,
+        watchArrival(() => catchUp(true)),
+      );
     };
     const press = ({ target, metaKey, ctrlKey, shiftKey, altKey }: globalThis.MouseEvent) => {
       const here = !(metaKey || ctrlKey || shiftKey || altKey);
@@ -113,7 +120,7 @@ export function useCatchUp() {
 
 const withoutHash = (href: string) => href.split("#")[0];
 
-/** 今の URL の画面を、これから Next.js が受け取り終え、しばらくたったら知らせる。返す関数を呼ぶと、やめる。 */
+/** 今の URL の画面を、これから Next.js が受け取り終え、しばらくたったら、1 度だけ知らせる。返す関数を呼ぶと、やめる。 */
 function watchArrival(onSettled: () => void): () => void {
   const since = performance.now();
   const { pathname, search } = window.location;
@@ -129,7 +136,10 @@ function watchArrival(onSettled: () => void): () => void {
     });
     if (!arrived) return;
     clearTimeout(timer);
-    timer = setTimeout(onSettled, GIVE_UP_MS);
+    timer = setTimeout(() => {
+      observer.disconnect();
+      onSettled();
+    }, GIVE_UP_MS);
   });
   observer.observe({ type: "resource" });
   return () => {

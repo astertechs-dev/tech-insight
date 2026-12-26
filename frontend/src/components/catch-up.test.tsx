@@ -17,26 +17,27 @@ function Screen() {
   return null;
 }
 
+type Callback = (list: { getEntries: () => object[] }) => void;
+const watching = new Set<Callback>();
+
 /** 次の画面を受け取り終えたことにする */
-let arrive: (href: string) => void;
+function arrive(href: string) {
+  const { href: name } = new URL(href, window.location.href);
+  watching.forEach((callback) =>
+    callback({ getEntries: () => [{ name, startTime: performance.now() }] }),
+  );
+}
 
 beforeEach(() => {
   vi.useFakeTimers();
   vi.mocked(reload).mockClear();
-  arrive = () => {};
+  watching.clear();
   vi.stubGlobal(
     "PerformanceObserver",
     class {
-      constructor(callback: (list: { getEntries: () => object[] }) => void) {
-        arrive = (href) => {
-          const { href: name } = new URL(href, window.location.href);
-          callback({ getEntries: () => [{ name, startTime: performance.now() }] });
-        };
-      }
-      observe() {}
-      disconnect() {
-        arrive = () => {};
-      }
+      constructor(private callback: Callback) {}
+      observe = () => watching.add(this.callback);
+      disconnect = () => watching.delete(this.callback);
     },
   );
 });
@@ -86,6 +87,17 @@ it("次の画面を受け取っても変わらなければ、読み込み直す�
   expect(reload).not.toHaveBeenCalled();
   vi.advanceTimersByTime(100);
   expect(reload).toHaveBeenCalledOnce();
+});
+
+it("前の画面を受け取っている途中で、もう一度戻って止まっても、読み込み直す", () => {
+  goBack("/articles?page=2");
+  window.history.pushState(null, "", "/articles");
+  window.dispatchEvent(new PopStateEvent("popstate"));
+
+  arrive("/articles?page=2&_rsc=a"); // 次の画面は、新しく受け取らないことがある
+  vi.advanceTimersByTime(1_000);
+  expect(reload).toHaveBeenCalledOnce();
+  expect(watching.size).toBe(1); // 受け取り終えた画面は、もう待たない
 });
 
 it("待っている間にほかのリンクを押したら、邪魔をしない", () => {
