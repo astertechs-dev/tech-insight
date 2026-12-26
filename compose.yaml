@@ -1,3 +1,6 @@
+# db、api、web は、異常終了したら自動で起動し直す（restart: on-failure）。
+# 自分で止めたときと、パソコンを起動し直したときは、止まったままにする
+
 x-backend: &backend
   build: ./backend
   environment:
@@ -8,6 +11,7 @@ x-backend: &backend
 services:
   db:
     image: pgvector/pgvector:0.8.7-pg18
+    restart: on-failure
     environment:
       POSTGRES_USER: techinsight
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-techinsight}
@@ -38,6 +42,7 @@ services:
 
   api:
     <<: *backend
+    restart: on-failure
     ports:
       - 127.0.0.1:${API_PORT:-8000}:8000
     depends_on:
@@ -50,6 +55,7 @@ services:
 
   web:
     build: ./frontend
+    restart: on-failure
     environment:
       API_ORIGIN: http://api:8000
     ports:
