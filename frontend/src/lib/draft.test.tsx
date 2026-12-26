@@ -375,6 +375,12 @@ describe("toUpdate", () => {
     expect(toUpdate({ ...draftOf(ARTICLE), ...spaces }, base)).toBeUndefined();
   });
 
+  it("ブラウザーだけが空白とみなす文字が記事にあっても、変えたとはみなさない", () => {
+    const article = { ...ARTICLE, title: "\uFEFF題名" }; // API は、U+FEFF を取り除かない
+
+    expect(toUpdate(draftOf(article), { article, unsettled: [] })).toBeUndefined();
+  });
+
   it("前に送ったものに返事がなければ、すべて書き戻していても、元のまま送る", () => {
     expect(toUpdate(draftOf(ARTICLE), { ...base, sent: DRAFT })).toEqual(SAVED);
   });
