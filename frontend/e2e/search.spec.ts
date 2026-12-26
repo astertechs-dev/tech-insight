@@ -185,6 +185,12 @@ test("近い記事がなければ、質問の例か、キーワードで探し�
   await expect(page.getByRole("group", { name: "結果と絞り込み" })).toBeFocused();
 });
 
+test("近い記事がなければ、幅の狭い画面でも、例を 4 つとも見せる", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 700 });
+  await page.goto(pathTo({ q: DINNER }));
+  await expect(page.getByRole("list", { name: "質問の例" }).getByRole("link")).toHaveCount(4);
+});
+
 test("質問を残したまま、絞り込みと解除ができる", async ({ page }) => {
   await page.goto("/");
   await link(page, DEPLOY).click();
