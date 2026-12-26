@@ -57,16 +57,24 @@ test.describe("絞り込むと、始めから見せる", () => {
     });
   }
 
-  test("一覧を下まで送ってから選んでも、始めの記事が見える", async ({ page }) => {
+  test("一覧を下まで送ってから選んでも、始めの記事が見え、「戻る」と、送ったところに戻る", async ({
+    page,
+  }) => {
     await page.goto("/articles");
+    await rows(page).first().click(); // 開いた記事の行が見えていなくても、送ったところを優先する
     await rows(page).last().scrollIntoViewIfNeeded();
-    expect(await scrolled(page)).toBeGreaterThan(300);
+    const before = await scrolled(page);
+    expect(before).toBeGreaterThan(300);
 
     await menu(page, "公開した年").click();
     await link(page, /^2025 年/).click();
 
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("2025 年 の記事");
+    await expect(page.getByRole("heading", { name: "2025 年 の記事" })).toBeVisible();
     await expect.poll(() => scrolled(page)).toBe(0);
+
+    await page.goBack();
+    await expect(page.getByRole("heading", { name: "すべての記事" })).toBeVisible();
+    await expect.poll(() => scrolled(page)).toBe(before);
   });
 
   for (const { path, name } of [

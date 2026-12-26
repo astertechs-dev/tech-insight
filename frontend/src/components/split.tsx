@@ -6,7 +6,7 @@ import { articleLinkId } from "./article-link";
 import { BUTTON_CLASSES, LOOK_CLASSES } from "./button";
 import { KeepPlace } from "./keep-place";
 import { READER_ID } from "./reader/reader";
-import { chosenLink } from "./switch-link";
+import { chosenLink, leftAt, LIST_ID } from "./switch-link";
 
 /** 一覧の見出しの id。質問したあとや、閉じた記事が一覧にないときに、ここへ現在地を移す */
 export const RESULTS_ID = "results";
@@ -19,7 +19,7 @@ type SplitProps = {
   article: number | undefined;
   /** 横に見せている記事の番号 */
   shown: number | undefined;
-  /** 並んでいる一覧の条件。変わったら、一覧を始めから見せる */
+  /** 並んでいる一覧の条件。変わったら、一覧を始めから見せる。「戻る」で変わったら、離れたときのところを見せる */
   listKey: string;
   /** 一覧の見出し */
   head: ReactNode;
@@ -74,8 +74,9 @@ export class Split extends Component<SplitProps> {
     const { article, shown, listKey } = this.props;
     if (shown !== before.shown) this.pane.current!.scrollTop = 0;
     if (listKey !== before.listKey) {
-      this.list.current!.scrollTop = 0;
-      this.showRow(article);
+      const scrolled = leftAt();
+      this.list.current!.scrollTop = scrolled ?? 0;
+      if (scrolled === undefined) this.showRow(article);
     }
     if (article === before.article) return;
 
@@ -222,6 +223,7 @@ export class Split extends Component<SplitProps> {
           </div>
           <div
             ref={this.list}
+            id={LIST_ID}
             onKeyDown={this.step}
             // 下に留まる欄に、移った先が隠れないようにする
             className="@container order-3 scrollbar-thin beside:min-h-60 beside:flex-1 beside:overflow-y-auto max-beside:roomy:**:scroll-mb-24"

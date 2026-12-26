@@ -6,6 +6,9 @@ import { type ComponentProps, type MouseEvent, useEffect, useEffectEvent } from 
 import { articleIn, LIST_PATH } from "@/lib/conditions";
 import { reload } from "@/lib/reload";
 
+/** 一覧の id。左右に並べた画面では、この中だけを送る。送った位置は、ブラウザーが戻さないので、自分で覚える */
+export const LIST_ID = "list";
+
 /**
  * 画面を開き直さずに、URL の条件だけを変える。
  *
@@ -20,7 +23,8 @@ export function useSwitchTo() {
       void client.refetchQueries({ type: "active" });
     } else {
       // 今の履歴に残す。渡されなければ、前に残したものを消す
-      window.history.replaceState({ ...window.history.state, chosen }, "");
+      const scrolled = document.getElementById(LIST_ID)?.scrollTop;
+      window.history.replaceState({ ...window.history.state, chosen, scrolled }, "");
       window.history.pushState(null, "", href);
     }
   };
@@ -28,6 +32,9 @@ export function useSwitchTo() {
 
 /** 「戻る」で帰ってきた画面なら、そこで最後に選んだリンクを答える。`resume` の付いたものに限る。 */
 export const chosenLink = () => document.getElementById(window.history.state?.chosen);
+
+/** 「戻る」で帰ってきた画面なら、離れたときに一覧を送っていた量を答える。 */
+export const leftAt = (): number | undefined => window.history.state?.scrolled;
 
 /** 「戻る」を押してから、画面が URL に追いついたかを確かめるまでの時間（ミリ秒） */
 const SETTLE_MS = 300;
