@@ -58,8 +58,9 @@ export function useCatchUp() {
     // 変わっていないのに知らせると、ほかの画面へ移る途中だったときに、取り消してしまう
     const ours = pathname === "/" || pathname === LIST_PATH || articleIn(pathname) !== undefined;
     if (!ours || `${pathname}?${searchParams}` === shown) return;
-    if (givingUp) reload();
-    else window.history.replaceState({ chosen: window.history.state?.chosen }, "", href);
+    if (givingUp) return reload();
+    const { chosen, scrolled } = window.history.state ?? {};
+    window.history.replaceState({ chosen, scrolled }, "", href);
   });
 
   useEffect(() => {

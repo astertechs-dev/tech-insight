@@ -57,7 +57,7 @@ function goBack(href: string, link = "/elsewhere") {
     </>,
   );
   vi.runAllTimers();
-  window.history.pushState({ chosen: "article-5" }, "", href);
+  window.history.pushState({ chosen: "article-5", scrolled: 300 }, "", href);
   const told = vi.spyOn(window.history, "replaceState");
   window.dispatchEvent(new PopStateEvent("popstate"));
   return told;
@@ -67,7 +67,7 @@ it("URL だけが戻っていたら、画面に知らせる", () => {
   const told = goBack("/articles");
   vi.runAllTimers();
   expect(told).toHaveBeenCalledExactlyOnceWith(
-    { chosen: "article-5" },
+    { chosen: "article-5", scrolled: 300 }, // 「戻る」で帰ってきたところから、続けられるように残す
     "",
     `${window.location.origin}/articles`,
   );
