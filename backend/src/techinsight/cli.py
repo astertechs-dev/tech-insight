@@ -101,8 +101,8 @@ def _benchmark(_: argparse.Namespace) -> int:
         return body
 
     total = get("/articles")["total"]
-    print(f"記事 {total:,} 件、CPU {os.process_cpu_count()} つ。どの操作も {TIMES} 回ずつ頼む")
-    print("左の値は、100 回のうち 95 回が収まる時間")
+    print(f"記事は {total:,} 件、CPU の数は {os.process_cpu_count()}")
+    print(f"どの操作も {TIMES} 回ずつ頼む。左の値は、100 回のうち 95 回が収まる時間")
     return _report(measure_speed(get))
 
 
