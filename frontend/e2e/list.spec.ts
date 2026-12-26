@@ -178,6 +178,15 @@ test.describe("はじめの画面", () => {
     await expect(cards(page).nth(4)).toHaveText(name!);
   });
 
+  test("スマートフォンで開いても、送る前から記事が見える", async ({ page }) => {
+    // 上下の帯を除いた、iPhone 15 のブラウザーの中の大きさ
+    await page.setViewportSize({ width: 393, height: 659 });
+    await page.goto("/");
+
+    const card = await cards(page).first().locator("xpath=ancestor::li").boundingBox();
+    expect(card!.y).toBeLessThan(659 - 80); // 絵の、題名を書いたところまで
+  });
+
   test("一覧に切り替えると、20 件を縦に並べる。開き直しても、記事から戻っても、一覧のまま", async ({
     page,
   }) => {
