@@ -20,7 +20,7 @@ JSON でやり取りする REST API である。起動すると、http://localho
 
 - **日時**は ISO 8601 で書く。タイムゾーンのない入力は、日本時間とみなす。応答は必ず UTC で返す。
 - **カテゴリ**は、番号ではなく名前で指定する。URL を見るだけで、何で絞り込んだかが分かる。
-- **知らない名前の項目**は無視せず、間違いとして返す。書き間違いに気づけるようにするためである。
+- **知らない名前の項目**が、絞り込みや検索の条件か、投稿と書き換えの本文にあれば、無視せず、間違いとして返す。書き間違いに気づけるようにするためである。
 - **読むだけの操作**は、1 つの応答を同じ時点の記事から作る（トランザクション分離レベルは REPEATABLE READ）。途中でほかの人が書き込んでも、一覧と件数のような値どうしは食い違わない。
 
 ## 一覧
@@ -89,7 +89,7 @@ curl http://localhost:8000/api/v1/articles/1
 ## キーワード検索
 
 ```sh
-curl --get http://localhost:8000/api/v1/search/keyword --data-urlencode 'q=redis キャッシュ'
+curl --get http://localhost:8000/api/v1/search/keyword --data-urlencode 'q=redis caching'
 ```
 
 `q` を空白で区切り、すべての語を題名か本文に含む記事を探す。語の一部だけでも見つかる。大文字と小文字、全角と半角は区別しない。絞り込みとページの指定は、一覧と同じである。
@@ -99,18 +99,33 @@ curl --get http://localhost:8000/api/v1/search/keyword --data-urlencode 'q=redis
 - `same_content` は、同じ内容の記事がほかに何件あるかを、絞り込みに関係なく数えたものである。
 - `highlight` は、題名と、本文の最初に一致した箇所の前後 120 文字ほどを、一致した部分（`matched` が `true`）とそれ以外に区切ったものである。HTML を返さないので、画面では文字列のまま安全に表示できる。
 
+上の例では、3 件が見つかる。次は、`items` の始めの 1 件である。`article` には、一覧の記事と同じ項目が入る。ここでは、番号と題名のほかを省いた。
+
 ```json
 {
+  "article": {
+    "id": 301,
+    "title": "Implementing Redis: Distributed caching strategies for high traffic"
+  },
+  "same_content": 1,
   "highlight": {
     "title": [
+      { "text": "Implementing ", "matched": false },
       { "text": "Redis", "matched": true },
-      { "text": " の設計", "matched": false }
+      { "text": ": Distributed ", "matched": false },
+      { "text": "caching", "matched": true },
+      { "text": " strategies for high traffic", "matched": false }
     ],
     "excerpt": [
-      { "text": "期限を付けて、古いデータを消す。", "matched": false }
+      { "text": "…", "matched": false },
+      { "text": "article, we will focus on implementing ", "matched": false },
+      { "text": "Redis", "matched": true },
+      { "text": ". We discuss how distributed ", "matched": false },
+      { "text": "caching", "matched": true },
+      { "text": " strategies for high traffic can", "matched": false },
+      { "text": "…", "matched": false }
     ]
-  },
-  "same_content": 2
+  }
 }
 ```
 
