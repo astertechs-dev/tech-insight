@@ -24,12 +24,16 @@ export type Written = {
   draft: Draft;
   /** 公開した記事を編集しているなら、もとにした記事 */
   base?: Base;
-  /** 新しい記事として送り、公開できたか分からないままなら、そのときの番号と内容 */
+  /** 新しい記事として送り、公開できたか分からないままのもの */
   post?: Post;
 };
 
 /** 新しい記事の投稿。番号も内容も同じものを送り直せば、記事は 1 件しかできない */
-export type Post = { key: string; draft: Draft };
+export type Post = {
+  key: string;
+  /** 返事のない内容。書き直してからも送っていれば、2 つ以上ある */
+  sent: Draft[];
+};
 
 /** もとにした記事 */
 export type Base = {
@@ -236,8 +240,8 @@ function toWritten(value: Stored<Written>): Written | undefined {
     draft: toDraft(value.draft),
     base: isBase(base) ? base : undefined,
     post:
-      typeof post?.key === "string" && post.draft
-        ? { key: post.key, draft: toDraft(post.draft) }
+      typeof post?.key === "string" && Array.isArray(post.sent)
+        ? { key: post.key, sent: post.sent.map(toDraft) }
         : undefined,
   };
 }

@@ -28,7 +28,7 @@ const BASE: Base = {
 };
 const POST = {
   key: "8e03978e-40d5-43e8-bc93-6894a57f9324",
-  draft: { ...DRAFT, published_at: undefined },
+  sent: [DRAFT, { ...DRAFT, published_at: undefined }],
 };
 const REFUSED = { type: "/problems/invalid-input", title: "だめです", detail: "", errors: [] };
 

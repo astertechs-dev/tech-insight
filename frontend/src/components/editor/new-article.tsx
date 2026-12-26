@@ -7,7 +7,7 @@ import { useEffect } from "react";
 import { type ApiError, isInvalid, isNotFound, isUnanswered } from "@/lib/api/error";
 import { postArticle } from "@/lib/api/mutations";
 import { LIST_PATH } from "@/lib/conditions";
-import { EMPTY_DRAFT, isSame, newPostKey } from "@/lib/draft";
+import { type Draft, EMPTY_DRAFT, isSame, newPostKey } from "@/lib/draft";
 import { Button, BUTTON_CLASSES, LOOK_CLASSES } from "../button";
 import { useDraft } from "../draft-provider";
 import { Main } from "../main";
@@ -30,7 +30,8 @@ export function NewArticle({ deleted }: NewArticleProps) {
   const { written, replaced, saved, sending, refusal, published, watched } = writing;
   const draft = written?.draft ?? EMPTY_DRAFT;
   const post = written?.post;
-  const rewritten = post && !isSame(post.draft, draft);
+  // 書き直す前に送ったもの。返事がないので、もう公開できているかもしれない
+  const earlier = post?.sent.filter((sent) => !isSame(sent, draft)) ?? [];
   const router = useRouter();
   const client = useQueryClient();
   const notify = useNotify();
@@ -40,18 +41,22 @@ export function NewArticle({ deleted }: NewArticleProps) {
   }, [published, router]);
 
   async function publish() {
-    // 公開できたか分からないまま、書き直してもいなければ、同じものとして送り直す
-    const sent = post && !rewritten ? post : { key: newPostKey(), draft };
+    // 同じ番号で送り直せば、公開できていたときも、同じ内容の記事は増えない。内容が違えば、別の記事になる
+    const key = post?.key ?? newPostKey();
+    const unsure = (...sent: Draft[]) => {
+      return { ...written, draft, post: sent.length ? { key, sent } : undefined };
+    };
     // 続けて書く人のために、著者の名前だけを残す
     const next = deleted ? undefined : { draft: { ...EMPTY_DRAFT, author: draft.author } };
     const done = await store.publish(
       draft,
       async (revise) => {
-        revise({ ...written, draft, post: sent });
+        revise(unsure(...earlier, draft));
         try {
-          return (await postArticle(draft, sent.key)).id;
+          return (await postArticle(draft, key)).id;
         } catch (error) {
-          if (isInvalid(error as ApiError)) revise({ ...written, draft, post: undefined });
+          // 間違いがあると断られて、公開できていないと分かるのは、いま送ったものだけ
+          if (isInvalid(error as ApiError)) revise(unsure(...earlier));
           throw error;
         } finally {
           // 返事が届かなくても、公開できていることがある
@@ -72,6 +77,7 @@ export function NewArticle({ deleted }: NewArticleProps) {
 
   /** 公開できたか分からないままなら、次にすることを伝える。開き直した後でも、書き直した後でも伝える。 */
   function whatToDo() {
+    const rewritten = earlier.length > 0;
     if (!post || (refusal ? !rewritten && !isUnanswered(refusal) : sending)) return undefined;
     const why = refusal?.reason.title ?? "前に公開したときの返事を、受け取れていません";
     return {

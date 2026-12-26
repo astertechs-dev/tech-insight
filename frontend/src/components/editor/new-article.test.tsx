@@ -278,7 +278,7 @@ describe("NewArticle", () => {
     expect(new Set(keys).size).toBe(1);
   });
 
-  it("公開できたか分からないまま書き直したら、一覧を確かめるように伝え、別のものとして送る", async () => {
+  it("公開できたか分からないまま書き直したら、一覧を確かめるように伝える", async () => {
     post.mockRejectedValue(new TypeError("Failed to fetch"));
     const { user } = open(WRITTEN);
     await user.click(publish());
@@ -288,12 +288,32 @@ describe("NewArticle", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(/書き直す前の内容で.*一覧を確かめて/);
     await user.keyboard("{Backspace>3/}"); // 書き戻せば、同じものになる
     expect(screen.getByRole("alert")).toHaveTextContent("そのまま、もう一度公開してください。");
-
-    await user.type(title(), "を直す");
-    await user.click(publish());
-    await waitFor(() => expect(keys).toHaveLength(2));
-    expect(keys[1]).not.toBe(keys[0]);
   });
+
+  it.each([
+    ["断られて", () => refuse({ title: "だめです" })],
+    ["返事がなくて", () => Promise.reject(new TypeError("Failed to fetch"))],
+  ])(
+    "書き直したものが%sも、書き直す前の内容で公開できているかもしれない。書き戻せば、同じものとして送り直す",
+    async (_, answer) => {
+      post.mockRejectedValueOnce(new TypeError("Failed to fetch")).mockImplementationOnce(answer);
+      const { user } = open(WRITTEN);
+      await user.click(publish());
+      await screen.findByText(/そのまま、もう一度公開してください。/);
+
+      await user.type(title(), "を直す");
+      await user.click(publish());
+      await waitFor(() => expect(keys).toHaveLength(2));
+      await waitFor(() => expect(title()).toBeEnabled());
+      expect(screen.getByRole("alert")).toHaveTextContent(/書き直す前の内容で.*一覧を確かめて/);
+
+      await user.type(title(), "{Backspace>3/}");
+      await user.click(publish());
+      await waitFor(() => expect(router.replace).toHaveBeenCalled());
+      expect(post.mock.calls[2]).toEqual([WRITTEN]);
+      expect(keys[2]).toBe(keys[0]);
+    },
+  );
 
   it("断られたら、公開されていないので、次は別のものとして送る", async () => {
     post.mockImplementation(() => refuse({ title: "入力してください" }));
