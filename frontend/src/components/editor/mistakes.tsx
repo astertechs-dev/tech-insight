@@ -27,7 +27,7 @@ export function Mistakes({ fields, onVisit }: MistakesProps) {
       <p id={id} aria-live="polite" className="flex gap-1.5 text-ui text-danger">
         {many && (
           <>
-            <CircleAlert size={16} aria-hidden className="mt-0.75 flex-none" />
+            <CircleAlert size={16} aria-hidden className="mt-0.5 flex-none" />
             直すところが {fields.length} つあります
           </>
         )}

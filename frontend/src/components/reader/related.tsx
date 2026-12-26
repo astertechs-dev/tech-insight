@@ -29,10 +29,10 @@ export function Related({ id, conditions }: RelatedProps) {
   });
 
   return (
-    <aside aria-label="関連する記事" className="mt-7">
+    <aside aria-label="関連する記事" className="mt-8">
       <Answer query={relatedQuery(id)}>
         {(related) => (
-          <div className="flex flex-col gap-7">
+          <div className="flex flex-col gap-8">
             <Group name="内容の近い記事">
               {related?.similar.length ? (
                 <ol className="mt-3 grid grid-cols-1 gap-5 @lg:grid-cols-3">
@@ -67,11 +67,11 @@ export function Related({ id, conditions }: RelatedProps) {
             </Group>
             {!!related?.same_content.length && (
               <Group name="同じ内容の記事">
-                <ul className="-mx-2.5 mt-1">
+                <ul className="-mx-2 mt-1">
                   {related.same_content.map((article) => (
                     <li
                       key={article.id}
-                      className={`${ROW_CLASSES} px-2.5 py-1.75 text-ui pointer-coarse:py-3`}
+                      className={`${ROW_CLASSES} p-2 text-ui pointer-coarse:py-3`}
                     >
                       <SwitchLink
                         {...linkTo(article)}

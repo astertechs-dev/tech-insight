@@ -49,7 +49,7 @@ export function ListRow({
   return (
     <li
       data-open={opened || undefined}
-      className={`${ROW_CLASSES} flex items-center gap-4 px-gutter py-2.5`}
+      className={`${ROW_CLASSES} flex items-center gap-4 px-gutter py-2`}
     >
       <div className="min-w-0 flex-1">
         <ArticleTitle as={as} title={title ?? article.title} subSpoken={topicSpoken} link={link} />

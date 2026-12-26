@@ -77,7 +77,7 @@ export function BodyField({ value, onChange, error, side, onTurn }: BodyFieldPro
           </fieldset>
           <Toolbar
             source={source}
-            className={`-ml-2.5 flex-wrap @3xl:ml-0 @3xl:flex ${side === "source" ? "flex" : "hidden"}`}
+            className={`-ml-2 flex-wrap @3xl:ml-0 @3xl:flex ${side === "source" ? "flex" : "hidden"}`}
           />
         </div>
         <p
@@ -103,7 +103,7 @@ export function BodyField({ value, onChange, error, side, onTurn }: BodyFieldPro
           onSelect={({ currentTarget }) => locate(currentTarget)}
           onFocus={({ currentTarget }) => restore(currentTarget)}
           spellCheck={false}
-          className={`h-writing min-h-40 w-full resize-y px-4 py-3.5 font-mono text-field focus:inset-ring-2 focus:inset-ring-focus focus:outline-hidden aria-[invalid=true]:not-focus:inset-ring aria-[invalid=true]:not-focus:inset-ring-danger @3xl:block ${side === "source" ? "block" : "hidden"}`}
+          className={`h-writing min-h-40 w-full resize-y p-4 font-mono text-field focus:inset-ring-2 focus:inset-ring-focus focus:outline-hidden aria-[invalid=true]:not-focus:inset-ring aria-[invalid=true]:not-focus:inset-ring-danger @3xl:block ${side === "source" ? "block" : "hidden"}`}
         />
         {/* 高さは、左の欄に合わせる */}
         <div

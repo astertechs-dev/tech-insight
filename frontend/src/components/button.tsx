@@ -44,7 +44,7 @@ export function Button({
     <button
       type="button"
       onClick={press}
-      className={`${BUTTON_CLASSES} ${LOOK_CLASSES[look]} ${square ? "w-control flex-none" : "px-3.5"} ${className}`}
+      className={`${BUTTON_CLASSES} ${LOOK_CLASSES[look]} ${square ? "w-control flex-none" : "px-4"} ${className}`}
       {...props}
     />
   );

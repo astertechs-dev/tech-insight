@@ -29,7 +29,7 @@ export function Waiting({ active, place = "here", children }: WaitingProps) {
       className={`pointer-events-none flex h-0 justify-center ${PLACE_CLASSES[place]}`}
     >
       {late && (
-        <span className="flex h-10 items-center gap-3 rounded-full bg-popover px-4.5 text-ui font-bold text-ink shadow-popover inset-ring inset-ring-line-strong">
+        <span className="flex h-10 items-center gap-3 rounded-full bg-popover px-4 text-ui font-bold text-ink shadow-popover inset-ring inset-ring-line-strong">
           <span aria-hidden className="flex gap-1">
             {[0, 1, 2].map((i) => (
               <span

@@ -39,7 +39,7 @@ export function Home({ conditions, listing, view, waiting, onLeave, onOpen }: Ho
       <Waiting active={waiting}>
         {conditions.q ? "探しています…" : "記事を読み込んでいます…"}
       </Waiting>
-      <section aria-labelledby="latest" className="mt-11">
+      <section aria-labelledby="latest" className="mt-10">
         <LatestArticles
           listing={listing}
           mode={conditions.mode}

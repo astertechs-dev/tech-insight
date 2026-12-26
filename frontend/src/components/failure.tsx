@@ -18,7 +18,7 @@ export function Failure({ reason, onRetry, retrying = false, className = "" }: F
   return (
     <section
       role="alert"
-      className={`flex flex-wrap items-center gap-x-3.5 gap-y-4 rounded-card border border-line p-4.5 ${className}`}
+      className={`flex flex-wrap items-center gap-4 rounded-card border border-line p-4 ${className}`}
     >
       <span className="grid size-11 flex-none place-items-center rounded-full bg-control text-danger">
         <CircleAlert size={22} aria-hidden />

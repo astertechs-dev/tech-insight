@@ -76,7 +76,7 @@ export function FilterMenu({ label, options }: FilterMenuProps) {
               href={href}
               onClick={close}
               aria-current={chosen ? "true" : undefined}
-              className="flex min-h-control flex-wrap items-center gap-x-2 rounded-control px-2.5 py-1 text-ui hover:bg-hover aria-[current=true]:font-bold"
+              className="flex min-h-control flex-wrap items-center gap-x-2 rounded-control px-2 py-1 text-ui hover:bg-hover aria-[current=true]:font-bold"
             >
               <span className="flex min-w-0 flex-auto items-center gap-1.5">
                 <span className="truncate">{name}</span>

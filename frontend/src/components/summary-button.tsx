@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { BUTTON_CLASSES, LOOK_CLASSES } from "./button";
 
 const LOOKS = {
-  plain: `${BUTTON_CLASSES} ${LOOK_CLASSES.plain} px-3.5`,
+  plain: `${BUTTON_CLASSES} ${LOOK_CLASSES.plain} px-4`,
   /** 同じようなボタンを並べて、記事を選ぶ邪魔にならないようにするときに使う */
   quiet:
     "inline-flex min-h-control items-center gap-1 rounded-control px-2 text-ui hover:bg-control",

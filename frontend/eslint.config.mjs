@@ -3,11 +3,14 @@ import nextTypescript from "eslint-config-next/typescript";
 import tailwind from "eslint-plugin-better-tailwindcss";
 import { defineConfig, globalIgnores } from "eslint/config";
 
+/** 余白に使ってよい刻み。1 が 0.25rem */
+const SPACES = "0|0\\.5|1|1\\.5|2|3|4|5|6|8|10|12|16|24|auto|gutter|control";
+
 export default defineConfig([
   ...nextVitals,
   ...nextTypescript,
   {
-    // 色、書体、文字の大きさ、角の丸みは、globals.css で決めたものだけを使う
+    // 色、書体、文字の大きさ、角の丸みは、globals.css で決めたものだけを使う。余白も、決めた刻みから選ぶ
     plugins: { "better-tailwindcss": tailwind },
     settings: {
       "better-tailwindcss": {
@@ -33,6 +36,10 @@ export default defineConfig([
             {
               pattern: `^(.*:)?!?(bg|text|font|leading|tracking|rounded|border|divide|ring|inset-ring|outline|shadow|fill|stroke|accent|caret|decoration|from|via|to)(-[a-z]+)*-\\[.*$`,
               message: "色や文字の大きさは、globals.css で決めてから名前で使う",
+            },
+            {
+              pattern: `^(.*:)?!?-?((scroll-)?[mp][trblxyse]?|gap|space)-(?!([xy]-)?(${SPACES})$).*$`,
+              message: "余白は、決めた刻みから選ぶ",
             },
             {
               pattern: "^(.*:)?!?\\[[a-z-]+:.*$",
