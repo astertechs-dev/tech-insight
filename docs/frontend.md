@@ -105,6 +105,11 @@ Next.js（App Router）と TypeScript で作る。対応するブラウザーは
   <img src="images/keyword-light.webp" alt="「scaling database」をキーワードで探した結果。左に「すべての語を含む記事が 4 件あります」という答えがある。その下の記事では、題名と本文の中の Scaling と database に、色と下線が付いている。右には、一覧の始めの記事が開いている" width="800">
 </picture>
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/no-word-dark.webp">
+  <img src="images/no-word-light.webp" alt="「デプロイ中にサービスを止めたくない」をキーワードで探した結果。左に「この語を含む記事はありません」という答えと、語ごとに空白で区切るように伝える文、意味で探すリンクがある。その下の欄には、探した文が入っている。右には、含む記事のある語の例が並ぶ" width="800">
+</picture>
+
 ## 記事を読む
 
 一覧の記事を押すと、一覧を左に残したまま、右の記事が入れ替わる。続けて読み比べられる。
