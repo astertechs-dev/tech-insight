@@ -36,14 +36,15 @@ export function SearchBox({ conditions, compact, missed, onAsk }: SearchBoxProps
     const field = input.current!;
     // 次の質問を書き始めているか、書こうとしていたら、触らない
     if (!missed || field.value || field === document.activeElement) return;
-    fill(missed);
+    fill(field, missed);
     return () => {
-      if (field.value.trim() === missed) fill("");
+      if (field.value.trim() === missed) fill(field, "");
     };
   }, [missed]);
 
-  function fill(text: string) {
-    input.current!.value = text;
+  // 画面を離れた後の片付けでも呼ぶ。そのときは、もう `input` からは欄をたどれないので、受け取る
+  function fill(field: HTMLInputElement, text: string) {
+    field.value = text;
     setFull(text.length >= QUESTION_MAX_LENGTH);
   }
 
@@ -57,7 +58,7 @@ export function SearchBox({ conditions, compact, missed, onAsk }: SearchBoxProps
     // 続けて、次の質問を書けるようにする。はじめの画面では、答えが届くまで、質問を見せておく。
     // 見つからなかった文を直さずに送ったときも、まだ直せるように残す
     if (!compact) setFull(false);
-    else if (q !== missed) fill("");
+    else if (q !== missed) fill(field, "");
     switchTo(askHref(conditions, { q, mode, page: 1 }));
     onAsk();
   }

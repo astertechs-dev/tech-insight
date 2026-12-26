@@ -25,14 +25,14 @@ function renderBox(url: string, { compact = false, missed }: Partial<SearchBoxPr
     );
   };
   window.history.replaceState(null, "", url);
-  const { rerender } = renderInApp(box(missed));
+  const { rerender, unmount } = renderInApp(box(missed));
 
   /** URL を変えて、実際の画面と同じように描き直す。 */
   function open(url: string, missed?: string) {
     window.history.pushState(null, "", url);
     rerender(box(missed));
   }
-  return { onAsk, open };
+  return { onAsk, open, unmount };
 }
 
 const place = () => decodeURIComponent(window.location.pathname + window.location.search);
@@ -143,6 +143,13 @@ describe("SearchBox", () => {
         open(`/?q=${missed}`);
 
         expect(input()).toHaveValue("");
+      });
+
+      it("ほかの画面へ移るときも、片付けで失敗しない", () => {
+        const { unmount } = renderBox(url, { compact: true, missed });
+        expect(input()).toHaveValue(missed);
+
+        expect(unmount).not.toThrow();
       });
 
       it("次の質問を書き始めていたら、消さない", async () => {
