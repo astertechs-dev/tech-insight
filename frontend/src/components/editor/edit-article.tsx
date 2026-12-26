@@ -53,7 +53,7 @@ export function EditArticle({ id, missing }: EditArticleProps) {
   const heading = useRef<HTMLHeadingElement>(null);
 
   return (
-    <KeepPlace to={heading} className="contents">
+    <KeepPlace to={heading}>
       {republishing ? <NewArticle deleted={String(id)} /> : <Editor id={id} heading={heading} />}
     </KeepPlace>
   );
