@@ -82,6 +82,8 @@ function open(article = ARTICLE) {
 const button = (name: string) => screen.getByRole("button", { name });
 const start = () => button("この記事を削除");
 const dialog = () => screen.queryByRole("dialog", { name: "この記事を削除しますか？" });
+/** ボタンを押さずに、枠を閉じる */
+const shut = () => act(() => (dialog() as HTMLDialogElement).close());
 const notice = () => screen.getByRole("region", { name: "お知らせ" });
 const place = () => window.location.pathname + window.location.search;
 
@@ -207,6 +209,16 @@ describe("DeleteArticle", () => {
     await user.click(start());
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(button("削除する")).toBeVisible();
+  });
+
+  it("ほかの人の更新で断られた後は、Esc キーで閉じても、最新の内容を始めから見せる", async () => {
+    answer.mockImplementation(refused(409, "article-conflict"));
+    const { user, ask } = open();
+    await ask();
+    await user.click(button("削除する"));
+    await screen.findByRole("alert");
+    shut();
+    expect(screen.getByRole("article")).toHaveFocus();
   });
 
   it("返事がなければ、もう一度試せる。先に消えていたら、そう伝えて一覧に戻る", async () => {

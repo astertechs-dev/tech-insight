@@ -3,7 +3,7 @@
 import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { type ApiError, isConflict, isNotFound } from "@/lib/api/error";
+import { type ApiError, isConflict, isNotFound, isUnanswered } from "@/lib/api/error";
 import { deleteArticle } from "@/lib/api/mutations";
 import { articleQuery, relatedQuery } from "@/lib/api/queries";
 import type { ArticleDetail } from "@/lib/api/schema";
@@ -79,13 +79,24 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
 
   const close = () => dialog.current?.close();
 
-  /** 閉じて、記事を始めから見せる。最新の内容は、断られたときに受け取り直している。 */
-  function review() {
-    close();
+  /** 断られてから枠を閉じたら、今の記事を見せる。 */
+  function review(failure: ApiError) {
     const reader = dialog.current?.closest("article");
-    reader?.focus({ preventScroll: true });
-    reader?.scrollIntoView();
+    if (isConflict(failure)) {
+      // 最新の内容は、断られたときに受け取り直している
+      reader?.focus({ preventScroll: true });
+      reader?.scrollIntoView();
+    } else if (isUnanswered(failure)) {
+      reader?.focus({ preventScroll: true }); // 記事がなければ、押したボタンもなくなる
+      askAgain();
+    }
   }
+
+  /**
+   * 返事がなくても、消えていることがある。記事があるかを尋ね直し、なければ、前に受け取った内容も見せない。
+   * この枠は記事と一緒になくなるので、閉じてから呼ぶ。
+   */
+  const askAgain = () => void client.resetQueries({ queryKey: articleQuery(article.id).queryKey });
 
   async function remove({ id, version }: ArticleDetail) {
     let notice = "削除しました";
@@ -139,7 +150,9 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
         }}
         onClose={({ currentTarget }) => {
           // 閉じたことは、少し遅れて届く。それより先に開き直していれば、中身を残す
-          if (!currentTarget.open) ask(undefined);
+          if (currentTarget.open) return;
+          ask(undefined);
+          if (failure && !sending) review(failure);
         }}
         onClickCapture={() => {
           if (held) hold();
@@ -167,7 +180,7 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
                 </Button>
               )}
               {outdated ? (
-                <Button look="primary" onClick={review}>
+                <Button look="primary" onClick={close}>
                   最新の内容を確かめる
                 </Button>
               ) : (

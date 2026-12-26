@@ -125,7 +125,8 @@ test("読んだ後にほかの人が更新していたら、消さずに、最�
   await start(page).click();
   await choice(page, "削除する").click();
   await expect(dialog(page).getByRole("alert")).toContainText("この記事が更新されています");
-  await choice(page, "最新の内容を確かめる").click();
+  await expect(choice(page, "最新の内容を確かめる")).toBeFocused();
+  await page.keyboard.press("Escape");
 
   await expect(dialog(page)).toBeHidden();
   await read(page, "新しい本文");
