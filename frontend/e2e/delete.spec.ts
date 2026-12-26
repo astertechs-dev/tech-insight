@@ -279,7 +279,7 @@ test("選ばずに見ていた記事を消すと、次の記事と入れ替わ�
   await expect(reader(page)).toBeFocused();
 });
 
-test("書きかけのある記事を消してから戻ると、書いたものを、新しい記事として公開できる", async ({
+test("書きかけのある記事を消しても、書いたものは残る。元に戻せば、続きを保存できる", async ({
   page,
   post,
 }) => {
@@ -296,8 +296,16 @@ test("書きかけのある記事を消してから戻ると、書いたもの�
 
   await page.goBack();
   await expect(page).toHaveURL(`${path}/edit`);
-  await expect(page.getByRole("region", { name: "この記事は、削除されています" })).toBeVisible();
+  const deleted = page.getByRole("region", { name: "この記事は、削除されています" });
+  await expect(deleted).toBeVisible();
   await expect(body).toHaveValue("書き足した本文");
+
+  await undo(page).click();
+  await expect(deleted).toHaveCount(0);
+  await expect(body).toHaveValue("書き足した本文");
+  await page.getByRole("button", { name: "保存する" }).click();
+  await expect(page).toHaveURL(path);
+  await read(page, "書き足した本文");
 });
 
 test("削除の返事が届かず、記事が残っていれば、枠を閉じても、押したボタンから続けられる", async ({
