@@ -102,6 +102,22 @@ describe("SearchBox", () => {
     expect(screen.queryByText(/文字まで書けます/)).not.toBeInTheDocument();
   });
 
+  it("書ける長さに近づいたら、あと何文字書けるかを見せる。読み上げるのは、書けなくなったときだけにする", async () => {
+    renderBox("/");
+    const spoken = screen.getByRole("search").querySelector("[aria-live]");
+    await userEvent.click(input());
+
+    await userEvent.paste("あ".repeat(159));
+    expect(screen.queryByText(/文字書けます/)).not.toBeInTheDocument();
+    await userEvent.keyboard("い");
+    expect(screen.getByText("あと 40 文字書けます。")).toBeVisible();
+    expect(spoken).toBeEmptyDOMElement();
+
+    await userEvent.paste("う".repeat(40));
+    expect(spoken).toHaveTextContent("続きは入りません。");
+    expect(screen.queryByText(/^あと/)).not.toBeInTheDocument();
+  });
+
   describe("一覧の下に留める欄", () => {
     it.each(["", "&mode=keyword"])(
       "続けて尋ねると、探し方（%s）と絞り込みを残して、開いていた記事を閉じ、欄を空にする",

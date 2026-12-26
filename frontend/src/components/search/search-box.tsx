@@ -12,6 +12,9 @@ const PLACEHOLDERS = {
   keyword: "記事に含まれる語を書く",
 };
 
+/** 書ける文字の残りがこれより多いうちは、残りを伝えない */
+const PLENTY = 40;
+
 export type SearchBoxProps = {
   conditions: Conditions;
   /** 一覧の下に留める、1 行の形にするか */
@@ -27,8 +30,7 @@ export function SearchBox({ conditions, compact, missed, onAsk }: SearchBoxProps
   const switchTo = useSwitchTo();
   const form = useRef<HTMLFormElement>(null);
   const input = useRef<HTMLInputElement>(null);
-  /** 書ける長さに達したか */
-  const [full, setFull] = useState(false);
+  const [left, setLeft] = useState<number>();
   const { q, mode, category, author, year } = conditions;
 
   // 見つからなかった文を入れておき、直さないままほかの答えに移ったら、空に戻す
@@ -45,7 +47,7 @@ export function SearchBox({ conditions, compact, missed, onAsk }: SearchBoxProps
   // 画面を離れた後の片付けでも呼ぶ。そのときは、もう `input` からは欄をたどれないので、受け取る
   function fill(field: HTMLInputElement, text: string) {
     field.value = text;
-    setFull(text.length >= QUESTION_MAX_LENGTH);
+    setLeft(leftAfter(text));
   }
 
   function submit(event: FormEvent) {
@@ -57,7 +59,7 @@ export function SearchBox({ conditions, compact, missed, onAsk }: SearchBoxProps
     if (!q) return field.focus({ preventScroll: true });
     // 続けて、次の質問を書けるようにする。はじめの画面では、答えが届くまで、質問を見せておく。
     // 見つからなかった文を直さずに送ったときも、まだ直せるように残す
-    if (!compact) setFull(false);
+    if (!compact) setLeft(undefined);
     else if (q !== missed) fill(field, "");
     switchTo(askHref(conditions, { q, mode, page: 1 }));
     onAsk();
@@ -92,7 +94,7 @@ export function SearchBox({ conditions, compact, missed, onAsk }: SearchBoxProps
         type="search"
         name="q"
         maxLength={QUESTION_MAX_LENGTH}
-        onInput={({ currentTarget: { value } }) => setFull(value.length >= QUESTION_MAX_LENGTH)}
+        onInput={({ currentTarget }) => setLeft(leftAfter(currentTarget.value))}
         aria-label="解決したいこと"
         aria-keyshortcuts="Control+K Meta+K"
         placeholder={compact && q && mode === "semantic" ? "続けて尋ねる" : PLACEHOLDERS[mode]}
@@ -124,8 +126,17 @@ export function SearchBox({ conditions, compact, missed, onAsk }: SearchBoxProps
       )}
       <p aria-live="polite" className="basis-full text-data text-ink-faint empty:absolute">
         {/* 長い文を貼り付けると、ブラウザーは何も伝えずに、入りきらない分を捨てる */}
-        {full && `${QUESTION_MAX_LENGTH} 文字まで書けます。続きは入りません。`}
+        {left === 0 && `${QUESTION_MAX_LENGTH} 文字まで書けます。続きは入りません。`}
       </p>
+      {left !== undefined && left > 0 && (
+        <p className="basis-full text-data text-ink-faint">{`あと ${left} 文字書けます。`}</p>
+      )}
     </form>
   );
+}
+
+/** 書ける文字の残り。十分にあるうちは、`undefined` にする。 */
+function leftAfter(text: string): number | undefined {
+  const left = QUESTION_MAX_LENGTH - text.length;
+  return left > PLENTY ? undefined : left;
 }
