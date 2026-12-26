@@ -1,4 +1,5 @@
 import json
+from concurrent.futures import Future, ThreadPoolExecutor
 from datetime import UTC, datetime
 from typing import Any
 
@@ -18,6 +19,8 @@ GIVEN = {
     "category": "Backend",
     "published_at": "2025-01-31T09:00",
 }
+KEY = {"Idempotency-Key": "8e03978e-40d5-43e8-bc93-6894a57f9324"}
+OTHER_KEY = {"Idempotency-Key": "0b5d3c1a-3f0e-4c57-9d3b-1f0a6c1e7a52"}
 
 
 @pytest.fixture(autouse=True)
@@ -109,3 +112,56 @@ def test_answers_even_if_the_article_is_deleted_right_away(
 
     assert response.status_code == 201
     assert response.json()["title"] == GIVEN["title"]
+
+
+def test_the_same_post_sent_again_returns_the_first_article(client: TestClient) -> None:
+    """返事が届かずに送り直しても、同じ記事が 2 件にならないようにする。"""
+    first = client.post(ARTICLES, json=GIVEN, headers=KEY)
+
+    again = client.post(ARTICLES, json=GIVEN, headers=KEY)
+
+    assert again.status_code == 201
+    assert again.json() == first.json()
+    assert again.headers["location"] == first.headers["location"]
+    assert client.get(ARTICLES).json()["total"] == 1
+
+
+def test_the_same_post_waits_for_the_first_one_to_finish(client: TestClient) -> None:
+    with ThreadPoolExecutor() as pool:
+        later: list[Future[Any]] = []
+
+        def send_again(_: Session) -> None:
+            if not later:
+                later.append(pool.submit(client.post, ARTICLES, json=GIVEN, headers=KEY))
+                with pytest.raises(TimeoutError):
+                    later[0].result(timeout=0.3)
+
+        event.listen(client.app.state.sessions, "before_commit", send_again)  # type: ignore[attr-defined]
+        first = client.post(ARTICLES, json=GIVEN, headers=KEY)
+
+        assert later[0].result(timeout=5).json() == first.json()
+
+
+@pytest.mark.parametrize(
+    ("given", "headers"),
+    [
+        (GIVEN, {}),
+        (GIVEN, OTHER_KEY),
+        (GIVEN | {"title": "別の題名"}, KEY),  # 番号を使い回しても、別の記事を返さない
+    ],
+)
+def test_other_posts_make_other_articles(
+    client: TestClient, given: dict[str, str], headers: dict[str, str]
+) -> None:
+    client.post(ARTICLES, json=GIVEN, headers=KEY)
+
+    response = client.post(ARTICLES, json=given, headers=headers)
+
+    assert response.json()["title"] == given["title"]
+    assert client.get(ARTICLES).json()["total"] == 2
+
+
+def test_a_key_that_is_not_a_uuid_is_refused(client: TestClient) -> None:
+    response = client.post(ARTICLES, json=GIVEN, headers={"Idempotency-Key": "1"})
+
+    assert mistakes(response) == {"Idempotency-Key": "UUID を入力してください"}

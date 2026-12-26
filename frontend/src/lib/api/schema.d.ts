@@ -665,7 +665,10 @@ export interface operations {
     create_article_api_v1_articles_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description 投稿ごとに作る UUID。同じ番号と内容で送り直しても、記事は増えない */
+                "Idempotency-Key"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
