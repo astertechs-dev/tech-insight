@@ -6,6 +6,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, event, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from techinsight.articles.models import Category
@@ -159,6 +160,35 @@ def test_other_posts_make_other_articles(
 
     assert response.json()["title"] == given["title"]
     assert client.get(ARTICLES).json()["total"] == 2
+
+
+def test_the_same_post_answers_what_the_article_is_now(client: TestClient) -> None:
+    first = client.post(ARTICLES, json=GIVEN, headers=KEY).json()
+    path = f"{ARTICLES}/{first['id']}"
+    edited = client.put(path, json=GIVEN | {"title": "直した題名", "version": 1}).json()
+
+    assert client.post(ARTICLES, json=GIVEN, headers=KEY).json() == edited
+
+    client.delete(path, params={"version": 2})
+    assert client.post(ARTICLES, json=GIVEN, headers=KEY).json()["id"] != first["id"]
+
+
+@pytest.mark.parametrize("headers", [{}, KEY])
+def test_a_post_refused_for_another_reason_is_not_taken_for_a_repeat(
+    client: TestClient, session: Session, engine: Engine, headers: dict[str, str]
+) -> None:
+    session.add(Category(name="DevOps"))
+    session.commit()
+    client.post(ARTICLES, json=GIVEN)
+
+    def delete(*_: Any) -> None:
+        with engine.begin() as other:
+            other.execute(text("DELETE FROM categories WHERE name = 'DevOps'"))
+
+    event.listen(client.app.state.sessions, "before_flush", delete)  # type: ignore[attr-defined]
+
+    with pytest.raises(IntegrityError):
+        client.post(ARTICLES, json=GIVEN | {"category": "DevOps"}, headers=headers)
 
 
 def test_a_key_that_is_not_a_uuid_is_refused(client: TestClient) -> None:

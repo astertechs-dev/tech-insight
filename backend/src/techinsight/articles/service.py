@@ -59,6 +59,8 @@ def create_article(
         session.flush()  # 同じ投稿を書き込んでいる途中なら、それが終わるまで、ここで待つ
     except IntegrityError:
         session.rollback()
+        if post_key is None:  # 送り直しではない。空の値で探すと、関係のない記事が見つかる
+            raise
         posted = session.scalar(select(Article).where(Article.post_key == post_key))
         if posted is None:
             raise
