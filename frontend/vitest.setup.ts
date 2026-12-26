@@ -2,8 +2,9 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, configure } from "@testing-library/react";
 import { afterEach } from "vitest";
 
-// 使うときに読み込む部品は、はじめの 1 回だけ、既定の 1 秒より長くかかることがある
-configure({ asyncUtilTimeout: 5_000 });
+// 使うときに読み込む部品は、計算機が混み合っていると、はじめの 1 回だけ、数秒かかることがある。
+// ここで待ちきれなかったことが分かるように、vitest.config.ts の testTimeout より短くする
+configure({ asyncUtilTimeout: 10_000 });
 
 // jsdom は、画面を送ることができない。どう見えるかは、e2e テストで確かめる
 window.scrollTo = () => {};
