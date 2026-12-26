@@ -3,7 +3,7 @@ import { useId } from "react";
 import type { Draft } from "@/lib/draft";
 
 const NAMES: Record<keyof Draft, string> = {
-  title: "タイトル",
+  title: "題名",
   content: "本文",
   author: "著者",
   category: "カテゴリ",

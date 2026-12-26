@@ -14,7 +14,7 @@ import {
   width,
 } from "./support";
 
-const title = (page: Page) => page.getByRole("textbox", { name: "タイトル" });
+const title = (page: Page) => page.getByRole("textbox", { name: "題名" });
 const body = (page: Page) => page.getByRole("textbox", { name: "本文" });
 const author = (page: Page) => page.getByRole("combobox", { name: "著者" });
 const category = (page: Page, name: string) => page.getByRole("radio", { name });
@@ -155,18 +155,13 @@ test("足りない項目があれば、それぞれの欄のそばで伝え、�
   const texts = ["入力してください", "入力してください", "選んでください", "日時を選んでください"];
   expect(await mistakes(page)).toEqual(texts);
   const summary = page.getByRole("group", { name: "直すところが 4 つあります" });
-  await expect(summary.getByRole("button")).toHaveText([
-    "タイトル",
-    "著者",
-    "カテゴリ",
-    "公開日時",
-  ]);
+  await expect(summary.getByRole("button")).toHaveText(["題名", "著者", "カテゴリ", "公開日時"]);
   await expectAccessible(page);
 
   // まとめからも、その欄へ移れる
   await summary.getByRole("button", { name: "公開日時" }).click();
   await expect(page.getByLabel("選んだ日時")).toBeFocused();
-  await summary.getByRole("button", { name: "タイトル" }).click();
+  await summary.getByRole("button", { name: "題名" }).click();
   await expect(title(page)).toBeFocused();
 
   // 直したところから、消えていく

@@ -67,7 +67,7 @@ const unavailable = () =>
     { status: 503 },
   );
 
-const title = () => screen.getByRole("textbox", { name: "タイトル" });
+const title = () => screen.getByRole("textbox", { name: "題名" });
 const body = () => screen.getByRole("textbox", { name: "本文" });
 const author = () => screen.getByRole("combobox", { name: "著者" });
 const publish = () => screen.getByRole("button", { name: /公開/ });
@@ -218,7 +218,7 @@ describe("NewArticle", () => {
     expect(spoken).toHaveAttribute("aria-live", "polite");
     expect(spoken).toHaveAttribute("aria-atomic", "true");
     const names = within(left()!).getAllByRole("button");
-    expect(names.map((name) => name.textContent)).toEqual(["タイトル", "本文", "カテゴリ"]);
+    expect(names.map((name) => name.textContent)).toEqual(["題名", "本文", "カテゴリ"]);
     await user.click(names[2]!);
     expect(screen.getByRole("radio", { name: "Backend" })).toHaveFocus();
     await user.click(names[1]!);
@@ -442,7 +442,7 @@ describe("NewArticle", () => {
   it("書かなければ公開できない項目には、「必須」と添える", () => {
     open();
     const marks = screen.getAllByText("必須").map((mark) => mark.parentElement!.textContent);
-    expect(marks).toEqual(["タイトル必須", "本文必須", "著者必須", "カテゴリ必須"]);
+    expect(marks).toEqual(["題名必須", "本文必須", "著者必須", "カテゴリ必須"]);
   });
 
   it("題名に改行を貼り付けても、1 行にする", async () => {

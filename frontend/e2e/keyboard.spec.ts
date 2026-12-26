@@ -156,7 +156,7 @@ test("書き終えたら、Ctrl キーと Enter で公開でき、公開した�
   await page.getByRole("combobox", { name: "著者" }).fill("Tanaka");
   await page.getByRole("radio", { name: "DevOps" }).check();
   await page.getByRole("textbox", { name: "本文" }).fill("本文");
-  await page.getByRole("textbox", { name: "タイトル" }).fill("キーボードで公開した記事");
+  await page.getByRole("textbox", { name: "題名" }).fill("キーボードで公開した記事");
   await page.keyboard.press("Enter"); // ここでは、まだ公開しない
   await expect(button(page, "公開する")).toBeVisible();
   await page.keyboard.press("Control+Enter");
@@ -192,7 +192,7 @@ test("どこから公開しようとしても、できなかったわけが見�
   await page.setViewportSize({ width: 390, height: 600 });
   await page.route("**/api/v1/articles", (route) => route.abort());
   await page.goto("/articles/new");
-  await page.getByRole("textbox", { name: "タイトル" }).fill("題名");
+  await page.getByRole("textbox", { name: "題名" }).fill("題名");
   await expect(button(page, "公開する")).not.toBeInViewport();
   await page.keyboard.press("Control+Enter");
 

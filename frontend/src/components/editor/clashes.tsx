@@ -9,7 +9,7 @@ import { Marked } from "../marked";
 import { Stopped } from "./stopped";
 
 const NAMES: Record<keyof Draft, string> = {
-  title: "タイトル",
+  title: "題名",
   content: "本文",
   author: "著者",
   category: "カテゴリ",

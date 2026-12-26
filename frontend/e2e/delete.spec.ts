@@ -112,7 +112,7 @@ test("消した後に記事を書いていても、元に戻せる。Ctrl キー
   await expect(undo(page)).toBeVisible();
   await link(page, "記事を書く").click();
 
-  const title = page.getByRole("textbox", { name: "タイトル" });
+  const title = page.getByRole("textbox", { name: "題名" });
   await title.fill("書きかけ");
   // 欄の外を押した後でも、書いたものを戻す
   await page.getByRole("heading", { name: "記事を書く", level: 1 }).click();
