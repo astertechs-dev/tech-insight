@@ -174,6 +174,11 @@
   --spacing-gutter: clamp(1rem, 2.4vw, 2rem);
   --spacing-control: 2.25rem;
 
+  /* 画面の下のお知らせがふさぐ高さ。見せている間だけ、notice-provider.tsx が測って入れる */
+  --spacing-notice: 0px;
+  /* 縦に並べた画面で、下に留めた質問の欄と、その上のお知らせがふさぐ高さ */
+  --spacing-docked: calc(6rem + var(--spacing-notice));
+
   /* 本文を書く欄の高さ。題名も一緒に、1 つの画面に収める */
   --spacing-writing: max(22rem, 100svh - 24.5rem);
 

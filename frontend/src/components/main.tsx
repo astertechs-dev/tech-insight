@@ -13,5 +13,5 @@ type MainProps = {
 
 /** 画面の本文。幅と余白を、どの画面でもそろえる。 */
 export function Main({ shape = "page", children }: MainProps) {
-  return <main className={`mx-auto w-full ${SHAPE_CLASSES[shape]}`}>{children}</main>;
+  return <main className={`mx-auto mb-notice w-full ${SHAPE_CLASSES[shape]}`}>{children}</main>;
 }

@@ -13,6 +13,9 @@ import {
   width,
 } from "./support";
 
+/** リンクの多い本文 */
+const LINKS = Array.from({ length: 30 }, (_, i) => `- [資料 ${i}](https://example.com/${i})`);
+
 const start = (page: Page) => page.getByRole("button", { name: "この記事を削除" });
 const dialog = (page: Page) => page.getByRole("dialog", { name: "この記事を削除しますか？" });
 const choice = (page: Page, name: string) => dialog(page).getByRole("button", { name });
@@ -21,13 +24,36 @@ const undo = (page: Page) => notice(page).getByRole("button", { name: "元に戻
 /** その部品が、お知らせの後ろに隠れていないか */
 const clear = async (page: Page, target: Locator) => {
   const part = (await target.boundingBox())!;
-  const card = (await page.locator("[data-notice]").boundingBox())!;
+  const close = page.getByRole("button", { name: "お知らせを閉じる" });
+  const card = (await notice(page).locator("div", { has: close }).first().boundingBox())!;
   return (
     part.y + part.height < card.y || card.y + card.height < part.y || part.x + part.width < card.x
   );
 };
+/** Tab キーで移っていき、移った先が、お知らせの後ろに隠れないことを確かめる */
+const walk = async (page: Page, steps: number) => {
+  for (let i = 0; i < steps; i++) {
+    await page.keyboard.press("Tab");
+    expect(await clear(page, page.locator(":focus"))).toBe(true);
+  }
+};
 /** 本文が届くのを待つ */
 const read = (page: Page, text: string) => expect(reader(page).getByText(text)).toBeVisible();
+/** 本文が「消す本文」の記事を開いて消し、お知らせを出す */
+const remove = async (page: Page, path: string) => {
+  await page.goto(path);
+  await read(page, "消す本文");
+  await start(page).click();
+  await choice(page, "削除する").click();
+  await expect(undo(page)).toBeVisible();
+};
+
+/** 元に戻せないことを伝える、長いお知らせに替える */
+const lengthen = async (page: Page) => {
+  await page.route("**/restore", (route) => route.abort());
+  await undo(page).click();
+  await expect(notice(page)).toContainText("元に戻せたか、分かりません");
+};
 
 for (const [screen, viewport] of [
   ["一覧の横に記事が並ぶ画面", { width: 1440, height: 900 }],
@@ -73,20 +99,17 @@ for (const [screen, viewport] of [
 }
 
 for (const [width, height] of [
-  [390, 844], // 質問の欄が、下に留まる
-  [390, 620], // 質問の欄は、一覧の終わりにある
+  [320, 640], // 質問の欄が、下に留まる
+  [320, 568], // 質問の欄は、一覧の終わりにある
   [1440, 900], // 記事の側に、お知らせが出る
 ] as const) {
-  test(`${width}×${height} の画面で、お知らせが出ていても、終わりまで送れば、すべて見える`, async ({
+  test(`${width}×${height} の画面で、長いお知らせが出ていても、終わりまで送れば、すべて見える`, async ({
     page,
     post,
   }) => {
     await page.setViewportSize({ width, height });
-    await page.goto(await post("消して送る記事", "送る本文"));
-    await read(page, "送る本文");
-    await start(page).click();
-    await choice(page, "削除する").click();
-    await expect(undo(page)).toBeVisible();
+    await remove(page, await post("消して続ける記事", "消す本文"));
+    await lengthen(page);
 
     const seen = async (last: Locator) => {
       await last.evaluate((element) => {
@@ -100,21 +123,61 @@ for (const [width, height] of [
     await rows(page).first().click();
     const related = page.getByRole("complementary", { name: "関連する記事" });
     expect(await seen(related.getByRole("link").last())).toBe(true);
+    await link(page, "TechInsight").click();
+    expect(await seen(link(page, "すべての記事を見る"))).toBe(true);
   });
 }
 
 test("お知らせが出ていても、Tab キーで移った先は、その後ろに隠れない", async ({ page, post }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto(await post("消して移る記事", "移る本文"));
-  await read(page, "移る本文");
-  await start(page).click();
-  await choice(page, "削除する").click();
-  await expect(undo(page)).toBeVisible();
+  await remove(page, await post("消して続ける記事", "消す本文"));
 
-  for (let i = 0; i < 20; i++) {
-    await page.keyboard.press("Tab");
-    expect(await clear(page, page.locator(":focus"))).toBe(true);
-  }
+  await walk(page, 20);
+  await link(page, "TechInsight").click();
+  await expect(page.getByRole("heading", { name: "何を解決したいですか？" })).toBeVisible();
+  await walk(page, 20);
+});
+
+test("長いお知らせが出ていても、絞り込みから記事まで、Tab キーで移った先は、その後ろに隠れない", async ({
+  page,
+  post,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  const q = "デプロイ中にサービスを止めたくない";
+  const conditions = { q, category: "DevOps", author: "Tanaka", year: "2020" };
+  const path = await post("先に消す記事", "消す本文");
+  await post("いちばん近い記事", `${q}ときに読む\n\n${LINKS.join("\n")}`);
+  await remove(page, path + pathTo(conditions).slice(1));
+  await lengthen(page);
+  await read(page, "資料 0");
+  await overview(page).focus();
+  await walk(page, 30);
+});
+
+test("お知らせが出ていても、左右に並べた記事の中で、Tab キーで移った先は、その後ろに隠れない", async ({
+  page,
+  post,
+}) => {
+  const path = await post("先に消す記事", "消す本文");
+  await post("消した後に開く記事", LINKS.join("\n"));
+  await remove(page, `${path}?sort=oldest`);
+  await read(page, "資料 0");
+  await link(page, "一覧を飛ばして、記事へ移る").press("Enter");
+  await walk(page, 30);
+});
+
+test("お知らせが出ている間に、下に留めた質問の欄へ書いても、画面は動かない", async ({
+  page,
+  post,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await remove(page, await post("消して続ける記事", "消す本文"));
+  const place = () => page.evaluate(() => window.scrollY);
+  await page.evaluate(() => window.scrollTo(0, 200));
+  await box(page).click();
+  await page.keyboard.type("Docker");
+  await expect(box(page)).toHaveValue("Docker");
+  expect(await place()).toBe(200);
 });
 
 test("間違えて消しても、すぐに元に戻せる。一覧の同じところに戻り、続けて読める", async ({

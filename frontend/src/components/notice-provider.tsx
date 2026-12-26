@@ -93,15 +93,28 @@ export function NoticeProvider({ children }: { children: ReactNode }) {
         role="region"
         aria-label="お知らせ"
         // 一覧の下に留めた質問の欄には重ねない。左右に並べた画面では、記事の側に出す
-        className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex max-h-dvh flex-col items-center gap-2 p-4 beside:has-[~main_[data-list]]:left-100 wide:has-[~main_[data-list]]:left-120 max-beside:roomy:has-[~main_[data-list=always]]:pb-24"
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex max-h-dvh flex-col p-4 beside:has-[~main_[data-list]]:left-100 wide:has-[~main_[data-list]]:left-120 max-beside:roomy:has-[~main_[data-list=always]]:pb-24"
       >
-        {notices.map((notice) => (
-          <Card key={notice.id} notice={notice} onUndo={start} onClose={close} />
-        ))}
+        <div ref={measure} className="flex min-h-0 flex-col items-center gap-2">
+          {notices.map((notice) => (
+            <Card key={notice.id} notice={notice} onUndo={start} onClose={close} />
+          ))}
+        </div>
       </KeepPlace>
       {children}
     </NoticeContext>
   );
+}
+
+/** お知らせの後ろに何も残らないように、ふさぐ高さを測り、ほかの部品がその分だけ下を空けられるようにする。 */
+function measure(cards: HTMLDivElement) {
+  const { style } = document.documentElement;
+  const resized = new ResizeObserver(([entry]) => {
+    const { height } = entry!.contentRect;
+    style.setProperty("--spacing-notice", height ? `calc(${height}px + 2rem)` : null);
+  });
+  resized.observe(cards);
+  return () => resized.disconnect();
 }
 
 /** 最後に空けてある枠で伝え、次の枠を空けておく。伝えるときに枠から足すと、読み上げられないことがある。 */
@@ -129,7 +142,6 @@ function Card({ notice, onUndo, onClose }: CardProps) {
   const Icon = failed ? CircleAlert : CircleCheck;
   return (
     <div
-      data-notice={message && ""}
       className={
         message
           ? "pointer-events-auto grid grid-flow-col items-center gap-3 overflow-y-auto rounded-card bg-popover p-1.5 pl-4 text-ui shadow-popover inset-ring inset-ring-line-strong transition"
