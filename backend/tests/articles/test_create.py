@@ -66,6 +66,30 @@ def test_values_that_are_not_text_are_refused(client: TestClient, value: Any) ->
     assert set(mistakes(response)) == set(GIVEN)
 
 
+@pytest.mark.parametrize(
+    ("value", "accepted"),
+    [
+        ("1970-01-01T00:00", True),
+        ("1969-12-31T15:00Z", True),
+        ("1969-12-31T14:59Z", False),
+        ("2099-12-31T23:59", True),
+        ("2099-12-31T14:59Z", True),
+        ("2099-12-31T15:00Z", False),
+        ("0001-01-01T00:00+14:00", False),
+        ("9999-12-31T23:59-12:00", False),
+    ],
+)
+def test_year_is_counted_in_japan_time(client: TestClient, value: str, accepted: bool) -> None:
+    """年での絞り込みと同じ数え方にする。違うと、選べない年の記事ができてしまう。"""
+    response = client.post(ARTICLES, json=GIVEN | {"published_at": value})
+
+    if accepted:
+        assert response.status_code == 201, response.text
+    else:
+        problem = "1970 年から 2099 年までの日時にしてください"
+        assert mistakes(response) == {"published_at": problem}
+
+
 def test_unknown_categories_are_refused(client: TestClient) -> None:
     response = client.post(ARTICLES, json=GIVEN | {"category": "Backends"})
 

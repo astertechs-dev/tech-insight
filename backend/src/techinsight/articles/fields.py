@@ -19,16 +19,21 @@ def require_text(value: str) -> str:
 
 
 def _parse_datetime(value: Any) -> datetime:
-    """ISO 8601 の日時だけを受け付け、UTC に直す。タイムゾーンがなければ、日本時間とみなす。"""
+    """ISO 8601 の日時だけを受け付け、UTC に直す。タイムゾーンがなければ、日本時間とみなす。
+
+    範囲の年も、絞り込みの年と同じように、日本時間で数える。
+    """
     try:
         parsed = value if isinstance(value, datetime) else datetime.fromisoformat(value)
     except TypeError, ValueError:
         raise PydanticCustomError(
             "datetime_format", "2026-01-31T09:00 のような形の日時を入力してください"
         ) from None
-    if not 1970 <= parsed.year <= 2099:
-        raise PydanticCustomError("datetime_range", "1970 年から 2099 年までの日時にしてください")
-    return (parsed if parsed.tzinfo else parsed.replace(tzinfo=JST)).astimezone(UTC)
+    if 1969 <= parsed.year <= 2100:  # 西暦 1 年や 9999 年は、日本時間に直せないことがある
+        local = parsed.astimezone(JST) if parsed.tzinfo else parsed.replace(tzinfo=JST)
+        if 1970 <= local.year <= 2099:
+            return local.astimezone(UTC)
+    raise PydanticCustomError("datetime_range", "1970 年から 2099 年までの日時にしてください")
 
 
 Title = Annotated[
