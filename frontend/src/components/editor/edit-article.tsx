@@ -54,7 +54,8 @@ function Editor({ id }: { id: number }) {
   const article = edited?.base.article;
   const draft = edited?.draft ?? EMPTY_DRAFT;
   const clashes = edited ? clashesIn(edited) : [];
-  const changed = article !== undefined && !isSame(draft, draftOf(article));
+  // 前後に付けた空白のように、保存しても残らない違いは、変更とみなさない
+  const changed = article !== undefined && !!toUpdate(draft, { article, unsettled: [] });
   // ぶつかったところを選び終えたら、その場で保存できるようにする。断られたら、理由の近くのボタンで保存し直す
   const [chosen, setChosen] = useState(false);
   // まだ残っていれば、手で直し終えることもある。そこで枠を出すと、書いている欄から現在地を奪う

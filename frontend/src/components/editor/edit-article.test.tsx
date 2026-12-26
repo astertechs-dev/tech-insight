@@ -408,6 +408,18 @@ describe("保存しようとして、返事がなかったとき", () => {
     await saveAsShown(user);
   });
 
+  it("題名の前後に空白を付けて送り、保存できていたら、開き直した後に、変更があるとは伝えない", async () => {
+    const { user, unmount } = await open();
+    write(title(), " 新しい題名 ");
+    await sendUnanswered(user);
+    unmount();
+
+    const again = await open();
+    expect(article.title).toBe("新しい題名");
+    expect(screen.queryByText(/^保存していない変更があります/)).not.toBeInTheDocument();
+    await saveAsShown(again.user);
+  });
+
   it("上書きしようとしたのなら、また保存すると、見えているとおりになる", async () => {
     const { user, client } = await open();
     write(body(), mine);
