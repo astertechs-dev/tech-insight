@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { deferred } from "@/test/deferred";
 import {
   cards,
   heading,
@@ -113,8 +114,22 @@ test.describe("再読み込みの後に戻っても、画面が URL に追いつ
   const writing = (page: Page) =>
     expect(page.getByRole("heading", { name: "記事を書く", level: 1 })).toBeVisible();
 
+  /** Next.js が、次の画面を受け取る通信 */
+  const NEXT_SCREEN = /[?&]_rsc=/;
   /** Next.js が、次の画面を受け取れないようにする。受け取りを待たずに移ることを確かめる */
-  const cut = (page: Page) => page.route(/[?&]_rsc=/, () => {});
+  const cut = (page: Page) => page.route(NEXT_SCREEN, () => {});
+
+  /** これからの通信を、始めの `passing` 回を除いて、止めておく。答えた関数を呼ぶと、まとめて届ける */
+  async function hold(page: Page, url: string | RegExp, passing = 0) {
+    const delivered = deferred<void>();
+    await page.route(url, async (route) => {
+      // Next.js は、見えているリンクの先も、前もって少し受け取る
+      const ahead = route.request().headers()["next-router-prefetch"];
+      if (!ahead && passing-- <= 0) await delivered.promise;
+      await route.continue();
+    });
+    return () => delivered.resolve();
+  }
 
   /** 再読み込みし、Next.js が URL の変化を見始めるまで待つ */
   async function reload(page: Page) {
@@ -125,9 +140,11 @@ test.describe("再読み込みの後に戻っても、画面が URL に追いつ
   /** 画面が追いつくのを待たずに、続けて 2 回戻る */
   async function goBackTwice(page: Page) {
     await page.goBack({ waitUntil: "commit" });
-    // 開き直している途中なら、取りやめになったと知らされる
-    await page.goBack({ waitUntil: "commit" }).catch(() => {});
+    await page.goBack({ waitUntil: "commit" });
   }
+
+  /** 古い順の 1 ページ目を離れたときに、一覧を送っていた量 */
+  let place: number;
 
   // 書く画面、新しい順、古い順、その 2 ページ目と移っておく
   test.beforeEach(async ({ page }) => {
@@ -136,6 +153,9 @@ test.describe("再読み込みの後に戻っても、画面が URL に追いつ
     await count(page, "新しい順に 1〜20");
     await link(page, "古い順").click();
     await count(page, "古い順に 1〜20");
+    await link(page, "次へ").scrollIntoViewIfNeeded();
+    place = await scrolled(page);
+    expect(place).toBeGreaterThan(200);
     await link(page, "次へ").click();
     await count(page, "古い順に 21〜40");
   });
@@ -152,11 +172,31 @@ test.describe("再読み込みの後に戻っても、画面が URL に追いつ
   test("書く画面から続けて戻る", async ({ page }) => {
     await link(page, "記事を書く").click();
     await writing(page);
-    await cut(page);
     await reload(page);
-    await goBackTwice(page);
-    await expect(page).toHaveURL("/articles?sort=oldest");
+    // Next.js は、履歴に残った組み立てが URL と違うと、返事で気づいて頼み直す。それを待つ間に、もう一度戻る
+    const deliver = await hold(page, NEXT_SCREEN, 1);
+    const first = page.waitForResponse(/&page=2&_rsc=/);
+    await page.goBack({ waitUntil: "commit" });
+    await (await first).finished();
+    await page.goBack({ waitUntil: "commit" });
+    deliver();
     await count(page, "古い順に 1〜20");
+    await expect(page).toHaveURL("/articles?sort=oldest");
+  });
+
+  test("書く画面から戻る途中で、ほかのリンクを押す", async ({ page }) => {
+    await link(page, "記事を書く").click();
+    await writing(page);
+    await reload(page);
+    const deliver = await hold(page, /\/articles\?sort=oldest/);
+    await page.evaluate(() => window.history.back());
+    await expect(page).toHaveURL("/articles?sort=oldest&page=2");
+    await link(page, "TechInsight").click();
+    deliver();
+    await expect(cards(page)).toHaveCount(9);
+    await expect(page).toHaveURL("/");
+    await page.goBack();
+    await count(page, "古い順に 21〜40");
   });
 
   test("書く画面へ戻る途中で、一覧のリンクを押す", async ({ page }) => {
@@ -172,12 +212,7 @@ test.describe("再読み込みの後に戻っても、画面が URL に追いつ
   test("画面が動き出す前に戻る", async ({ page }) => {
     /** JavaScript が届く前に戻り、届けて画面を動かし始める */
     async function goBackEarly(steps: number, url: string) {
-      let start = () => {};
-      const started = new Promise<void>((resolve) => (start = resolve));
-      await page.route("**/_next/static/**/*.js", async (route) => {
-        await started;
-        await route.continue();
-      });
+      const start = await hold(page, "**/_next/static/**/*.js");
       await page.reload({ waitUntil: "commit" });
       await page.evaluate((steps) => window.history.go(steps), steps);
       await expect(page).toHaveURL(url);
@@ -187,22 +222,30 @@ test.describe("再読み込みの後に戻っても、画面が URL に追いつ
 
     await goBackEarly(-1, "/articles?sort=oldest");
     await count(page, "古い順に 1〜20");
+    await expect.poll(() => scrolled(page)).toBe(place);
     await goBackEarly(-2, "/articles/new");
     await writing(page);
     await goBackEarly(1, "/articles");
     await count(page, "新しい順に 1〜20");
   });
 
-  test("再読み込みをしていなければ、書く画面からも、開き直さずに戻る", async ({ page }) => {
+  test("再読み込みをしていなければ、書く画面からも、受け取り直さずに戻る", async ({ page }) => {
+    // 今と同じ画面へのリンクを押すと、Next.js が履歴を書き直す
+    await link(page, "すべての記事").click();
+    await count(page, "新しい順に 1〜20");
+    const again = page.waitForResponse(NEXT_SCREEN);
+    await link(page, "すべての記事").click();
+    await (await again).finished();
+
     await link(page, "記事を書く").click();
     await writing(page);
     await cut(page);
-    let loaded = false;
-    page.on("load", () => (loaded = true));
+    await page.goBack();
+    await count(page, "新しい順に 1〜20");
+    await page.goForward();
+    await writing(page);
     await goBackTwice(page);
-    await expect(page).toHaveURL("/articles?sort=oldest");
-    await count(page, "古い順に 1〜20");
-    expect(loaded).toBe(false);
+    await count(page, "古い順に 21〜40");
   });
 });
 

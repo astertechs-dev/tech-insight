@@ -57,9 +57,12 @@ export class Split extends Component<SplitProps> {
     // 画面を開いたときと、幅が広がって一覧が現れたときに、開いている行を見せる
     this.resized = new ResizeObserver(([list]) => {
       const now = list!.contentRect.height > 0;
+      const first = visible === undefined;
       // 画面が動き出す前に、読んでいる人が一覧を送っていたら、動かさない
-      const untouched = visible !== undefined || list!.target.scrollTop === 0;
-      if (now && !visible && untouched) this.showRow(this.props.article);
+      if (now && !visible && !(first && list!.target.scrollTop > 0)) {
+        this.showRow(this.props.article);
+        if (first) this.resume();
+      }
       visible = now;
     });
     this.resized.observe(this.list.current!);
@@ -89,8 +92,12 @@ export class Split extends Component<SplitProps> {
       this.restarting = false;
     }
 
-    // 「戻る」で帰ってきたら、開いている行よりも、離れたときのところを優先する
-    const left = leftAt(listKey);
+    this.resume();
+  }
+
+  /** 「戻る」で帰ってきた画面なら、開いている行よりも、離れたときのところを優先する。 */
+  private resume() {
+    const left = leftAt(this.props.listKey);
     if (left !== undefined) this.list.current!.scrollTop = left;
   }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useEffectEvent, useLayoutEffect } from "react";
 import { isExploring } from "@/lib/conditions";
 import { reload } from "@/lib/reload";
@@ -10,6 +10,9 @@ const opened = performance.timeOrigin;
 
 /** 記事を探して読む画面の組み立て。Next.js が履歴に残したものを、その画面を見せている間だけ持つ */
 let built: object | undefined;
+
+/** Next.js が「戻る」を受け始めたか */
+let listening = false;
 
 /**
  * 記事を探して読む画面の間を、開き直さずに移る。
@@ -42,24 +45,23 @@ function reopen() {
   reload();
 }
 
-/** 「戻る」か「進む」で、記事を探して読む画面へ移る。ほかの画面へは、Next.js が移す。 */
-function travel(event: PopStateEvent) {
-  if (reopening) reopen();
-  else if (!isExploring(window.location.pathname)) return;
-  else if (built) followUrl();
-  else if (window.history.state?.opened !== opened) reopen();
-  else return; // この文書で見せた画面なので、Next.js が、受け取り直さずに見せる
-  event.stopImmediatePropagation();
-}
-
 /**
  * 「戻る」や「進む」を続けて押しても、画面が URL に追いつくようにする。どの画面にも置く。
  *
  * Next.js は、再読み込みする前に見せた画面を、受け取り直してから見せる。`changeUrl` で移った画面は、履歴に残した
  * 組み立てが URL と合わないので、受け取る途中でもう一度押すと、前の画面のまま止まる。そこで、Next.js より先に受けて、
- * 今の画面のまま移るか、開き直す。
+ * 今の画面のまま移るか、リンクを押したときと同じように、URL から受け取り直す。
  */
 export function Travel() {
+  const router = useRouter();
+  const travel = useEffectEvent((event: PopStateEvent) => {
+    if (reopening) reopen();
+    else if (built && isExploring(window.location.pathname)) followUrl();
+    else if (!listening || isUnseen()) router.replace(window.location.href, { scroll: false });
+    else return; // Next.js に任せる
+    event.stopImmediatePropagation();
+  });
+
   useLayoutEffect(() => {
     if (hasMoved()) reopen();
     window.addEventListener("popstate", travel, { capture: true });
@@ -69,7 +71,18 @@ export function Travel() {
     };
   }, []);
 
+  // Next.js も、画面のすべての部品の準備ができたときに、受け始める
+  useEffect(() => {
+    listening = true;
+    return () => void (listening = false);
+  }, []);
+
   return null;
+}
+
+/** 今の URL は、記事を探して読む画面のうち、この文書ではまだ見せていないものか */
+function isUnseen() {
+  return isExploring(window.location.pathname) && window.history.state?.opened !== opened;
 }
 
 /** 画面が動き出す前に、「戻る」や「進む」が押されていたか。文書を読み込んだときの URL と比べる。 */
@@ -82,9 +95,11 @@ function hasMoved() {
 export function useInPlace() {
   const shown = `${usePathname()}?${useSearchParams()}`;
   const catchUp = useEffectEvent(() => {
-    if (!reopening && screenOf(window.location.href) !== shown) followUrl();
+    if (reopening || screenOf(window.location.href) === shown) return;
+    if (isExploring(window.location.pathname)) followUrl(); // ほかの画面へは、Next.js が移している
   });
 
+  // 描くたびに確かめる。今と同じ画面へのリンクを押しても、Next.js が履歴を書き直し、印が消える
   useLayoutEffect(() => {
     if (screenOf(window.location.href) !== shown) return;
     built = window.history.state;
@@ -92,7 +107,7 @@ export function useInPlace() {
     if (window.history.state?.opened !== opened) {
       History.prototype.replaceState.call(window.history, { ...built, opened }, "");
     }
-  }, [shown]);
+  });
   useLayoutEffect(() => () => void (built = undefined), []);
 
   useEffect(() => {
