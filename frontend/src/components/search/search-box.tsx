@@ -34,12 +34,18 @@ export function SearchBox({ conditions, compact, missed, onAsk }: SearchBoxProps
   // 見つからなかった文を入れておき、直さないままほかの答えに移ったら、空に戻す
   useEffect(() => {
     const field = input.current!;
-    if (!missed || field.value) return; // 次の質問を書き始めていたら、消さない
-    field.value = missed;
+    // 次の質問を書き始めているか、書こうとしていたら、触らない
+    if (!missed || field.value || field === document.activeElement) return;
+    fill(missed);
     return () => {
-      if (field.value === missed) field.value = "";
+      if (field.value.trim() === missed) fill("");
     };
   }, [missed]);
+
+  function fill(text: string) {
+    input.current!.value = text;
+    setFull(text.length >= QUESTION_MAX_LENGTH);
+  }
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -50,8 +56,8 @@ export function SearchBox({ conditions, compact, missed, onAsk }: SearchBoxProps
     if (!q) return field.focus({ preventScroll: true });
     // 続けて、次の質問を書けるようにする。はじめの画面では、答えが届くまで、質問を見せておく。
     // 見つからなかった文を直さずに送ったときも、まだ直せるように残す
-    if (compact && q !== missed) field.value = "";
-    setFull(false);
+    if (!compact) setFull(false);
+    else if (q !== missed) fill("");
     switchTo(askHref(conditions, { q, mode, page: 1 }));
     onAsk();
   }

@@ -154,6 +154,37 @@ describe("SearchBox", () => {
 
         expect(input()).toHaveValue("Redis");
       });
+
+      it("次の質問を書こうと、欄を押してあれば、何も入れない", async () => {
+        const { open } = renderBox("/", { compact: true });
+        await userEvent.click(input());
+
+        open(url, missed);
+        await userEvent.keyboard("Redis");
+
+        expect(input()).toHaveValue("Redis");
+      });
+
+      it("空白を足しただけで、ほかの答えに移っても、空に戻す", async () => {
+        const { open } = renderBox(url, { compact: true, missed });
+
+        await userEvent.type(input(), "  {Enter}");
+        open(`/?q=${missed}`);
+
+        expect(input()).toHaveValue("");
+      });
+
+      it("書ける長さいっぱいの文なら、空白も足せないので、これ以上は入らないことを伝える", async () => {
+        const long = "あ".repeat(200);
+        const { open } = renderBox(`/?q=${long}&mode=keyword`, { compact: true, missed: long });
+        expect(screen.getByText("200 文字まで書けます。続きは入りません。")).toBeVisible();
+        await userEvent.type(input(), "{Enter}"); // 直さずに送っても、同じ答えになる
+        expect(screen.getByText("200 文字まで書けます。続きは入りません。")).toBeVisible();
+
+        open(`/?q=${long}`);
+
+        expect(screen.queryByText(/文字まで書けます/)).not.toBeInTheDocument();
+      });
     });
 
     it("質問したあとは、続けて尋ねられることを伝える", () => {
