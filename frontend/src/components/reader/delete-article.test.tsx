@@ -148,6 +148,25 @@ describe("DeleteArticle", () => {
     expect(window.history.length).toBe(entries);
   });
 
+  it.each([
+    ["1 件だけの記事を開いて", 1, true, ""],
+    ["1 件だけの記事を選ばずに見て", 1, false, ""],
+    ["2 件ある記事の 1 件を開いて", 2, true, "&page=2"],
+  ])("最後のページに%s消すと、記事のあるページに戻る", async (_, count, opened, page) => {
+    const { client, user, ask, preview } = open();
+    const items = [5, 6].slice(0, count).map((id) => ({ ...ARTICLE, id, excerpt: "" }));
+    client.setQueryData(articlesQuery(LISTING.conditions).queryKey, { ...LISTING, items });
+    if (!opened) {
+      window.history.replaceState(null, "", "/articles?category=Backend&page=2");
+      preview();
+    }
+    await ask();
+    await user.click(button("削除する"));
+
+    await waitFor(() => expect(notice()).toHaveTextContent(/^削除しました$/));
+    expect(place()).toBe(`/articles?category=Backend${page}`);
+  });
+
   it("消した記事が一覧の始めにあっても、一覧だけを先に受け取り直す", async () => {
     const { client, user, ask, preview } = open();
     const list = articlesQuery(parseConditions({ category: "Backend", page: "2" })).queryKey;

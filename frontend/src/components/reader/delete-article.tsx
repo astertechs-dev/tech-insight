@@ -5,7 +5,13 @@ import { useEffect, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { type ApiError, isConflict, isNotFound, isUnanswered } from "@/lib/api/error";
 import { deleteArticle } from "@/lib/api/mutations";
-import { articleQuery, relatedQuery } from "@/lib/api/queries";
+import {
+  articleQuery,
+  type Articles,
+  articlesQuery,
+  relatedQuery,
+  summariesOf,
+} from "@/lib/api/queries";
 import type { ArticleDetail } from "@/lib/api/schema";
 import { articleIn, type Conditions, hrefWith } from "@/lib/conditions";
 import { ArticleFacts } from "../article-facts";
@@ -13,6 +19,7 @@ import { articleLinkId } from "../article-link";
 import { ArticleTitle } from "../article-title";
 import { Button } from "../button";
 import { Failure } from "../failure";
+import { lastPageOf } from "../list/pages";
 import { useNotify } from "../notice-provider";
 
 /**
@@ -112,14 +119,7 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
     notify(notice);
     if (dialog.current) setDeleted(id);
     else forget(client, id);
-    // 返事を待つ間に、ほかの画面へ移っていることがある
-    if (articleIn(window.location.pathname) === id) {
-      // 履歴を足さずに置き換えて、「戻る」を押しても、消した記事を開かないようにする
-      window.history.replaceState(null, "", hrefWith(conditions, { article: undefined }));
-    } else {
-      // 選ばずに見ていた記事なら、押したボタンだけが消える。次に見える記事から続けられるようにする
-      dialog.current?.closest("article")?.focus({ preventScroll: true });
-    }
+    returnToList(id);
   }
 
   /** 消せなかったことを、枠の中で伝える。枠が閉じていれば、お知らせで伝える。 */
@@ -134,6 +134,21 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
       href: hrefWith(conditions, { article: article.id }),
       name: "記事を開く",
     });
+  }
+
+  /** 消した記事を閉じて、一覧の続きを見せる。 */
+  function returnToList(id: number) {
+    const list = client.getQueryData(articlesQuery(conditions).queryKey);
+    const page = pageWithout(id, conditions.page, list);
+    // 返事を待つ間に、ほかの画面へ移っていることがある
+    const { pathname, search } = window.location;
+    const opened = articleIn(pathname) === id;
+    if (opened || pathname + search === hrefWith(conditions, { article: undefined })) {
+      // 履歴を足さずに置き換えて、「戻る」を押しても、消した記事を開かないようにする
+      window.history.replaceState(null, "", hrefWith(conditions, { article: undefined, page }));
+    }
+    // 選ばずに見ていた記事なら、押したボタンだけが消える。次に見える記事から続けられるようにする
+    if (!opened) dialog.current?.closest("article")?.focus({ preventScroll: true });
   }
 
   return (
@@ -198,6 +213,12 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
       </dialog>
     </>
   );
+}
+
+/** 消した後に見せるページを答える。今のページに、ほかの記事がなければ、その手前の、記事のあるページにする。 */
+function pageWithout(id: number, page: number, list: Articles | undefined): number {
+  if (!list || summariesOf(list).some((article) => article.id !== id)) return page;
+  return Math.max(1, Math.min(page - 1, lastPageOf(list)));
 }
 
 /** 消した記事を、前に受け取ったものから見せないようにする。見えている一覧は、受け取り直す。 */
