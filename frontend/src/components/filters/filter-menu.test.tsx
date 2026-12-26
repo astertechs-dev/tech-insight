@@ -1,6 +1,6 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderInApp } from "@/test/render";
 import { FilterMenu } from "./filter-menu";
 import type { Option } from "./options";
@@ -66,6 +66,61 @@ describe("開いた FilterMenu", () => {
 
     expect(menu()).not.toHaveAttribute("open");
     expect(screen.getByRole("button", { name: "外側" })).toHaveFocus();
+  });
+});
+
+describe("FilterMenu の矢印キー", () => {
+  const choice = (name: RegExp) => screen.getByRole("link", { name });
+  /** 部品がそのキーを使わなければ、画面のほかの近道が動く */
+  const unused = vi.fn<(key: string) => void>();
+  const listen = (event: KeyboardEvent) => {
+    if (!event.defaultPrevented) unused(event.key);
+  };
+
+  beforeEach(() => {
+    unused.mockClear();
+    window.addEventListener("keydown", listen);
+    const more = { name: "Mori", count: 1, chosen: false, href: "/?author=Mori" };
+    renderInApp(<FilterMenu label="著者" options={[...options, more]} />);
+    summary().focus();
+  });
+  afterEach(() => window.removeEventListener("keydown", listen));
+
+  it("閉じているときに下を押すと、開いて、選んであるものへ移る", async () => {
+    await userEvent.keyboard("{ArrowDown}");
+
+    expect(menu()).toHaveAttribute("open");
+    expect(choice(/^Sato/)).toHaveFocus();
+  });
+
+  it("上下で 1 つずつ、Home と End で端へ移り、Enter キーで選べる", async () => {
+    await userEvent.keyboard("{ArrowDown}{ArrowDown}");
+    expect(choice(/^Mori/)).toHaveFocus();
+    await userEvent.keyboard("{ArrowDown}"); // 端では、そこに留まる
+    expect(choice(/^Mori/)).toHaveFocus();
+    await userEvent.keyboard("{Home}");
+    expect(choice(/^Ito/)).toHaveFocus();
+    await userEvent.keyboard("{End}{ArrowUp}{ArrowUp}");
+    expect(choice(/^Ito/)).toHaveFocus();
+    expect(unused).not.toHaveBeenCalled();
+
+    await userEvent.keyboard("{Enter}");
+    expect(window.location.search).toBe("?author=Ito");
+    expect(menu()).not.toHaveAttribute("open");
+  });
+
+  it("選んでいる間は、左右のキーで、隣の記事へ移らない", async () => {
+    await userEvent.keyboard("{ArrowDown}{ArrowLeft}{ArrowRight}");
+
+    expect(choice(/^Sato/)).toHaveFocus();
+    expect(unused).not.toHaveBeenCalled();
+  });
+
+  it("選択肢の外では、もともとの働きを残す", async () => {
+    await userEvent.keyboard("{Home}{ArrowUp}{ArrowRight}");
+
+    expect(menu()).not.toHaveAttribute("open");
+    expect(unused.mock.calls).toEqual([["Home"], ["ArrowUp"], ["ArrowRight"]]);
   });
 });
 

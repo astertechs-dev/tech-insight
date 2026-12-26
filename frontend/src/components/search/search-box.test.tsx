@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { articleIn, parseConditions } from "@/lib/conditions";
@@ -100,6 +100,31 @@ describe("SearchBox", () => {
 
     await userEvent.keyboard("あ{Enter}");
     expect(screen.queryByText(/文字まで書けます/)).not.toBeInTheDocument();
+  });
+
+  it("変換している間に、書ける長さを超えても、入りきらないことを伝え続ける", () => {
+    renderBox("/");
+
+    // 確定するまでは、ブラウザーも切り捨てない
+    fireEvent.input(input(), { target: { value: "あ".repeat(203) } });
+
+    expect(screen.getByText("200 文字まで書けます。続きは入りません。")).toBeVisible();
+  });
+
+  it("書ける長さに近づいたら、あと何文字書けるかを見せる。読み上げるのは、書けなくなったときだけにする", async () => {
+    renderBox("/");
+    const spoken = screen.getByRole("search").querySelector("[aria-live]");
+    await userEvent.click(input());
+
+    await userEvent.paste("あ".repeat(159));
+    expect(screen.queryByText(/文字書けます/)).not.toBeInTheDocument();
+    await userEvent.keyboard("い");
+    expect(screen.getByText("あと 40 文字書けます。")).toBeVisible();
+    expect(spoken).toBeEmptyDOMElement();
+
+    await userEvent.paste("う".repeat(40));
+    expect(spoken).toHaveTextContent("続きは入りません。");
+    expect(screen.queryByText(/^あと/)).not.toBeInTheDocument();
   });
 
   describe("一覧の下に留める欄", () => {

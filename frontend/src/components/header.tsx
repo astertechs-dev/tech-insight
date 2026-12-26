@@ -1,5 +1,5 @@
-import Link from "next/link";
 import { LIST_PATH } from "@/lib/conditions";
+import { ScreenLink } from "./screen-link";
 import { ThemeToggle } from "./theme-toggle";
 import { WriteLink } from "./write-link";
 
@@ -9,17 +9,17 @@ const LINK_CLASSES = "flex min-h-control items-center rounded-control px-2 hover
 export function Header() {
   return (
     <header className="flex min-h-14 flex-none flex-wrap items-center justify-between gap-x-4 border-b border-line bg-ground px-gutter py-1.5">
-      <Link href="/" className="flex min-h-control items-center text-section">
+      <ScreenLink href="/" className="flex min-h-control items-center text-section">
         TechInsight
-      </Link>
+      </ScreenLink>
       <nav
         aria-label="画面の移動"
         className="-mr-2 flex flex-wrap items-center gap-x-2 text-ui text-ink-faint"
       >
         <ThemeToggle />
-        <Link href={LIST_PATH} className={LINK_CLASSES}>
+        <ScreenLink href={LIST_PATH} className={LINK_CLASSES}>
           すべての記事
-        </Link>
+        </ScreenLink>
         <WriteLink className={`${LINK_CLASSES} font-bold text-ink`} />
       </nav>
     </header>

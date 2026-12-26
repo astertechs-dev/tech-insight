@@ -14,6 +14,7 @@ export function TitleField({ value, onChange, error }: TitleFieldProps) {
         <div className="grid grid-cols-1">
           <textarea
             {...control}
+            name="title"
             rows={1}
             value={value}
             onChange={(event) => onChange(event.target.value.replace(/[\r\n]+/g, ""))}

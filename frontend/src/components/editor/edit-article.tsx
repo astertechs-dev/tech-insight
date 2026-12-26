@@ -1,7 +1,6 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { type ApiError, isConflict, isNotFound, isUnanswered } from "@/lib/api/error";
@@ -9,7 +8,15 @@ import { putArticle } from "@/lib/api/mutations";
 import { articleQuery, getArticle } from "@/lib/api/queries";
 import type { ArticleUpdate } from "@/lib/api/schema";
 import { editHref, hrefWith, parseConditions } from "@/lib/conditions";
-import { type Draft, draftOf, EMPTY_DRAFT, isSame, toUpdate, type Written } from "@/lib/draft";
+import {
+  type Draft,
+  draftOf,
+  EMPTY_DRAFT,
+  isChanged,
+  isSame,
+  toUpdate,
+  type Written,
+} from "@/lib/draft";
 import { clashesIn, type Edited, merge, rewrite, settle } from "@/lib/merge";
 import { Answer, useAnswer } from "../answer";
 import { Button, BUTTON_CLASSES, LOOK_CLASSES } from "../button";
@@ -18,6 +25,7 @@ import { KeepPlace } from "../keep-place";
 import { Main } from "../main";
 import { useNotify } from "../notice-provider";
 import { PageTitle } from "../page-title";
+import { ScreenLink } from "../screen-link";
 import { ArticleForm } from "./article-form";
 import { Clashes } from "./clashes";
 import { EditorHead } from "./editor-head";
@@ -57,8 +65,7 @@ function Editor({ id }: { id: number }) {
   const article = edited?.base.article;
   const draft = edited?.draft ?? EMPTY_DRAFT;
   const clashes = edited ? clashesIn(edited) : [];
-  // 前後に付けた空白のように、保存しても残らない違いは、変更とみなさない
-  const changed = article !== undefined && !!toUpdate(draft, { article, unsettled: [] });
+  const changed = article !== undefined && isChanged(draft, article);
   // ぶつかったところを選び終えたら、その場で保存できるようにする。断られたら、理由の近くのボタンで保存し直す
   const [chosen, setChosen] = useState(false);
   // まだ残っていれば、手で直し終えることもある。そこで枠を出すと、書いている欄から現在地を奪う
@@ -168,9 +175,9 @@ function Editor({ id }: { id: number }) {
             </Button>
           )
         )}
-        <Link href={back} className={`${BUTTON_CLASSES} ${LOOK_CLASSES.plain} px-3.5`}>
+        <ScreenLink href={back} className={`${BUTTON_CLASSES} ${LOOK_CLASSES.plain} px-3.5`}>
           記事に戻る
-        </Link>
+        </ScreenLink>
       </EditorHead>
       <KeepPlace to={heading}>
         {clashes.length > 0 && (
@@ -213,7 +220,8 @@ function Editor({ id }: { id: number }) {
             onChange={change}
             refusal={refusal}
             sending={sending}
-            secondary={clashes.length > 0 || (settled && changed)}
+            // 前に送ったものに返事がなければ、変えたところがなくても、確かめるために送る
+            secondary={clashes.length > 0 || settled || !(changed || edited?.base.sent)}
             onSubmit={save}
           />
         )}

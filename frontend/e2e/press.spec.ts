@@ -1,5 +1,6 @@
 import { expect } from "@playwright/test";
-import { cards, link, test } from "./support";
+import { deferred } from "@/test/deferred";
+import { cards, link, test, untilAlive } from "./support";
 
 test("押している間は、押しているものが薄くなる", async ({ page }) => {
   await page.goto("/");
@@ -17,6 +18,24 @@ test("押している間は、押しているものが薄くなる", async ({ pa
     await page.mouse.up();
   }
   await expect(page).toHaveURL("/");
+});
+
+test("押したリンクの先が開くまでに時間がかかったら、待っていることを伝える", async ({ page }) => {
+  const arrival = deferred<void>();
+  await page.route("**/articles/new?_rsc=*", async (route) => {
+    await arrival.promise;
+    await route.continue();
+  });
+  await page.goto("/");
+  await untilAlive(link(page, "記事を書く"));
+  await link(page, "記事を書く").click();
+
+  const waiting = page.getByText("画面を開いています…");
+  await expect(waiting).toBeInViewport({ ratio: 1 });
+  await expect(link(page, "記事を書く")).toBeVisible(); // 名前は変わらない
+  arrival.resolve();
+  await expect(page).toHaveURL("/articles/new");
+  await expect(waiting).toHaveCount(0);
 });
 
 for (const [screen, forcedColors, property] of [

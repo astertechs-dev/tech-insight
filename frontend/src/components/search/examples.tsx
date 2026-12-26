@@ -20,17 +20,19 @@ const EXAMPLES = {
 
 type ExamplesProps = {
   conditions: Conditions;
+  /** 縦に並べる幅では、始めの 2 つだけにするか。下に続くものを、隠さないために使う */
+  short?: boolean;
   /** 押したあとに呼ぶ */
   onAsk: () => void;
 };
 
 /** 押すだけで試せる例。 */
-export function Examples({ conditions, onAsk }: ExamplesProps) {
+export function Examples({ conditions, short, onAsk }: ExamplesProps) {
   const { name, examples } = EXAMPLES[conditions.mode];
   return (
     <ul aria-label={name} className="grid gap-x-10 @2xl:grid-cols-2">
       {examples.map((q) => (
-        <li key={q}>
+        <li key={q} className={short ? "@max-2xl:nth-[n+3]:hidden" : undefined}>
           <SwitchLink
             // 絞り込んだままだと、近い記事がないことがある
             href={askHref(conditions, { ...NO_FILTERS, q, page: 1 })}

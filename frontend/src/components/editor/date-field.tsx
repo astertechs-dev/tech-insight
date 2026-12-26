@@ -25,6 +25,7 @@ export function DateField({ optional, value, onChange, error }: DateFieldProps) 
       {(control) => (
         <input
           {...control}
+          name="published_at"
           type="datetime-local"
           value={value ?? ""}
           onChange={(event) => onChange(event.target.value)}

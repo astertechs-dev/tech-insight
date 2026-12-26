@@ -25,6 +25,16 @@ export function useDraft(name: string) {
   return { store, writing };
 }
 
+/**
+ * 残してある書きかけを、書く画面の外から見る。
+ *
+ * @param name どの記事の書きかけか
+ */
+export function useWritten(name: string) {
+  const store = use(Drafts)!(name);
+  return useSyncExternalStore(store.peek, store.read, () => UNREAD).written;
+}
+
 function createDrafts(client: QueryClient) {
   const stores = new Map<string, DraftStore>();
   return (name: string) => {

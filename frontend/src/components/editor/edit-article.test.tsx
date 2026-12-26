@@ -161,6 +161,17 @@ describe("EditArticle", () => {
     await waitFor(() => expect(client.getQueryState(list)?.isInvalidated).toBe(true));
   });
 
+  it("保存するボタンは、変えたところがあるときだけ目立たせる", async () => {
+    const { user } = await open();
+    const stands = () => button("保存する").classList.contains("bg-action");
+    expect(stands()).toBe(false);
+
+    await user.type(title(), "を直す");
+    expect(stands()).toBe(true);
+    await user.click(button("変更を取り消す"));
+    expect(stands()).toBe(false);
+  });
+
   it("変えたところがなければ、送らずに記事へ戻る", async () => {
     const { user } = await open();
     write(title(), "新しい題名");
@@ -411,6 +422,8 @@ describe("保存しようとして、返事がなかったとき", () => {
     get.mockImplementation(() => Response.error());
     await sendUnanswered(user);
     write(title(), "題名");
+    // 開いたときの内容に戻しても、送ったものが保存されているかもしれない。もう一度押してもらう
+    expect(button("保存する")).toHaveClass("bg-action");
     await user.click(button("保存する"));
     await waitFor(() => expect(title()).toBeEnabled());
     expect(router.replace).not.toHaveBeenCalled();
