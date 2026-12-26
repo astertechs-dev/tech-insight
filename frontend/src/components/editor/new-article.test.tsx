@@ -213,6 +213,10 @@ describe("NewArticle", () => {
     await waitFor(() => expect(title()).toHaveFocus());
 
     expect(left()).toHaveAccessibleName("直すところが 3 つあります");
+    // 数が変わったときに、数字だけでなく、文の全体を読み上げる
+    const spoken = screen.getByText("直すところが 3 つあります");
+    expect(spoken).toHaveAttribute("aria-live", "polite");
+    expect(spoken).toHaveAttribute("aria-atomic", "true");
     const names = within(left()!).getAllByRole("button");
     expect(names.map((name) => name.textContent)).toEqual(["タイトル", "本文", "カテゴリ"]);
     await user.click(names[2]!);
