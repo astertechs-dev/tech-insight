@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import {
   box,
   heading,
@@ -18,6 +18,14 @@ const dialog = (page: Page) => page.getByRole("dialog", { name: "この記事を
 const choice = (page: Page, name: string) => dialog(page).getByRole("button", { name });
 const notice = (page: Page) => page.getByRole("region", { name: "お知らせ" });
 const undo = (page: Page) => notice(page).getByRole("button", { name: "元に戻す" });
+/** その部品が、お知らせの後ろに隠れていないか */
+const clear = async (page: Page, target: Locator) => {
+  const part = (await target.boundingBox())!;
+  const card = (await page.locator("[data-notice]").boundingBox())!;
+  return (
+    part.y + part.height < card.y || card.y + card.height < part.y || part.x + part.width < card.x
+  );
+};
 /** 本文が届くのを待つ */
 const read = (page: Page, text: string) => expect(reader(page).getByText(text)).toBeVisible();
 
@@ -63,6 +71,51 @@ for (const [screen, viewport] of [
     });
   });
 }
+
+for (const [width, height] of [
+  [390, 844], // 質問の欄が、下に留まる
+  [390, 620], // 質問の欄は、一覧の終わりにある
+  [1440, 900], // 記事の側に、お知らせが出る
+] as const) {
+  test(`${width}×${height} の画面で、お知らせが出ていても、終わりまで送れば、すべて見える`, async ({
+    page,
+    post,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto(await post("消して送る記事", "送る本文"));
+    await read(page, "送る本文");
+    await start(page).click();
+    await choice(page, "削除する").click();
+    await expect(undo(page)).toBeVisible();
+
+    const seen = async (last: Locator) => {
+      await last.evaluate((element) => {
+        for (let frame = element.parentElement; frame; frame = frame.parentElement)
+          frame.scrollTop = frame.scrollHeight;
+      });
+      return clear(page, last);
+    };
+    expect(await seen(link(page, "次へ"))).toBe(true);
+    expect(await seen(box(page))).toBe(true);
+    await rows(page).first().click();
+    const related = page.getByRole("complementary", { name: "関連する記事" });
+    expect(await seen(related.getByRole("link").last())).toBe(true);
+  });
+}
+
+test("お知らせが出ていても、Tab キーで移った先は、その後ろに隠れない", async ({ page, post }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(await post("消して移る記事", "移る本文"));
+  await read(page, "移る本文");
+  await start(page).click();
+  await choice(page, "削除する").click();
+  await expect(undo(page)).toBeVisible();
+
+  for (let i = 0; i < 20; i++) {
+    await page.keyboard.press("Tab");
+    expect(await clear(page, page.locator(":focus"))).toBe(true);
+  }
+});
 
 test("間違えて消しても、すぐに元に戻せる。一覧の同じところに戻り、続けて読める", async ({
   page,

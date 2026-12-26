@@ -20,7 +20,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
 
   return (
-    <html lang="ja" data-theme={theme}>
+    // お知らせを見せている間は、Tab キーで移った先が、その後ろに隠れないようにする
+    <html lang="ja" data-theme={theme} className="has-data-notice:scroll-pb-24">
       <body className="flex min-h-dvh flex-col font-sans text-body antialiased">
         <QueryProvider>
           <NoticeProvider>

@@ -129,6 +129,7 @@ function Card({ notice, onUndo, onClose }: CardProps) {
   const Icon = failed ? CircleAlert : CircleCheck;
   return (
     <div
+      data-notice={message && ""}
       className={
         message
           ? "pointer-events-auto grid grid-flow-col items-center gap-3 overflow-y-auto rounded-card bg-popover p-1.5 pl-4 text-ui shadow-popover inset-ring inset-ring-line-strong transition"
