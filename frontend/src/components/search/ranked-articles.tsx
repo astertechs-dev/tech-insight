@@ -25,6 +25,12 @@ export function RankedArticles({ ranking, opened, children }: RankedArticlesProp
   const whole = close.length === near.count;
   return (
     <>
+      {close.length > 0 && (
+        // 近さは、行ごとに読み上げている
+        <p aria-hidden className="px-gutter pt-3 text-right text-data text-ink-faint">
+          点が右ほど、質問に近い記事です。
+        </p>
+      )}
       {topics
         ? topics.map((topic) => (
             <TopicSection
@@ -106,7 +112,7 @@ function GroupHeading({ count, lang, children }: GroupHeadingProps) {
 type HitRowProps = Pick<RankedArticlesProps, "ranking" | "opened"> &
   Pick<ListRowProps, "as" | "topicSpoken"> & { hit: SemanticHit };
 
-/** 質問に近い順の 1 件。近さを、図と同じ物差しで、右の線の上の位置で示す。 */
+/** 質問に近い順の 1 件。近い記事なら、近い記事の中での近さを、右の線の上の位置で示す。左の端が、近いと言える境目に当たる。 */
 function HitRow({ hit, ranking, opened, ...others }: HitRowProps) {
   const { items, page, per_page, near, distribution, conditions } = ranking;
   const number = ((page - 1) * per_page + items.indexOf(hit) + 1).toLocaleString("ja-JP");
