@@ -655,6 +655,9 @@ describe("ほかの人が先に保存していたとき", () => {
   ])("%sほかの人の変更を受け取っても、画面を変えず、保存するときに合わせる", async (_, prepare) => {
     const opened = await openEdited();
     const { user, client } = (await prepare(opened)) ?? opened;
+    // 書いたものの見え方は、遅れて届く
+    const preview = screen.getByRole("region", { name: "読む人からの見え方" });
+    await within(preview).findByText("支度をする。");
     const main = screen.getByRole("main");
     const before = main.innerHTML;
 

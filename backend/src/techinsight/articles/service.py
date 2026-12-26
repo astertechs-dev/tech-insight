@@ -5,7 +5,8 @@ from datetime import timedelta
 from typing import Any
 from uuid import UUID, uuid5
 
-from sqlalchemy import delete, func, insert, select
+from sqlalchemy import delete, func, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -97,7 +98,11 @@ def restore_article(session: Session, embedder: Embedder, article_id: int) -> Ar
     if deleted is None:
         return get_article(session, article_id)
     # `session.add` で加えると、版が 1 に戻ってしまう
-    session.execute(insert(Article).values(_values(deleted)))
+    article = insert(Article).values(_values(deleted))
+    unless_posted = article.on_conflict_do_nothing(index_elements=["post_key"])
+    if session.scalar(unless_posted.returning(Article.id)) is None:
+        # 消している間に同じ投稿が送り直されて、別の記事ができている。番号は、その記事に残す
+        session.execute(article.values(post_key=None))
     session.delete(deleted)
     return _save(session, embedder, session.get_one(Article, article_id))
 

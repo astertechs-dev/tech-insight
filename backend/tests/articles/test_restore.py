@@ -18,6 +18,7 @@ GIVEN = {
     "category": "Backend",
     "published_at": "2025-01-31T09:00",
 }
+KEY = {"Idempotency-Key": "8e03978e-40d5-43e8-bc93-6894a57f9324"}
 
 
 @pytest.fixture(autouse=True)
@@ -98,6 +99,49 @@ def test_the_number_is_not_given_to_another_article(client: TestClient, article:
     assert other["id"] != article["id"]
     assert restore(client, article["id"]).json() == article
     assert client.post(ARTICLES, json=GIVEN).json()["id"] not in {article["id"], other["id"]}
+
+
+def post_and_delete(client: TestClient) -> Any:
+    """番号を付けて投稿した後に、消した記事。消す前の内容を答える。"""
+    article = client.post(ARTICLES, json=GIVEN, headers=KEY).json()
+    client.delete(f"{ARTICLES}/{article['id']}", params={"version": 1})
+    return article
+
+
+def test_the_same_post_sent_again_still_returns_the_restored_article(client: TestClient) -> None:
+    """公開の返事が届かないまま、一覧で見つけて消し、元に戻してから、もう一度公開することがある。"""
+    article = post_and_delete(client)
+    restore(client, article["id"])
+
+    assert client.post(ARTICLES, json=GIVEN, headers=KEY).json() == article
+    assert client.get(ARTICLES).json()["total"] == 1
+
+
+def test_can_be_restored_after_the_same_post_made_another_article(client: TestClient) -> None:
+    article = post_and_delete(client)
+    another = client.post(ARTICLES, json=GIVEN, headers=KEY).json()
+
+    assert restore(client, article["id"]).json() == article
+    assert client.post(ARTICLES, json=GIVEN, headers=KEY).json() == another
+    assert client.get(ARTICLES).json()["total"] == 2
+
+
+def test_can_be_restored_while_the_same_post_is_being_saved(client: TestClient) -> None:
+    article = post_and_delete(client)
+    with ThreadPoolExecutor() as pool:
+        later: list[Future[Any]] = []
+
+        def restore_too(_: Session) -> None:
+            if not later:
+                later.append(pool.submit(restore, client, article["id"]))
+                with pytest.raises(TimeoutError):
+                    later[0].result(timeout=0.3)
+
+        event.listen(client.app.state.sessions, "before_commit", restore_too)  # type: ignore[attr-defined]
+        another = client.post(ARTICLES, json=GIVEN, headers=KEY).json()
+
+        assert later[0].result(timeout=5).json() == article
+    assert client.post(ARTICLES, json=GIVEN, headers=KEY).json() == another
 
 
 def test_can_be_deleted_and_restored_again(client: TestClient, article: Any) -> None:

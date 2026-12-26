@@ -9,6 +9,8 @@ const TYPING = "input, textarea, select";
 const SCROLLING = '[tabindex="0"]';
 /** Ctrl キーと Enter キーで、新しいタブに開けるところ */
 const LINK = "a[href]";
+/** Ctrl キーと Z で、書いたものを元に戻すところ。欄の横のボタンを押した後も、続けて戻せる */
+const WRITING = "form *";
 
 /** どの画面も、キーボードで操作しやすくする。 */
 export function Keyboard() {
@@ -56,7 +58,10 @@ function useShortcuts() {
 /** そのキーに、もともとの働きがあるところで押したか。 */
 function isTaken({ ctrlKey, metaKey, key, target }: KeyboardEvent): boolean {
   if (!(target instanceof Element)) return false;
-  if (ctrlKey || metaKey) return key === "Enter" && target.matches(LINK);
+  if (ctrlKey || metaKey) {
+    if (key === "Enter") return target.matches(LINK);
+    return key.toLowerCase() === "z" && target.matches(WRITING);
+  }
   if (target.matches(TYPING)) return true;
   return key.startsWith("Arrow") && target.closest(SCROLLING) !== null;
 }

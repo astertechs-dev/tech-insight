@@ -1,8 +1,9 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { deferred } from "@/test/deferred";
 import { renderInApp } from "@/test/render";
-import { type NoticeExtras, useNotify } from "./notice-provider";
+import { type Message, type NoticeExtras, useNotify } from "./notice-provider";
 
 const place = vi.hoisted(() => ({ path: "" }));
 vi.mock("next/navigation", () => ({ usePathname: () => place.path }));
@@ -11,25 +12,34 @@ beforeEach(() => {
   place.path = "/articles/1/edit";
 });
 
-/** `text` を伝えるボタンだけの画面 */
+/** `text` を伝えるボタンと、ほかのことを伝えるボタンだけの画面 */
 function Screen({ text, extras }: { text: string; extras?: NoticeExtras }) {
   const notify = useNotify();
-  return <button onClick={() => notify(text, extras)}>伝える</button>;
+  return (
+    <>
+      <button onClick={() => notify(text, extras)}>伝える</button>
+      <button onClick={() => notify("公開しました")}>ほかのことを伝える</button>
+    </>
+  );
 }
 
 function open(text = "保存しました", extras?: NoticeExtras) {
   const { rerender } = renderInApp(<Screen text={text} extras={extras} />);
   return {
     user: userEvent.setup(),
-    move: (path: string, text = "保存しました") => {
+    move: (path: string, next = text) => {
       place.path = path;
-      rerender(<Screen text={text} />);
+      rerender(<Screen text={next} extras={extras} />);
     },
   };
 }
 
 const send = () => screen.getByRole("button", { name: "伝える" });
 const area = () => screen.getByRole("region", { name: "お知らせ" });
+const inArea = (name: string) => within(area()).getByRole("button", { name });
+/** 始めから順に、読み上げる枠の中身 */
+const told = () =>
+  [...area().querySelectorAll("[aria-live]")].map(({ textContent }) => textContent).filter(Boolean);
 
 describe("NoticeProvider", () => {
   it("閉じるまで見せる。文字だけを読み上げ、現在地は動かさない", async () => {
@@ -57,24 +67,51 @@ describe("NoticeProvider", () => {
     expect(area()).toHaveTextContent(/^$/);
   });
 
-  it("その場でできることがあれば、ボタンを添える。次に伝えるまでは、続けて押しても受け付けない", async () => {
-    const run = vi.fn();
-    const action = { name: "元に戻す", doing: "元に戻しています…", run };
-    const { user } = open("削除しました", { action });
+  it("元に戻せるなら、ボタンと近道のキーを添える。結果を待つ間は、続けて押しても受け付けない", async () => {
+    const waiting = deferred<Message>();
+    const undo = vi.fn(() => waiting.promise);
+    const { user } = open("削除しました", { undo });
     await user.click(send());
-    // ボタンがあることも、読み上げで伝わる
-    expect(area().querySelector("[aria-live]")).toHaveTextContent(/^削除しました元に戻す$/);
+    expect(told()).toEqual(["削除しました元に戻すCtrl + Z"]); // ボタンがあることも、読み上げで伝わる
 
-    const button = within(area()).getByRole("button", { name: "元に戻す" });
+    const button = inArea("元に戻す");
+    expect(button).toHaveAttribute("aria-keyshortcuts", "Control+Z Meta+Z");
     await user.click(button);
     expect(button).toHaveTextContent("元に戻しています…");
     expect(button).toHaveFocus();
+    expect(button).not.toHaveAttribute("aria-keyshortcuts");
     await user.click(button);
-    expect(run).toHaveBeenCalledOnce();
+    expect(undo).toHaveBeenCalledOnce();
 
+    waiting.resolve({ text: "元に戻せませんでした。", failed: true, undo });
+    await user.click(await within(area()).findByRole("button", { name: "もう一度試す" }));
+    expect(undo).toHaveBeenCalledTimes(2);
+  });
+
+  it("元に戻す間に、ほかのことを伝えても、どちらも残す。結果は、始めたところで伝える", async () => {
+    const waiting = deferred<Message>();
+    const { user } = open("削除しました", { undo: () => waiting.promise });
     await user.click(send());
-    await user.click(within(area()).getByRole("button", { name: "元に戻す" }));
-    expect(run).toHaveBeenCalledTimes(2);
+    await user.click(inArea("元に戻す"));
+    await user.click(screen.getByRole("button", { name: "ほかのことを伝える" }));
+    expect(told()).toEqual(["削除しました元に戻しています…", "公開しました"]);
+
+    waiting.resolve({ text: "元に戻しました" });
+    await waitFor(() => expect(told()).toEqual(["元に戻しました", "公開しました"]));
+    await user.click(within(area()).getAllByRole("button", { name: "お知らせを閉じる" })[0]!);
+    expect(told()).toEqual(["公開しました"]);
+  });
+
+  it("元に戻す間に閉じても、結果は伝える", async () => {
+    const waiting = deferred<Message>();
+    const { user } = open("削除しました", { undo: () => waiting.promise });
+    await user.click(send());
+    await user.click(inArea("元に戻す"));
+    await user.click(inArea("お知らせを閉じる"));
+    expect(told()).toEqual([]);
+
+    waiting.resolve({ text: "元に戻しました" });
+    await waitFor(() => expect(told()).toEqual(["元に戻しました"]));
   });
 
   it("伝えてから移った先でも見せ、そこを離れたら消す", async () => {
@@ -84,6 +121,19 @@ describe("NoticeProvider", () => {
     move("/articles/1");
     expect(area()).toHaveTextContent("保存しました");
     move("/articles/1/edit");
+    expect(area()).toHaveTextContent(/^$/);
+  });
+
+  it("元に戻せるお知らせは、一覧から続けて記事を選んでいる間も残す", async () => {
+    const { user, move } = open("削除しました", { undo: vi.fn() });
+    move("/articles/1");
+    await user.click(send());
+
+    for (const path of ["/articles", "/articles/2", "/articles/3", "/articles/new"]) {
+      move(path);
+      expect(area()).toHaveTextContent("削除しました");
+    }
+    move("/articles");
     expect(area()).toHaveTextContent(/^$/);
   });
 
