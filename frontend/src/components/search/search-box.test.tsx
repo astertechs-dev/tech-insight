@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { articleIn, parseConditions } from "@/lib/conditions";
@@ -100,6 +100,15 @@ describe("SearchBox", () => {
 
     await userEvent.keyboard("あ{Enter}");
     expect(screen.queryByText(/文字まで書けます/)).not.toBeInTheDocument();
+  });
+
+  it("変換している間に、書ける長さを超えても、入りきらないことを伝え続ける", () => {
+    renderBox("/");
+
+    // 確定するまでは、ブラウザーも切り捨てない
+    fireEvent.input(input(), { target: { value: "あ".repeat(203) } });
+
+    expect(screen.getByText("200 文字まで書けます。続きは入りません。")).toBeVisible();
   });
 
   it("書ける長さに近づいたら、あと何文字書けるかを見せる。読み上げるのは、書けなくなったときだけにする", async () => {
