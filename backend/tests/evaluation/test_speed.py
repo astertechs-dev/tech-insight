@@ -1,5 +1,6 @@
 """応答時間を、正しく測れることを確かめる。"""
 
+from threading import Barrier
 from typing import Any
 
 import pytest
@@ -7,7 +8,13 @@ from conftest import AddArticle
 from fastapi.testclient import TestClient
 
 from techinsight.evaluation import speed
-from techinsight.evaluation.speed import TIMES, measure_operation, measure_speed
+from techinsight.evaluation.speed import (
+    PEOPLE,
+    TIMES,
+    measure_operation,
+    measure_speed,
+    measure_together,
+)
 
 
 def test_every_operation_works_with_the_api(
@@ -24,7 +31,7 @@ def test_every_operation_works_with_the_api(
 
     monkeypatch.setattr(speed, "TIMES", 2)
 
-    assert len(measure_speed(get)) == 9
+    assert len(measure_speed(get)) == 10
     assert asked == {
         "/articles",
         "/articles/facets",
@@ -54,3 +61,19 @@ def test_operation_fails_when_it_is_slow_again_and_again(
     measure = measure_operation("一覧", request)
 
     assert (measure.value, measure.passed) == (value, passed)
+
+
+def test_people_ask_at_the_same_time() -> None:
+    """全員がそろうまで、だれも答えを受け取れないようにする。順番に頼んでいたら、そろわずに失敗する。"""
+    everyone = Barrier(PEOPLE, timeout=5)
+    asked = []
+
+    def request(number: int) -> None:
+        asked.append(number)
+        if len(asked) > 1:  # 初めての 1 回は、1 人で頼む
+            everyone.wait()
+
+    measure = measure_together("意味検索", request)
+
+    assert measure.passed
+    assert sorted(asked[1:]) == list(range(TIMES))
