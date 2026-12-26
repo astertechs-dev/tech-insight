@@ -32,7 +32,7 @@ export class ApiError extends Error {
 }
 
 /** 入力の間違いで断られた。ほかの失敗と違って、何も保存されていないことが分かる。 */
-export function isInvalid(error: ApiError): boolean {
+export function isInvalid(error: Pick<ApiError, "reason">): boolean {
   return error.reason.type === "/problems/invalid-input";
 }
 
