@@ -11,6 +11,7 @@ JSON でやり取りする REST API である。起動すると、http://localho
 | `GET /api/v1/articles/{id}`             | 1 件の全文                 | 200                             |
 | `PUT /api/v1/articles/{id}`             | 書き換え                   | 200                             |
 | `DELETE /api/v1/articles/{id}?version=` | 削除                       | 204                             |
+| `PUT /api/v1/articles/{id}/restore`     | 消した記事を元に戻す       | 200                             |
 | `GET /api/v1/articles/facets`           | 絞り込みの選択肢と件数     | 200                             |
 | `GET /api/v1/articles/{id}/related`     | 1 件と内容の近い記事       | 200                             |
 | `GET /api/v1/search/keyword`            | 語を含む記事を探す         | 200                             |
@@ -212,6 +213,18 @@ curl -X PUT http://localhost:8000/api/v1/articles/1 \
 ```
 
 比べる前に行をロックするので、2 人が同時に送っても、成功するのは 1 人だけである。応答は保存を確定する前に作るので、直後にほかの人が保存した内容が混ざることもない。
+
+### 消した記事を元に戻す
+
+消した記事は、30 日のあいだ、番号を指定して元に戻せる。
+
+```sh
+curl -X PUT http://localhost:8000/api/v1/articles/1/restore
+```
+
+- 番号も `version` も、消す前と同じになる。応答は、戻した記事の全文である。
+- もう戻っていれば、その記事の今の内容を、同じ 200 で返す。返事が届かないときは、そのまま送り直してよい。
+- 30 日を過ぎた記事は、次にだれかが記事を消したときに、データベースからなくなる。その後は 404 を返す。
 
 ## エラー
 

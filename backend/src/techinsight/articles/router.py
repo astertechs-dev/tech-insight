@@ -85,3 +85,11 @@ def delete_article(
     session: SessionDep, article_id: ArticleId, version: Annotated[Version, Query()]
 ) -> None:
     service.delete_article(session, article_id, version)
+
+
+# 何度送っても、結果は同じになる。本文のない POST にすると、ほかのサイトのページからも送れてしまう
+@router.put("/{article_id}/restore", summary="消した記事を元に戻す", responses=NOT_FOUND)
+def restore_article(
+    session: SessionDep, embedder: EmbedderDep, article_id: ArticleId
+) -> ArticleDetail:
+    return service.restore_article(session, embedder, article_id)

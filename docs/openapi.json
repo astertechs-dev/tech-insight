@@ -607,6 +607,72 @@
         }
       }
     },
+    "/api/v1/articles/{article_id}/restore": {
+      "put": {
+        "tags": [
+          "記事"
+        ],
+        "summary": "消した記事を元に戻す",
+        "operationId": "restore_article_api_v1_articles__article_id__restore_put",
+        "parameters": [
+          {
+            "name": "article_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "exclusiveMaximum": 9223372036854775808,
+              "description": "記事の番号",
+              "title": "Article Id"
+            },
+            "description": "記事の番号"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArticleDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "入力に間違いがある",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "データベースが応答しない",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "記事がない",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/search/keyword": {
       "get": {
         "tags": [

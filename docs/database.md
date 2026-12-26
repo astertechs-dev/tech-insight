@@ -26,6 +26,20 @@ erDiagram
         uuid content_key "題名と本文が同じ記事で、同じ値になる"
         text search_text "題名と body_text の表記をそろえた文章"
     }
+    categories ||--o{ deleted_articles : "分類する"
+    deleted_articles {
+        bigint id PK "消す前の articles.id"
+        varchar(200) title
+        text content
+        text body_text
+        varchar(100) author
+        integer category_id FK
+        timestamptz published_at
+        timestamptz created_at
+        timestamptz updated_at
+        integer version
+        timestamptz deleted_at "消した日時"
+    }
     articles }o--o| article_vectors : "content_key が同じ"
     article_vectors {
         uuid content_key PK
@@ -38,20 +52,24 @@ erDiagram
     }
 ```
 
-| 表                | 1 行が表すもの                                    |
-| ----------------- | ------------------------------------------------- |
-| `articles`        | 記事 1 件                                         |
-| `categories`      | カテゴリ 1 つ                                     |
-| `article_vectors` | 記事の内容 1 種類。同じ内容の記事は、同じ行を使う |
-| `imported_rows`   | 取り込みの済んだ CSV の 1 行                      |
+| 表                 | 1 行が表すもの                                             |
+| ------------------ | ---------------------------------------------------------- |
+| `articles`         | 記事 1 件                                                  |
+| `deleted_articles` | 消した記事 1 件。元に戻せるように、30 日のあいだ取っておく |
+| `categories`       | カテゴリ 1 つ                                              |
+| `article_vectors`  | 記事の内容 1 種類。同じ内容の記事は、同じ行を使う          |
+| `imported_rows`    | 取り込みの済んだ CSV の 1 行                               |
 
-`articles.post_key` のほかは、どの列も、空（NULL）にはならない。`id` は PostgreSQL が順に振る。
+`articles.post_key` のほかは、どの列も、空（NULL）にはならない。`articles` と `categories` の `id` は、PostgreSQL が順に振る。消した記事を戻すときだけは、前と同じ番号を指定する。
 
 - **カテゴリは別の表にした。** 選択肢が決まっていて、表記の揺れを防ぎたいためである。使われているカテゴリは消せない。
 - **著者は文字列のまま持つ。** 今は名前以外の情報がない。ログイン機能を加えるときに、利用者の表へ移す。
 - **本文は 2 つの形で持つ。** `content` は書いたままの Markdown で、画面に出すときに使う。`body_text` は記号を除いた文章で、検索と抜粋に使う。`content` を変えると、API が必ず一緒に作り直す。
 - **`version` で同時の更新に気づく。** 書き換えるときに、読んだときの値と比べる。違っていれば、読んだ後に書き換えられている。
 - **`post_key` で、送り直された投稿に気づく。** 投稿に付いていた番号と、内容から作る。同じ値の記事は 2 件入れられないので（一意制約）、返事が届かずに同じものがもう一度送られても、同時に届いても、記事は 1 件しかできない。番号を付けずに投稿した記事と、CSV から取り込んだ記事では、空になる。
+- **消した記事は、別の表へ移す。** `articles` に「消した日時」の列を足す方法もあるが、一覧、検索、件数のどの問い合わせにも、消した記事を除く条件が要る。1 か所でも忘れると、消した記事が画面に出る。別の表なら、今の問い合わせも索引も変えなくてよい。
+  - 30 日を過ぎた記事は、次にだれかが記事を消したときに、一緒に片付ける。片付けのための仕組みを、別に動かさなくてよい。
+  - `post_key` は移さない。消した後に同じ投稿が送り直されて、同じ値の記事がもうできていると、戻せなくなるためである。
 - **検索に使う `content_key` と `search_text` は、PostgreSQL が作る。** 元の列が変わると必ず一緒に作り直すので、食い違わない（生成列）。
   - `search_text` は、題名と `body_text` から、全角と半角、大文字と小文字の違いをなくしたものである。キーワード検索では、探す語も同じ表記に直して比べる。
   - `content_key` は、題名と `content` のハッシュである。`articles.csv` の 1,000 件には、題名も本文も同じ記事が多く、違うものは 449 種類しかない。検索の結果を 1 件にまとめるときと、ベクトルを共有するときに使う。

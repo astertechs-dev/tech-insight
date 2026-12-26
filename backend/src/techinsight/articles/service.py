@@ -1,19 +1,23 @@
 """記事を 1 件ずつ読み書きする。"""
 
 import logging
+from datetime import timedelta
+from typing import Any
 from uuid import UUID, uuid5
 
-from sqlalchemy import select
+from sqlalchemy import delete, func, insert, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from techinsight.articles.models import Article, Category
+from techinsight.articles.models import Article, Category, DeletedArticle
 from techinsight.articles.schemas import ArticleDetail, ArticleInput, ArticleUpdate
 from techinsight.embedding.embedder import Embedder
 from techinsight.embedding.store import store_vector
 from techinsight.problems import FieldError, Problem, ProblemError, invalid_input
 
 logger = logging.getLogger(__name__)
+
+KEPT_FOR = timedelta(days=30)  # 消した記事を、元に戻せるように取っておく長さ
 
 
 class ArticleNotFoundError(ProblemError):
@@ -78,8 +82,32 @@ def update_article(
 
 
 def delete_article(session: Session, article_id: int, version: int) -> None:
-    session.delete(_lock(session, article_id, version))
+    """記事を、元に戻せるように別の表へ移す。取っておく長さを過ぎた記事は、このときに片付ける。"""
+    article = _lock(session, article_id, version)
+    session.execute(delete(DeletedArticle).where(DeletedArticle.deleted_at < func.now() - KEPT_FOR))
+    session.add(DeletedArticle(**_values(article)))
+    session.delete(article)
     session.commit()
+
+
+def restore_article(session: Session, embedder: Embedder, article_id: int) -> ArticleDetail:
+    """消した記事を、同じ番号と版のまま戻す。もう戻っていれば、その記事を返す。"""
+    # 同時に戻そうとした人がいれば、終わるまで待つ。終わると、この表からはなくなっている
+    deleted = session.get(DeletedArticle, article_id, with_for_update=True)
+    if deleted is None:
+        return get_article(session, article_id)
+    # `session.add` で加えると、版が 1 に戻ってしまう
+    session.execute(insert(Article).values(_values(deleted)))
+    session.delete(deleted)
+    return _save(session, embedder, session.get_one(Article, article_id))
+
+
+def _values(source: Article | DeletedArticle) -> dict[str, Any]:
+    """`articles` と `deleted_articles` の、どちらにもある項目の値"""
+    names = [
+        column.key for column in DeletedArticle.__table__.columns if column.key != "deleted_at"
+    ]
+    return {name: getattr(source, name) for name in names}
 
 
 def _lock(session: Session, article_id: int, version: int) -> Article:
