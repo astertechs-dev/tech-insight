@@ -230,6 +230,40 @@ describe("目次", () => {
     );
   });
 
+  test("HTML のような文字も、見出しのとおりに並べる。文字のない見出しは並べない", () => {
+    show(
+      "# `<a>` と <Suspense> で待つ",
+      long,
+      "# Promise<string> を返す",
+      "# ![図](/a.png)",
+      "# 戻し方",
+    );
+
+    const links = within(contents()!).getAllByRole("link");
+    expect(links.map(({ textContent }) => textContent)).toEqual([
+      "<a> と <Suspense> で待つ",
+      "Promise<string> を返す",
+      "戻し方",
+    ]);
+  });
+
+  test.each([
+    [
+      "引用の中に、もっと大きい見出しがあっても",
+      ["> # 引用", "", "## 準備", long, "### 補足", "## 戻し方"],
+    ],
+    ["段が飛んでいても", ["# 準備", long, "### 補足", "# 戻し方"]],
+  ])("%s、並べる見出しの中で、大きいほうから 2 段にする", (_, lines) => {
+    show(...lines);
+
+    const items = within(contents()!).getAllByRole("listitem");
+    expect(items.map(({ dataset, textContent }) => [dataset.level, textContent])).toEqual([
+      ["0", "準備"],
+      ["1", "補足"],
+      ["0", "戻し方"],
+    ]);
+  });
+
   test("脚注の見出しは並べない", () => {
     show("# 準備[^1]", long, "# 手順", "# 戻し方", "", "[^1]: 出典");
 
