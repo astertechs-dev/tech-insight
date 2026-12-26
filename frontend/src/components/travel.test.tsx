@@ -100,11 +100,12 @@ describe("記事を探して読む画面", () => {
   });
 
   it("書く画面へ戻るときは、Next.js に任せる。その途中でリンクを押すと、今の画面のまま移る", () => {
-    open("/articles", "sort=oldest");
+    const { rerender } = open("/articles", "sort=oldest");
     goBack("/articles/new");
     expect(passed).toHaveBeenCalledOnce();
     expect(told).toEqual([]);
 
+    rerender(screenShown()); // 待つ間に描き直しても、書く画面の組み立てとは取り違えない
     fireEvent.click(screen.getByText("新しい順"));
     expect(told).toEqual([{ url: "/articles?sort=newest", built: "今の画面" }]);
   });
@@ -124,6 +125,12 @@ describe("記事を探して読む画面", () => {
     vi.runAllTimers();
     expect(passed).toHaveBeenCalledOnce();
     expect(told).toEqual([]);
+  });
+
+  it("リンクで移った先にも、この文書で見せたことを残す", () => {
+    open("/articles");
+    fireEvent.click(screen.getByText("新しい順"));
+    expect(window.history.state).toMatchObject({ opened });
   });
 
   it("Next.js が履歴を書き直しても、この文書で見せたことを残す", () => {
@@ -180,10 +187,13 @@ describe("画面が動き出す前に戻っていたら、開き直す", () => {
     ]);
     Object.assign(shown, { path: "/articles", search: shownSearch });
     window.history.pushState({ built: "前に見た画面", ...LEFT }, "", "/articles?sort=oldest");
-    renderScreen();
+    const { rerender } = renderScreen();
     startWatching();
     vi.runAllTimers();
     expect(reload).toHaveBeenCalledTimes(1);
+
+    rerender(screenShown()); // 読み込み直すまでの間に描き直しても、前から見せていた画面とは取り違えない
+    expect(window.history.state).toEqual(LEFT);
     goBack("/articles");
     expect(reload).toHaveBeenCalledTimes(2);
   });

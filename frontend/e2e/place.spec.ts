@@ -1,5 +1,16 @@
 import { expect, type Page, type Route, test } from "@playwright/test";
-import { box, current, heading, link, method, pathTo, reader, rows, scrolled } from "./support";
+import {
+  box,
+  current,
+  heading,
+  link,
+  method,
+  pathTo,
+  reader,
+  reload,
+  rows,
+  scrolled,
+} from "./support";
 
 const QUESTION = "デプロイ中にサービスを止めたくない";
 
@@ -18,6 +29,10 @@ async function open(page: Page, row: number) {
   await rows(page).nth(row).click();
   await expect(heading(page)).toBeVisible();
 }
+
+/** 画面を描き終えるまで待つ。開いたときの一覧の位置は、大きさが分かってから決まる。 */
+const untilPainted = (page: Page) =>
+  page.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(done))));
 
 /** これから尋ねるものの答えを、遅らせる。 */
 const slowDown = (page: Page) =>
@@ -78,6 +93,29 @@ test.describe("「戻る」で帰った一覧の位置", () => {
     await page.goBack();
     await expect(rows(page).first()).not.toHaveText(/Database/);
     await expect.poll(() => scrolled(page)).toBe(place);
+  });
+
+  test("送り直した後は、再読み込みをしても、編集する画面から戻っても、開いている記事の行が見える", async ({
+    page,
+  }) => {
+    await page.goto("/articles");
+    await open(page, 1);
+    const place = await scrollDown(page, 19);
+    await link(page, "次へ").click();
+    await expect(page.getByText("新しい順に 21〜40 件目")).toBeVisible();
+    await page.goBack();
+    await expect.poll(() => scrolled(page)).toBe(place);
+    await current(page).scrollIntoViewIfNeeded();
+
+    await reload(page);
+    await expect(current(page)).toBeInViewport({ ratio: 1 });
+
+    await link(page, "編集").click();
+    await expect(page.getByRole("heading", { name: /を編集$/, level: 1 })).toBeVisible();
+    await page.goBack();
+    await expect(current(page)).toBeVisible();
+    await untilPainted(page);
+    await expect(current(page)).toBeInViewport({ ratio: 1 });
   });
 });
 

@@ -5,6 +5,7 @@ import {
   heading,
   link,
   reader,
+  reload,
   results,
   rows,
   scrolled,
@@ -129,12 +130,6 @@ test.describe("再読み込みの後に戻っても、画面が URL に追いつ
       await route.continue();
     });
     return () => delivered.resolve();
-  }
-
-  /** 再読み込みし、Next.js が URL の変化を見始めるまで待つ */
-  async function reload(page: Page) {
-    await page.reload();
-    await page.waitForFunction(() => Object.hasOwn(window.history, "replaceState"));
   }
 
   /** 画面が追いつくのを待たずに、続けて 2 回戻る */

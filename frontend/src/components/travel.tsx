@@ -45,6 +45,9 @@ function reopen() {
   reload();
 }
 
+/** 開き直した画面か。`useInPlace` が文書の印を付けるまでの間に、確かめる */
+export const isReopened = () => window.history.state?.opened === undefined;
+
 /**
  * 「戻る」や「進む」を続けて押しても、画面が URL に追いつくようにする。どの画面にも置く。
  *
@@ -101,7 +104,7 @@ export function useInPlace() {
 
   // 描くたびに確かめる。今と同じ画面へのリンクを押しても、Next.js が履歴を書き直し、印が消える
   useLayoutEffect(() => {
-    if (screenOf(window.location.href) !== shown) return;
+    if (reopening || screenOf(window.location.href) !== shown) return;
     built = window.history.state;
     // リンクで開いた画面と、再読み込みした画面には、この文書の印がない
     if (window.history.state?.opened !== opened) {
