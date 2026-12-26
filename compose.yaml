@@ -1,5 +1,6 @@
-# db、api、web は、異常終了したら自動で起動し直す（restart: on-failure）。
-# 自分で止めたときと、パソコンを起動し直したときは、止まったままにする
+# db、api、web は、異常終了したら自動で起動し直す（restart: unless-stopped）。自分で止めたときは、
+# 止まったままになる。on-failure にすると、画面は、止めるときも 0 以外の番号で終わるので、
+# 自分で止めた後でも、Docker を起動し直しただけで動き出してしまう
 
 x-backend: &backend
   build: ./backend
@@ -11,7 +12,7 @@ x-backend: &backend
 services:
   db:
     image: pgvector/pgvector:0.8.7-pg18
-    restart: on-failure
+    restart: unless-stopped
     environment:
       POSTGRES_USER: techinsight
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-techinsight}
@@ -42,7 +43,7 @@ services:
 
   api:
     <<: *backend
-    restart: on-failure
+    restart: unless-stopped
     ports:
       - 127.0.0.1:${API_PORT:-8000}:8000
     depends_on:
@@ -55,7 +56,7 @@ services:
 
   web:
     build: ./frontend
-    restart: on-failure
+    restart: unless-stopped
     environment:
       API_ORIGIN: http://api:8000
     ports:
