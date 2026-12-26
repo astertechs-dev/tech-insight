@@ -41,8 +41,8 @@ const notifyFromOtherTab = (key: string | null = "draft:new") =>
   window.dispatchEvent(new StorageEvent("storage", { key }));
 
 /** 書きかけの記事と、それを見ている画面 */
-function open(draft: Partial<Draft> = DRAFT) {
-  const store = new DraftStore("new");
+function open(draft: Partial<Draft> = DRAFT, refresh?: () => Promise<void>) {
+  const store = new DraftStore("new", refresh);
   store.write(written(draft));
   const notify = vi.fn();
   const leave = store.watch(notify);
@@ -64,7 +64,7 @@ describe("書きかけを残す", () => {
     expect(localStorage).toHaveLength(0);
   });
 
-  it("ほかのタブで変わったら知らせ、新しいものを読む", () => {
+  it("ほかのタブで変わったら知らせ、新しいものを読む", async () => {
     const { store, notify, leave } = open({ title: "古い題名" });
 
     new DraftStore("new").write(written({ title: "新しい題名" }));
@@ -77,12 +77,30 @@ describe("書きかけを残す", () => {
 
     localStorage.clear();
     notifyFromOtherTab(null);
-    expect(notify).toHaveBeenCalledTimes(2);
+    await vi.waitFor(() => expect(notify).toHaveBeenCalledTimes(2));
     expect(store.read().written).toBeUndefined();
 
     leave();
     store.write(written({ title: "題名" }));
     expect(notify).toHaveBeenCalledTimes(2);
+  });
+
+  it("ほかのタブで書いたものがなくなったら、もとの記事を受け取り直すまで、そのまま見せておく", async () => {
+    const received = deferred<void>();
+    const refresh = vi.fn(() => received.promise);
+    const { store } = open(DRAFT, refresh);
+
+    new DraftStore("new").write(written({ title: "書き直した題名" }));
+    notifyFromOtherTab();
+    expect(refresh).not.toHaveBeenCalled();
+
+    localStorage.clear();
+    notifyFromOtherTab();
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(store.read().written).toEqual(written({ title: "書き直した題名" }));
+
+    received.resolve();
+    await vi.waitFor(() => expect(store.read().written).toBeUndefined());
   });
 
   it("画面が、変わったことを受け取れるようになるまでは、映す画面がないと答える", () => {

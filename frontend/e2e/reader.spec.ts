@@ -182,7 +182,7 @@ test("記事の URL を直接開いても読める。リンクをコピーする
   );
 });
 
-for (const id of ["999999999", "0", "abc"]) {
+for (const id of ["999999999", "0", "abc", "%ff"]) {
   test(`記事のない URL（/articles/${id}）を開くと、404 で伝える`, async ({ page }) => {
     const response = await page.goto(`/articles/${id}`);
 

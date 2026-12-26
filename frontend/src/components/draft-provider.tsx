@@ -1,13 +1,16 @@
 "use client";
 
+import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { createContext, type ReactNode, use, useState, useSyncExternalStore } from "react";
+import { articleQuery } from "@/lib/api/queries";
 import { DraftStore, UNREAD } from "@/lib/draft";
 
 const Drafts = createContext<((name: string) => DraftStore) | undefined>(undefined);
 
 /** 書いている記事の置き場所。画面を移っても、送った結果を受け取れるように、どの画面よりも外に置く。 */
 export function DraftProvider({ children }: { children: ReactNode }) {
-  const [find] = useState(createDrafts);
+  const client = useQueryClient();
+  const [find] = useState(() => createDrafts(client));
   return <Drafts value={find}>{children}</Drafts>;
 }
 
@@ -22,10 +25,12 @@ export function useDraft(name: string) {
   return { store, writing };
 }
 
-function createDrafts() {
+function createDrafts(client: QueryClient) {
   const stores = new Map<string, DraftStore>();
   return (name: string) => {
-    const store = stores.get(name) ?? new DraftStore(name);
+    const { queryKey } = articleQuery(Number(name));
+    const store =
+      stores.get(name) ?? new DraftStore(name, () => client.invalidateQueries({ queryKey }));
     stores.set(name, store);
     return store;
   };

@@ -636,6 +636,22 @@ describe("ほかの人が先に保存していたとき", () => {
     expect(article.title).toBe("題名");
   });
 
+  it("ほかのタブで保存したら、保存する前の内容に戻さずに、保存した記事を見せる", async () => {
+    await open();
+    write(title(), "新しい題名");
+
+    saveByOther({ title: "新しい題名" });
+    act(() => {
+      localStorage.clear();
+      window.dispatchEvent(new StorageEvent("storage", { key: "draft:7" }));
+    });
+
+    expect(title()).toHaveValue("新しい題名");
+    const changed = () => screen.queryByText(/^保存していない変更があります/);
+    await waitFor(() => expect(changed()).not.toBeInTheDocument());
+    expect(title()).toHaveValue("新しい題名");
+  });
+
   it("何も書いていなければ、ほかの人の変更を受け取るたびに、今の記事の内容を見せる", async () => {
     const { client } = await open();
     saveByOther({ title: "ほかの人の題名" });

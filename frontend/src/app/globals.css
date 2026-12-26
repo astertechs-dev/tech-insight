@@ -154,9 +154,6 @@
   --text-data: 0.8125rem;
   --text-data--line-height: 1.5;
 
-  --text-tiny: 0.6875rem;
-  --text-tiny--line-height: 1;
-
   /* 記事の本文と、その中のコード */
   --text-prose: 1.125rem;
   --text-prose--line-height: 1.8;

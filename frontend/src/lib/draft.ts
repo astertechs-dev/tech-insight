@@ -71,20 +71,28 @@ export const UNREAD: Writing = { saved: true, sending: false, watched: false };
  */
 export class DraftStore {
   private readonly key: string;
+  private readonly refresh: () => Promise<void>;
   private readonly watchers = new Set<() => void>();
   private writing?: Writing;
 
-  /** @param name どの記事の書きかけか */
-  constructor(name: string) {
+  /**
+   * @param name どの記事の書きかけか
+   * @param refresh もとの記事を受け取り直す。ほかのタブで、書いたものがなくなったときに呼ぶ
+   */
+  constructor(name: string, refresh = async () => {}) {
     this.key = `draft:${name}`;
+    this.refresh = refresh;
   }
 
   read = (): Writing => {
     if (!this.writing) {
       this.writing = { ...UNREAD, ...this.load() };
-      window.addEventListener("storage", ({ key }) => {
+      window.addEventListener("storage", async ({ key }) => {
         // ほかのタブで変わったときに届く。すべてを消したときは null になる
-        if (key === this.key || key === null) this.update(this.load());
+        if (key !== this.key && key !== null) return;
+        // ほかのタブで保存したのなら、受け取ってある記事は古い。前の内容に戻って見えないように、先に受け取り直す
+        if (this.read().written && !this.load().written) await this.refresh();
+        this.update(this.load());
       });
     }
     return this.writing;
