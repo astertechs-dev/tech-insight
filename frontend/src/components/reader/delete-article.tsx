@@ -194,11 +194,11 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
               この記事を削除しますか？
             </h1>
             <div id={`${id}-article`}>
-              <div className="mt-4 rounded-card bg-panel p-3.5 inset-ring inset-ring-line">
+              <div className="mt-4 rounded-card bg-panel p-4 inset-ring inset-ring-line">
                 <ArticleTitle as="p" title={asked.title} />
                 <ArticleFacts article={asked} className="mt-2" />
               </div>
-              <p className="mt-3.5 text-ui text-ink-muted">削除すると、元には戻せません。</p>
+              <p className="mt-4 text-ui text-ink-muted">削除すると、元には戻せません。</p>
             </div>
             {failure && <Failure reason={failure.reason} className="mt-4" />}
             <div className="mt-5 flex flex-wrap justify-end gap-2">

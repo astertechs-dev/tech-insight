@@ -91,7 +91,7 @@
   --text-title--line-height: 1.35;
   --text-title--font-weight: 600;
 
-  --text-subtitle: 1.0625rem;
+  --text-subtitle: 1.125rem;
   --text-subtitle--line-height: 1.5;
   --text-subtitle--font-weight: 400;
 
@@ -100,15 +100,12 @@
   --text-hero--line-height: 1.4;
   --text-hero--font-weight: 700;
 
-  /* 質問の答えや、一覧の見出し */
-  --text-question: 1.5rem;
-  --text-question--line-height: 1.45;
-  --text-question--font-weight: 700;
+  /* 一覧や、記事を書く画面の見出し。書いている記事の題名も、同じ大きさにする */
+  --text-heading: 1.5rem;
+  --text-heading--line-height: 1.45;
+  --text-heading--font-weight: 700;
 
-  --text-head: clamp(1.375rem, 1.2rem + 0.7cqi, 1.625rem);
-  --text-head--line-height: 1.4;
-  --text-head--font-weight: 700;
-
+  /* うまくいかなかった理由や、確かめてほしいことの見出し */
   --text-verdict: 1.25rem;
   --text-verdict--line-height: 1.45;
   --text-verdict--font-weight: 700;

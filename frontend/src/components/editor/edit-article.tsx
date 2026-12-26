@@ -175,7 +175,7 @@ function Editor({ id }: { id: number }) {
             </Button>
           )
         )}
-        <ScreenLink href={back} className={`${BUTTON_CLASSES} ${LOOK_CLASSES.plain} px-3.5`}>
+        <ScreenLink href={back} className={`${BUTTON_CLASSES} ${LOOK_CLASSES.plain} px-4`}>
           記事に戻る
         </ScreenLink>
       </EditorHead>

@@ -72,7 +72,7 @@ export function LatestArticles({
       ) : (
         <ol
           {...list}
-          className="mt-4 grid scroll-mt-24 grid-cols-[repeat(auto-fill,minmax(min(100%,18.125rem),1fr))] gap-x-7 gap-y-10"
+          className="mt-4 grid scroll-mt-24 grid-cols-[repeat(auto-fill,minmax(min(100%,18.125rem),1fr))] gap-x-6 gap-y-10"
         >
           {listing.items.slice(0, CARDS).map((article) => (
             <Card key={article.id} article={article} conditions={conditions} onOpen={onOpen} />
@@ -109,7 +109,7 @@ function Card({ article, conditions, onOpen }: ItemProps) {
   return (
     <li className="group relative min-w-0">
       <Thumbnail article={article} />
-      <div className="mt-3.5">
+      <div className="mt-3">
         <ArticleTitle
           as="h3"
           title={article.title}

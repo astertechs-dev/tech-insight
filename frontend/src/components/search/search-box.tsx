@@ -87,7 +87,7 @@ export function SearchBox({ conditions, compact, missed, onAsk }: SearchBoxProps
       // 前に来たときの入力を、ブラウザーが書き戻さないようにする
       autoComplete="off"
       onSubmit={submit}
-      className={`relative rounded-card bg-popover ${compact ? "flex flex-wrap items-center gap-x-2.5 py-1.25 pr-1.25 pl-4" : "grid grid-cols-1 gap-3 pt-3.5 pr-3.5 pb-3 pl-5 shadow-box"}`}
+      className={`relative rounded-card bg-popover ${compact ? "flex flex-wrap items-center gap-x-2 py-1 pr-1 pl-4" : "grid grid-cols-1 gap-3 p-3 pl-5 shadow-box"}`}
     >
       <input
         ref={input}
@@ -115,7 +115,7 @@ export function SearchBox({ conditions, compact, missed, onAsk }: SearchBoxProps
           {button}
         </>
       ) : (
-        <div className="-ml-1.5 flex items-center justify-between gap-3">
+        <div className="-ml-2 flex items-center justify-between gap-3">
           <ModeSwitch mode={mode} onChoose={choose} />
           {button}
         </div>

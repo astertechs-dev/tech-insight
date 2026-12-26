@@ -16,7 +16,7 @@ export function SkipLink({ to, className = "", children }: SkipLinkProps) {
       <a
         href={`#${to}`}
         onClick={jump}
-        className={`sr-only focus:not-sr-only focus:px-3.5 ${BUTTON_CLASSES} ${LOOK_CLASSES.primary}`}
+        className={`sr-only focus:not-sr-only focus:px-4 ${BUTTON_CLASSES} ${LOOK_CLASSES.primary}`}
       >
         {children}
       </a>

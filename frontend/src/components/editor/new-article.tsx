@@ -108,7 +108,7 @@ export function NewArticle({ deleted }: NewArticleProps) {
               </Button>
             )
           ))}
-        <ScreenLink href={LIST_PATH} className={`${BUTTON_CLASSES} ${LOOK_CLASSES.plain} px-3.5`}>
+        <ScreenLink href={LIST_PATH} className={`${BUTTON_CLASSES} ${LOOK_CLASSES.plain} px-4`}>
           一覧に戻る
         </ScreenLink>
       </EditorHead>

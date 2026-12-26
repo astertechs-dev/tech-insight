@@ -3,7 +3,7 @@ export const SEGMENTS_CLASSES =
   "flex flex-wrap rounded-control bg-inset text-ui text-ink-muted inset-ring inset-ring-line-field";
 
 export const SEGMENT_CLASSES =
-  "flex min-h-control items-center justify-center rounded-control px-3.5 hover:text-ink chosen:bg-chosen chosen:font-bold chosen:text-ink chosen:inset-ring chosen:inset-ring-line-field";
+  "flex min-h-control items-center justify-center rounded-control px-3 hover:text-ink chosen:bg-chosen chosen:font-bold chosen:text-ink chosen:inset-ring chosen:inset-ring-line-field";
 
 /** 見出しのそばに置く、小さな選択肢の見た目。枠で囲まない */
 export const OPTION_CLASSES =

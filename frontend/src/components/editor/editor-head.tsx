@@ -19,7 +19,7 @@ export function EditorHead({ name, heading, note, saved, children }: EditorHeadP
   return (
     <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
       <div>
-        <h1 ref={heading} tabIndex={-1} className="text-head">
+        <h1 ref={heading} tabIndex={-1} className="text-heading">
           {name}
         </h1>
         {saved ? (

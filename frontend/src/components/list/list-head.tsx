@@ -28,7 +28,7 @@ export function ListHead({ articles, conditions, waiting, failed, onAsk }: ListH
   return (
     <>
       {article === undefined && <PageTitle name={nameOfPage(conditions, page)} />}
-      <Title className="line-clamp-3 text-question wrap-anywhere">
+      <Title className="line-clamp-3 text-heading wrap-anywhere">
         {q && mode === "semantic" ? q : listName(conditions)}
       </Title>
       <Waiting active={waiting}>{q ? "探しています…" : "記事を読み込んでいます…"}</Waiting>

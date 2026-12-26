@@ -48,7 +48,7 @@ export function NoticeProvider({ children }: { children: ReactNode }) {
         <div
           className={
             notice
-              ? "pointer-events-auto grid min-w-0 grid-flow-col items-center gap-2.5 overflow-y-auto rounded-card bg-popover p-1.5 pl-3.5 text-ui shadow-popover inset-ring inset-ring-line-strong transition"
+              ? "pointer-events-auto grid min-w-0 grid-flow-col items-center gap-3 overflow-y-auto rounded-card bg-popover p-1.5 pl-4 text-ui shadow-popover inset-ring inset-ring-line-strong transition"
               : "opacity-0 motion-safe:translate-y-2"
           }
         >
