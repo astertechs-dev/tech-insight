@@ -125,7 +125,8 @@ test("読んだ後にほかの人が更新していたら、消さずに、最�
   await start(page).click();
   await choice(page, "削除する").click();
   await expect(dialog(page).getByRole("alert")).toContainText("この記事が更新されています");
-  await choice(page, "最新の内容を確かめる").click();
+  await expect(choice(page, "最新の内容を確かめる")).toBeFocused();
+  await page.keyboard.press("Escape");
 
   await expect(dialog(page)).toBeHidden();
   await read(page, "新しい本文");
@@ -147,18 +148,26 @@ test("消した記事を開いた履歴へ戻っても、前に受け取った�
   await expect(heading(page)).not.toHaveText("履歴に残る記事");
   await link(page, "前の記事").click();
   await read(page, "消した本文");
+  // 編集する画面を開くと、サーバーで受け取った記事が、前の画面と一緒に残る
+  await link(page, "編集").click();
+  await link(page, "記事に戻る").click();
+  await read(page, "消した本文");
   await start(page).click();
   await choice(page, "削除する").click();
   await expect(page).toHaveURL("/articles?sort=oldest");
   await expect(link(page, "履歴に残る記事")).toHaveCount(0);
 
-  await page.goBack();
-  await expect(page).toHaveURL(/\/articles\/\d+\?sort=oldest$/);
-  await page.goBack();
-  await expect(page).toHaveURL(`${path}?sort=oldest`);
-  await expect(reader(page).getByRole("alert")).toContainText("記事が見つかりません");
-  await expect(page.getByText("消した本文")).toHaveCount(0);
+  const opened = `${path}?sort=oldest`;
+  for (const url of [`${path}/edit?sort=oldest`, opened, /\/articles\/\d+\?/, opened]) {
+    await page.goBack();
+    await expect(page).toHaveURL(url);
+    if (typeof url === "string") {
+      await expect(page.getByRole("main").getByRole("alert")).toContainText("記事が見つかりません");
+    }
+    await expect(page.getByText("消した本文")).toHaveCount(0);
+  }
   await expect(start(page)).toHaveCount(0);
+  await expect(link(page, "履歴に残る記事")).toHaveCount(0);
 });
 
 test("選ばずに見ていた記事を消すと、次の記事と入れ替わる", async ({ page, post }) => {
@@ -171,6 +180,71 @@ test("選ばずに見ていた記事を消すと、次の記事と入れ替わ�
   await expect(notice(page)).toContainText("削除しました");
   await expect(reader(page)).not.toHaveAccessibleName("選ばずに消す記事");
   await expect(link(page, "選ばずに消す記事")).toHaveCount(0);
+  await expect(reader(page)).toBeFocused();
+});
+
+test("書きかけのある記事を消してから戻ると、書いたものを、新しい記事として公開できる", async ({
+  page,
+  post,
+}) => {
+  const path = await post("書きかけのある記事", "消した本文");
+  await page.goto(`${path}/edit`);
+  const body = page.getByRole("textbox", { name: "本文" });
+  await body.fill("書き足した本文");
+  await link(page, "記事に戻る").click();
+  await read(page, "消した本文");
+  await start(page).click();
+  await choice(page, "削除する").click();
+  await expect(notice(page)).toContainText("削除しました");
+  await expect(link(page, "書きかけのある記事")).toHaveCount(0); // 一覧を受け取り直すまで待つ
+
+  await page.goBack();
+  await expect(page).toHaveURL(`${path}/edit`);
+  await expect(page.getByRole("region", { name: "この記事は、削除されています" })).toBeVisible();
+  await expect(body).toHaveValue("書き足した本文");
+});
+
+test("削除の返事が届かず、記事が残っていれば、枠を閉じても、押したボタンから続けられる", async ({
+  page,
+  post,
+}) => {
+  const path = await post("返事のないまま残る記事", "残る本文");
+  await page.goto(path);
+  await read(page, "残る本文");
+  await page.route(`**/api/v1${path}?*`, (route) => route.abort());
+  await start(page).click();
+  await choice(page, "削除する").click();
+  await expect(dialog(page).getByRole("alert")).toContainText("削除できたか、分かりません");
+  const asked = page.waitForResponse(`**/api/v1${path}`);
+  await choice(page, "キャンセル").click();
+
+  await (await asked).finished();
+  await page.waitForLoadState("networkidle");
+  await expect(start(page)).toBeFocused();
+  await read(page, "残る本文");
+});
+
+test("選ばずに見ていた記事が、返事のないまま消えていたら、枠を閉じてから、消えていたと伝える", async ({
+  page,
+  post,
+}) => {
+  await post("返事のないまま消える記事", "消した本文");
+  await page.goto("/articles?sort=oldest");
+  await expect(reader(page)).toHaveAccessibleName("返事のないまま消える記事");
+  await page.route("**/api/v1/articles/*", async (route) => {
+    if (route.request().method() !== "DELETE") return route.continue();
+    await route.fetch(); // 記事は消えている
+    await route.abort();
+  });
+  await start(page).click();
+  await choice(page, "削除する").click();
+  await expect(dialog(page).getByRole("alert")).toContainText("削除できたか、分かりません");
+  await page.waitForLoadState("networkidle"); // 理由を読んでいる間に、枠が記事と一緒になくならない
+  await choice(page, "キャンセル").click();
+
+  await expect(notice(page)).toContainText("すでに削除されています");
+  await expect(link(page, "返事のないまま消える記事")).toHaveCount(0);
+  await expect(reader(page)).not.toHaveAccessibleName("返事のないまま消える記事");
   await expect(reader(page)).toBeFocused();
 });
 

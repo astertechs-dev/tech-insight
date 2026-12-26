@@ -219,7 +219,13 @@ describe("EditArticle", () => {
 
   it.each([
     ["保存できたら、", save, "保存しました", []],
-    ["保存できなくても、", () => Response.error(), "保存できませんでした", ["編集する画面を開く"]],
+    ["断られても、", () => refuse(503, "x", "x"), "保存できませんでした", ["編集する画面を開く"]],
+    [
+      "返事がなくても、",
+      () => Response.error(),
+      "保存できたか、分かりません",
+      ["編集する画面を開く"],
+    ],
     ["記事が消されていても、", gone, "記事が削除されていました", ["編集する画面を開く"]],
   ])("%s返事を待つ間に移ったほかの画面で伝える", async (_, answer, text, links) => {
     const waiting = deferred<void>();
@@ -240,6 +246,25 @@ describe("EditArticle", () => {
       expect(link).toHaveAttribute("href", "/articles/7/edit?category=DevOps");
     }
     expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it("書きかけのある記事が、開いたときには消されていたら、書いたものを、新しい記事として公開できる", async () => {
+    const draft = { ...draftOf(article), title: "書きかけの題名" };
+    new DraftStore("7").write({ draft, base: { article, unsettled: [] } });
+    get.mockImplementation(gone);
+    renderInApp(<EditArticle id={7} />);
+
+    await screen.findByRole("region", { name: "この記事は、削除されています" });
+    expect(title()).toHaveValue("書きかけの題名");
+    expect(button("新しい記事として公開する")).toBeEnabled();
+  });
+
+  it("書きかけのない記事が消されていたら、見つからないと伝える", async () => {
+    get.mockImplementation(gone);
+    renderInApp(<EditArticle id={7} />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("記事が見つかりません");
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
   });
 
   it.each([
@@ -408,6 +433,18 @@ describe("保存しようとして、返事がなかったとき", () => {
     await saveAsShown(user);
   });
 
+  it("題名の前後に空白を付けて送り、保存できていたら、開き直した後に、変更があるとは伝えない", async () => {
+    const { user, unmount } = await open();
+    write(title(), " 新しい題名 ");
+    await sendUnanswered(user);
+    unmount();
+
+    const again = await open();
+    expect(article.title).toBe("新しい題名");
+    expect(screen.queryByText(/^保存していない変更があります/)).not.toBeInTheDocument();
+    await saveAsShown(again.user);
+  });
+
   it("上書きしようとしたのなら、また保存すると、見えているとおりになる", async () => {
     const { user, client } = await open();
     write(body(), mine);
@@ -494,6 +531,23 @@ describe("ほかの人が先に保存していたとき", () => {
     await waitFor(() => expect(body()).toHaveFocus());
     expect(body()).toHaveValue("はじめに\n\n支度をする。\n\n入れ替える。");
     expect(body()).toHaveAccessibleDescription(/長すぎます/);
+  });
+
+  it("合わせたものが断られたら、書いていたところに戻って、続きを書ける", async () => {
+    const { user } = await open();
+    await user.type(body(), "早めに", { initialSelectionStart: CONTENT.indexOf("準備") });
+    const others = CONTENT.replace("はじめに", "前置き\n\nはじめに").replace("切り", "すぐに切り");
+    saveByOther({ content: others });
+    put
+      .mockImplementationOnce(save)
+      .mockImplementationOnce(() => refuse(503, "database-unavailable", "つながりません"));
+    await user.click(button("保存する"));
+    await screen.findByRole("alert");
+
+    act(() => body().focus());
+    const { value, selectionEnd } = body() as HTMLTextAreaElement;
+    expect(value).toBe(others.replace("準備", "早めに準備"));
+    expect(value.slice(0, selectionEnd)).toBe("前置き\n\nはじめに\n\n早めに");
   });
 
   it("同じところなら、保存せずに、両方の内容を見せる。上書きして保存することもできる", async () => {

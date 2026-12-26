@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ArticleDetail, ArticleSummary } from "@/lib/api/schema";
 import { type Conditions, parseConditions } from "@/lib/conditions";
@@ -53,6 +53,19 @@ const ranking = semanticResults({
   total: TOTAL,
   near: { count: 2, threshold: 0.4 },
 });
+
+/** 記事が消された後の返事 */
+const gone = () =>
+  Response.json(
+    {
+      type: "/problems/article-not-found",
+      title: "記事が見つかりません",
+      status: 404,
+      detail: "削除されたか、URL が間違っています。",
+      errors: [],
+    },
+    { status: 404 },
+  );
 
 const fetchArticle = vi.fn<(id: number) => Response | Promise<Response>>();
 const fetchPage = vi.fn<(page: number) => Response | Promise<Response>>();
@@ -330,20 +343,56 @@ describe("Reader", () => {
   });
 
   it("消された記事なら、やり直しても同じなので、伝えるだけにする", async () => {
-    const problem = {
-      type: "/problems/article-not-found",
-      title: "記事が見つかりません",
-      status: 404,
-      detail: "削除されたか、URL が間違っています。",
-      errors: [],
-    };
     const log = vi.spyOn(console, "error");
-    fetchArticle.mockResolvedValueOnce(Response.json(problem, { status: 404 }));
+    fetchArticle.mockImplementation(gone);
     renderReader(2);
 
     expect(await screen.findByRole("alert")).toHaveTextContent("記事が見つかりません");
     expect(screen.queryByRole("button", { name: "もう一度試す" })).not.toBeInTheDocument();
     expect(link("一覧に戻る")).toBeVisible();
     expect(log).not.toHaveBeenCalled(); // 障害ではないので、記録も残さない
+  });
+
+  describe("削除の返事がなければ、理由を読み終えて枠を閉じたときに、記事があるかを尋ね直す", () => {
+    /** 枠を開いて「削除する」を押し、返事がないと分かったところまで進めて、枠を閉じる。 */
+    async function deleteUnanswered(later: () => Response) {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      renderReader(2);
+      const start = await screen.findByRole("button", { name: "この記事を削除" });
+      start.click();
+      act(() => vi.advanceTimersByTime(700)); // 「削除する」を受け付けるまで待つ
+
+      fetchArticle
+        .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+        .mockImplementation(later);
+      const frame = screen.getByRole<HTMLDialogElement>("dialog");
+      act(() => within(frame).getByRole("button", { name: "削除する" }).click());
+      expect(await within(frame).findByRole("alert")).toHaveTextContent("分かりません");
+      await act(() => vi.advanceTimersByTimeAsync(100));
+      expect(fetchArticle).toHaveBeenCalledTimes(2); // 先に尋ね直すと、読んでいる間に、枠がなくなることがある
+
+      act(() => {
+        frame.close();
+        start.focus(); // 枠を閉じると、ブラウザーが、開いたボタンに現在地を戻す
+      });
+      await act(() => vi.advanceTimersByTimeAsync(100));
+      expect(fetchArticle).toHaveBeenCalledTimes(3); // 続けて尋ねると、その間、消えた記事が見え続ける
+      return start;
+    }
+
+    it("消えていたら、ないことを伝える。押したボタンがなくなっても、現在地を失わない", async () => {
+      await deleteUnanswered(gone);
+
+      expect(screen.getByRole("alert")).toHaveTextContent("記事が見つかりません");
+      expect(screen.queryByText("本文")).not.toBeInTheDocument();
+      expect(screen.getByRole("article")).toHaveFocus();
+    });
+
+    it("残っていたら、押したボタンから続けられる", async () => {
+      const start = await deleteUnanswered(() => Response.json(detail(2)));
+
+      expect(screen.getByText("本文")).toBeVisible();
+      expect(start).toHaveFocus();
+    });
   });
 });

@@ -49,7 +49,12 @@ export function Clashes({ clashes, sending, onSettle, onSave }: ClashesProps) {
 
   return (
     <Stopped
-      title="ほかの人が先に保存した内容と、違うところがあります"
+      title={
+        <>
+          ほかの人が先に保存した内容と、
+          <span className="wrap-anywhere break-keep">違うところがあります</span>
+        </>
+      }
       text={`まだ保存していません。このまま保存すると、下の ${clashes.length.toLocaleString("ja-JP")} か所を、あなたの変更で上書きします。ほかのところの変更は、どちらも残します。`}
       button={
         clashes.length > 1 && (

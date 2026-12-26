@@ -1,11 +1,17 @@
 "use client";
 
-import { type QueryClient, useQueryClient } from "@tanstack/react-query";
+import { hashKey, type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { type ApiError, isConflict, isNotFound } from "@/lib/api/error";
+import { type ApiError, isConflict, isNotFound, isUnanswered } from "@/lib/api/error";
 import { deleteArticle } from "@/lib/api/mutations";
-import { articleQuery, relatedQuery } from "@/lib/api/queries";
+import {
+  articleQuery,
+  type Articles,
+  articlesQuery,
+  relatedQuery,
+  summariesOf,
+} from "@/lib/api/queries";
 import type { ArticleDetail } from "@/lib/api/schema";
 import { articleIn, type Conditions, hrefWith } from "@/lib/conditions";
 import { ArticleFacts } from "../article-facts";
@@ -13,6 +19,7 @@ import { articleLinkId } from "../article-link";
 import { ArticleTitle } from "../article-title";
 import { Button } from "../button";
 import { Failure } from "../failure";
+import { lastPageOf } from "../list/pages";
 import { useNotify } from "../notice-provider";
 
 /**
@@ -21,6 +28,8 @@ import { useNotify } from "../notice-provider";
  * 画面の大きさによっては、押したボタンの真上に「削除する」が開く。同じ場所に続けて触れても、消えないようにする。
  */
 const HOLD = 700;
+
+const ALREADY_GONE = "この記事は、すでに削除されています";
 
 type DeleteArticleProps = {
   /** 画面に見えている記事 */
@@ -79,12 +88,29 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
 
   const close = () => dialog.current?.close();
 
-  /** 閉じて、記事を始めから見せる。最新の内容は、断られたときに受け取り直している。 */
-  function review() {
-    close();
-    const reader = dialog.current?.closest("article");
-    reader?.focus({ preventScroll: true });
-    reader?.scrollIntoView();
+  /** 断られてから枠を閉じたら、今の記事を見せる。 */
+  function review(failure: ApiError) {
+    if (isConflict(failure)) {
+      // 最新の内容は、断られたときに受け取り直している
+      const reader = dialog.current?.closest("article");
+      reader?.focus({ preventScroll: true });
+      reader?.scrollIntoView();
+    } else if (isUnanswered(failure)) {
+      void askAgain();
+    }
+  }
+
+  /**
+   * 返事がなくても、消えていることがある。記事があるかを尋ね直し、なければ、そう伝えて、前に受け取った内容も見せない。
+   * この枠は記事と一緒になくなるので、閉じてから呼ぶ。
+   */
+  async function askAgain() {
+    const { queryKey } = articleQuery(article.id);
+    await client.resetQueries({ queryKey });
+    if (isNotFound(client.getQueryState(queryKey)?.error)) notify(ALREADY_GONE);
+    // この記事のことは、いま尋ねた。続けて尋ねると、消えていても、その返事が届くまで見え続ける
+    const asked = hashKey(queryKey);
+    void client.invalidateQueries({ predicate: ({ queryHash }) => queryHash !== asked });
   }
 
   async function remove({ id, version }: ArticleDetail) {
@@ -93,32 +119,46 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
     try {
       await deleteArticle(id, version);
     } catch (error) {
-      if (!isNotFound(error as ApiError)) {
-        setSending(false);
-        void client.invalidateQueries(); // ほかの人が更新しているか、消えていることもある
-        if (dialog.current?.open) setFailure(error as ApiError);
-        else
-          notify("記事を削除できませんでした。", {
-            href: hrefWith(conditions, { article: id }),
-            name: "記事を開く",
-          });
-        return;
-      }
-      notice = "この記事は、すでに削除されています";
+      if (!isNotFound(error as ApiError)) return report(error as ApiError);
+      notice = ALREADY_GONE;
     }
 
     close();
     notify(notice);
     if (dialog.current) setDeleted(id);
     else forget(client, id);
+    returnToList(id);
+  }
+
+  /** 消せなかったことを、枠の中で伝える。枠が閉じていれば、お知らせで伝える。 */
+  function report(failure: ApiError) {
+    const unsure = isUnanswered(failure);
+    setSending(false);
+    if (dialog.current?.open) setFailure(failure);
+    else
+      notify(unsure ? `${failure.message}。` : "記事を削除できませんでした。", {
+        href: hrefWith(conditions, { article: article.id }),
+        name: "記事を開く",
+      });
+
+    if (!unsure)
+      void client.invalidateQueries(); // ほかの人が更新しているか、消していることもある
+    else if (!dialog.current?.open) void askAgain();
+  }
+
+  /** 消した記事を閉じて、一覧の続きを見せる。 */
+  function returnToList(id: number) {
+    const list = client.getQueryData(articlesQuery(conditions).queryKey);
+    const page = pageWithout(id, conditions.page, list);
     // 返事を待つ間に、ほかの画面へ移っていることがある
-    if (articleIn(window.location.pathname) === id) {
+    const { pathname, search } = window.location;
+    const opened = articleIn(pathname) === id;
+    if (opened || pathname + search === hrefWith(conditions, { article: undefined })) {
       // 履歴を足さずに置き換えて、「戻る」を押しても、消した記事を開かないようにする
-      window.history.replaceState(null, "", hrefWith(conditions, { article: undefined }));
-    } else {
-      // 選ばずに見ていた記事なら、押したボタンだけが消える。次に見える記事から続けられるようにする
-      dialog.current?.closest("article")?.focus({ preventScroll: true });
+      window.history.replaceState(null, "", hrefWith(conditions, { article: undefined, page }));
     }
+    // 選ばずに見ていた記事なら、押したボタンだけが消える。次に見える記事から続けられるようにする
+    if (!opened) dialog.current?.closest("article")?.focus({ preventScroll: true });
   }
 
   return (
@@ -128,7 +168,7 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
         onClick={open}
         className="min-h-control underline-offset-3 hover:underline"
       >
-        この記事を削除
+        {sending ? "削除しています…" : "この記事を削除"}
       </button>
       <dialog
         ref={dialog}
@@ -139,7 +179,9 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
         }}
         onClose={({ currentTarget }) => {
           // 閉じたことは、少し遅れて届く。それより先に開き直していれば、中身を残す
-          if (!currentTarget.open) ask(undefined);
+          if (currentTarget.open) return;
+          ask(undefined);
+          if (failure && !sending) review(failure);
         }}
         onClickCapture={() => {
           if (held) hold();
@@ -167,7 +209,7 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
                 </Button>
               )}
               {outdated ? (
-                <Button look="primary" onClick={review}>
+                <Button look="primary" onClick={close}>
                   最新の内容を確かめる
                 </Button>
               ) : (
@@ -181,6 +223,12 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
       </dialog>
     </>
   );
+}
+
+/** 消した後に見せるページを答える。今のページに、ほかの記事がなければ、その手前の、記事のあるページにする。 */
+function pageWithout(id: number, page: number, list: Articles | undefined): number {
+  if (!list || summariesOf(list).some((article) => article.id !== id)) return page;
+  return Math.max(1, Math.min(page - 1, lastPageOf({ ...list, total: list.total - 1 })));
 }
 
 /** 消した記事を、前に受け取ったものから見せないようにする。見えている一覧は、受け取り直す。 */

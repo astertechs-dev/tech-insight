@@ -1,6 +1,7 @@
-import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
+import { dehydrate } from "@tanstack/react-query";
 import { cookies } from "next/headers";
 import { Explorer } from "@/components/explorer";
+import { Prefetched } from "@/components/prefetched";
 import { prefetchExplorer } from "@/lib/api/prefetch";
 import { articlesQuery } from "@/lib/api/queries";
 import { isHome, parseConditions } from "@/lib/conditions";
@@ -16,9 +17,9 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
   else await prefetchExplorer(queryClient, conditions);
 
   return (
-    <HydrationBoundary state={dehydrate(queryClient)}>
+    <Prefetched state={dehydrate(queryClient)}>
       {/* 本文を表示する部品は渡さない。渡すと、本文のないはじめの画面でも、いつも読み込まれる */}
       <Explorer homeView={view} />
-    </HydrationBoundary>
+    </Prefetched>
   );
 }

@@ -1,5 +1,6 @@
 import { ExternalLink } from "lucide-react";
 import { useId, useRef, useState } from "react";
+import { positionAfter } from "@/lib/lines";
 import { Choice } from "../choice";
 import { SEGMENTS_CLASSES } from "../segments";
 import { Mistake, Required } from "./field";
@@ -32,8 +33,20 @@ export function BodyField({ value, onChange, error, side, onTurn }: BodyFieldPro
   const source = useRef<HTMLTextAreaElement>(null);
   /** 書いているところの行。書き始めるまでは、先頭 */
   const [line, setLine] = useState(1);
-  const locate = ({ value, selectionEnd }: HTMLTextAreaElement) =>
+  /** 最後にカーソルがあったところと、そのときの本文 */
+  const caret = useRef<{ text: string; position: number }>(undefined);
+  const locate = ({ value, selectionEnd }: HTMLTextAreaElement) => {
+    caret.current = { text: value, position: selectionEnd };
     setLine(lineAt(value, selectionEnd));
+  };
+
+  /** 離れている間に、ほかの人の変更と合わせて本文が変わると、カーソルは終わりへ動く。書いていたところに戻す。 */
+  function restore(field: HTMLTextAreaElement) {
+    if (!caret.current || caret.current.text === field.value) return;
+    const { text, position } = caret.current;
+    const moved = positionAfter(text, field.value, position);
+    field.setSelectionRange(moved, moved);
+  }
 
   return (
     <div className="@container rounded-card border border-line-field">
@@ -87,6 +100,7 @@ export function BodyField({ value, onChange, error, side, onTurn }: BodyFieldPro
             locate(currentTarget); // キーもマウスも使わずに書き換わると、onSelect は呼ばれない
           }}
           onSelect={({ currentTarget }) => locate(currentTarget)}
+          onFocus={({ currentTarget }) => restore(currentTarget)}
           spellCheck={false}
           className={`h-writing min-h-40 w-full resize-y px-4 py-3.5 font-mono text-field focus:inset-ring-2 focus:inset-ring-focus focus:outline-hidden aria-[invalid=true]:not-focus:inset-ring aria-[invalid=true]:not-focus:inset-ring-danger @3xl:block ${side === "source" ? "block" : "hidden"}`}
         />
