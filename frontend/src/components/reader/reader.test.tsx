@@ -363,9 +363,8 @@ describe("Reader", () => {
     const frame = screen.getByRole<HTMLDialogElement>("dialog");
     act(() => within(frame).getByRole("button", { name: "削除する" }).click());
     expect(await within(frame).findByRole("alert")).toHaveTextContent("分かりません");
-    await waitFor(() => expect(fetchArticle).toHaveBeenCalledTimes(3));
     await act(() => vi.advanceTimersByTimeAsync(100));
-    expect(frame).toBeInTheDocument();
+    expect(fetchArticle).toHaveBeenCalledTimes(2); // 先に尋ね直すと、読んでいる間に、枠がなくなることがある
 
     act(() => frame.close());
     expect(await screen.findByRole("alert")).toHaveTextContent("記事が見つかりません");

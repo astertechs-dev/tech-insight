@@ -183,6 +183,30 @@ test("選ばずに見ていた記事を消すと、次の記事と入れ替わ�
   await expect(reader(page)).toBeFocused();
 });
 
+test("選ばずに見ていた記事が、返事のないまま消えていたら、枠を閉じてから、消えていたと伝える", async ({
+  page,
+  post,
+}) => {
+  await post("返事のないまま消える記事", "消した本文");
+  await page.goto("/articles?sort=oldest");
+  await expect(reader(page)).toHaveAccessibleName("返事のないまま消える記事");
+  await page.route("**/api/v1/articles/*", async (route) => {
+    if (route.request().method() !== "DELETE") return route.continue();
+    await route.fetch(); // 記事は消えている
+    await route.abort();
+  });
+  await start(page).click();
+  await choice(page, "削除する").click();
+  await expect(dialog(page).getByRole("alert")).toContainText("削除できたか、分かりません");
+  await page.waitForLoadState("networkidle"); // 理由を読んでいる間に、枠が記事と一緒になくならない
+  await choice(page, "キャンセル").click();
+
+  await expect(notice(page)).toContainText("すでに削除されています");
+  await expect(link(page, "返事のないまま消える記事")).toHaveCount(0);
+  await expect(reader(page)).not.toHaveAccessibleName("返事のないまま消える記事");
+  await expect(reader(page)).toBeFocused();
+});
+
 test("一覧に 1 件だけの記事を、選ばずに見たまま消すと、一覧の見出しから続けられる", async ({
   page,
   post,

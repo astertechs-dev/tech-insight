@@ -29,6 +29,8 @@ import { useNotify } from "../notice-provider";
  */
 const HOLD = 700;
 
+const ALREADY_GONE = "この記事は、すでに削除されています";
+
 type DeleteArticleProps = {
   /** 画面に見えている記事 */
   article: ArticleDetail;
@@ -95,15 +97,20 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
       reader?.scrollIntoView();
     } else if (isUnanswered(failure)) {
       reader?.focus({ preventScroll: true }); // 記事がなければ、押したボタンもなくなる
-      askAgain();
+      void askAgain();
     }
   }
 
   /**
-   * 返事がなくても、消えていることがある。記事があるかを尋ね直し、なければ、前に受け取った内容も見せない。
+   * 返事がなくても、消えていることがある。記事があるかを尋ね直し、なければ、そう伝えて、前に受け取った内容も見せない。
    * この枠は記事と一緒になくなるので、閉じてから呼ぶ。
    */
-  const askAgain = () => void client.resetQueries({ queryKey: articleQuery(article.id).queryKey });
+  async function askAgain() {
+    const { queryKey } = articleQuery(article.id);
+    await client.resetQueries({ queryKey });
+    if (isNotFound(client.getQueryState(queryKey)?.error)) notify(ALREADY_GONE);
+    void client.invalidateQueries();
+  }
 
   async function remove({ id, version }: ArticleDetail) {
     let notice = "削除しました";
@@ -112,7 +119,7 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
       await deleteArticle(id, version);
     } catch (error) {
       if (!isNotFound(error as ApiError)) return report(error as ApiError);
-      notice = "この記事は、すでに削除されています";
+      notice = ALREADY_GONE;
     }
 
     close();
@@ -124,16 +131,18 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
 
   /** 消せなかったことを、枠の中で伝える。枠が閉じていれば、お知らせで伝える。 */
   function report(failure: ApiError) {
-    setSending(false);
-    void client.invalidateQueries(); // ほかの人が更新しているか、消えていることもある
-    if (dialog.current?.open) return setFailure(failure);
-
     const unsure = isUnanswered(failure);
-    if (unsure) askAgain();
-    notify(unsure ? `${failure.message}。` : "記事を削除できませんでした。", {
-      href: hrefWith(conditions, { article: article.id }),
-      name: "記事を開く",
-    });
+    setSending(false);
+    if (dialog.current?.open) setFailure(failure);
+    else
+      notify(unsure ? `${failure.message}。` : "記事を削除できませんでした。", {
+        href: hrefWith(conditions, { article: article.id }),
+        name: "記事を開く",
+      });
+
+    if (!unsure)
+      void client.invalidateQueries(); // ほかの人が更新しているか、消していることもある
+    else if (!dialog.current?.open) void askAgain();
   }
 
   /** 消した記事を閉じて、一覧の続きを見せる。 */
