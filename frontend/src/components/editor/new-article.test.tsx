@@ -1,5 +1,5 @@
 import { onlineManager } from "@tanstack/react-query";
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ArticleInput } from "@/lib/api/schema";
@@ -260,6 +260,13 @@ describe("NewArticle", () => {
     await user.type(author(), " Sato ");
     expect(isNew()).toBe(false);
     await user.type(author(), "shi");
+    expect(isNew()).toBe(true);
+
+    // 「さとう」を「佐藤」に変換している途中かもしれない
+    fireEvent.compositionStart(author());
+    fireEvent.change(author(), { target: { value: "さとう" } });
+    expect(isNew()).toBe(false);
+    fireEvent.compositionEnd(author());
     expect(isNew()).toBe(true);
   });
 
