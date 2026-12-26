@@ -156,3 +156,4 @@ PR を出すと、同じ検査が [CI](.github/workflows/ci.yml) でも動く。
   - [2. 「近い記事」の決め方](docs/adr/0002-near-articles.md)
   - [3. ベクトルの索引を作らない理由](docs/adr/0003-no-vector-index.md)
   - [4. API を機能ごとに分け、層を増やさない理由](docs/adr/0004-feature-layout.md)
+  - [5. 画面の移動を、自分で補う理由](docs/adr/0005-client-navigation.md)
