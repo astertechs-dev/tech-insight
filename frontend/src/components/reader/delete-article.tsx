@@ -1,6 +1,6 @@
 "use client";
 
-import { type QueryClient, useQueryClient } from "@tanstack/react-query";
+import { hashKey, type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { type ApiError, isConflict, isNotFound, isUnanswered } from "@/lib/api/error";
@@ -90,13 +90,12 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
 
   /** 断られてから枠を閉じたら、今の記事を見せる。 */
   function review(failure: ApiError) {
-    const reader = dialog.current?.closest("article");
     if (isConflict(failure)) {
       // 最新の内容は、断られたときに受け取り直している
+      const reader = dialog.current?.closest("article");
       reader?.focus({ preventScroll: true });
       reader?.scrollIntoView();
     } else if (isUnanswered(failure)) {
-      reader?.focus({ preventScroll: true }); // 記事がなければ、押したボタンもなくなる
       void askAgain();
     }
   }
@@ -109,7 +108,9 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
     const { queryKey } = articleQuery(article.id);
     await client.resetQueries({ queryKey });
     if (isNotFound(client.getQueryState(queryKey)?.error)) notify(ALREADY_GONE);
-    void client.invalidateQueries();
+    // この記事のことは、いま尋ねた。続けて尋ねると、消えていても、その返事が届くまで見え続ける
+    const asked = hashKey(queryKey);
+    void client.invalidateQueries({ predicate: ({ queryHash }) => queryHash !== asked });
   }
 
   async function remove({ id, version }: ArticleDetail) {

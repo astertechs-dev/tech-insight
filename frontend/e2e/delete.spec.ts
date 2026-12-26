@@ -204,6 +204,26 @@ test("書きかけのある記事を消してから戻ると、書いたもの�
   await expect(body).toHaveValue("書き足した本文");
 });
 
+test("削除の返事が届かず、記事が残っていれば、枠を閉じても、押したボタンから続けられる", async ({
+  page,
+  post,
+}) => {
+  const path = await post("返事のないまま残る記事", "残る本文");
+  await page.goto(path);
+  await read(page, "残る本文");
+  await page.route(`**/api/v1${path}?*`, (route) => route.abort());
+  await start(page).click();
+  await choice(page, "削除する").click();
+  await expect(dialog(page).getByRole("alert")).toContainText("削除できたか、分かりません");
+  const asked = page.waitForResponse(`**/api/v1${path}`);
+  await choice(page, "キャンセル").click();
+
+  await (await asked).finished();
+  await page.waitForLoadState("networkidle");
+  await expect(start(page)).toBeFocused();
+  await read(page, "残る本文");
+});
+
 test("選ばずに見ていた記事が、返事のないまま消えていたら、枠を閉じてから、消えていたと伝える", async ({
   page,
   post,
