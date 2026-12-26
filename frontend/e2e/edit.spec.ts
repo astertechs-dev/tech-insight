@@ -325,6 +325,8 @@ test("狭い画面でも、横にはみ出さずに、編集して、両方の�
 
   await expect(panel(page)).toBeFocused();
   await expect(panel(page).getByRole("heading", { level: 2 })).toBeInViewport({ ratio: 1 });
+  const phrase = panel(page).getByText("違うところがあります", { exact: true });
+  expect(await phrase.evaluate((text) => text.getClientRects().length)).toBe(1); // 途中で折り返さない
   const theirs = panel(page).getByRole("group", { name: "今の記事" });
   const mine = panel(page).getByRole("group", { name: "あなたの変更" });
   expect(await top(theirs)).toBeLessThan(await top(mine)); // 上下に並ぶ

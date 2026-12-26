@@ -2,7 +2,7 @@ import { CircleAlert, CircleCheck } from "lucide-react";
 import { type ReactNode, useId, useLayoutEffect, useRef } from "react";
 
 type StoppedProps = {
-  title: string;
+  title: ReactNode;
   /** このままだとどうなるかと、次にできること */
   text: ReactNode;
   /** 決めてもらうことが、もう残っていないか */
