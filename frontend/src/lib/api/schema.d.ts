@@ -229,9 +229,9 @@ export interface components {
             /**
              * Published At
              * Format: date-time
-             * @description タイムゾーンがなければ、日本時間とみなす
+             * @description 省くと、投稿したときになる。タイムゾーンがなければ、日本時間とみなす
              */
-            published_at: string;
+            published_at?: string;
         };
         /** ArticlePage */
         ArticlePage: {

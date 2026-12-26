@@ -51,7 +51,8 @@ def create_article(
     session: Session, embedder: Embedder, given: ArticleInput, key: UUID | None = None
 ) -> ArticleDetail:
     """記事を作る。`key` も内容も同じ投稿は、送り直されたものとみなし、前に作った記事を返す。"""
-    post_key = key and uuid5(key, given.model_dump_json())
+    # 省かれた項目は、送り直すたびに値が変わることがあるので、比べない
+    post_key = key and uuid5(key, given.model_dump_json(exclude_unset=True))
     article = Article(post_key=post_key)
     _fill(session, article, given)
     session.add(article)

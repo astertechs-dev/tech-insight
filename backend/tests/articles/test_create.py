@@ -49,6 +49,17 @@ def test_returns_the_stored_article_and_its_url(client: TestClient) -> None:
     assert datetime.fromisoformat(article["created_at"]) >= started
 
 
+def test_published_at_is_when_the_article_was_posted_unless_given(client: TestClient) -> None:
+    given = {field: value for field, value in GIVEN.items() if field != "published_at"}
+    started = datetime.now(UTC)
+
+    article = client.post(ARTICLES, json=given, headers=KEY).json()
+
+    assert started <= datetime.fromisoformat(article["published_at"]) <= datetime.now(UTC)
+    # 後で送り直しても、日時の違う記事にはならない
+    assert client.post(ARTICLES, json=given, headers=KEY).json() == article
+
+
 def test_every_mistake_is_explained(client: TestClient) -> None:
     given = {"title": "あ" * 201, "content": " \n", "author": "\0", "published_at": "昨日"}
 

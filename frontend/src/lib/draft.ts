@@ -290,7 +290,8 @@ export function newPost(): Post {
 }
 
 /** 公開した記事を、欄に入れる形にする。 */
-export function draftOf({ title, content, author, category, published_at }: ArticleInput): Draft {
+export function draftOf(article: Required<ArticleInput>): Draft {
+  const { title, content, author, category, published_at } = article;
   return {
     title,
     content: content.replace(/\r\n?/g, "\n"), // 欄に入れると、ブラウザーが改行をこの形にそろえる

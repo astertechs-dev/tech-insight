@@ -1090,7 +1090,7 @@
             "type": "string",
             "format": "date-time",
             "title": "Published At",
-            "description": "タイムゾーンがなければ、日本時間とみなす"
+            "description": "省くと、投稿したときになる。タイムゾーンがなければ、日本時間とみなす"
           }
         },
         "additionalProperties": false,
@@ -1099,8 +1099,7 @@
           "title",
           "content",
           "author",
-          "category",
-          "published_at"
+          "category"
         ],
         "title": "ArticleInput",
         "description": "投稿する内容。"
