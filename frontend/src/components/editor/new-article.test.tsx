@@ -212,11 +212,14 @@ describe("NewArticle", () => {
 
   it("ネットワークにつながっていなくても、待ち続けずに、送れなかったことを伝える", async () => {
     onlineManager.setOnline(false);
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
     post.mockRejectedValue(new TypeError("Failed to fetch"));
     const { user } = open(WRITTEN);
     await user.click(publish());
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("公開できたか、分かりません");
+    const reason = await screen.findByRole("alert");
+    expect(reason).toHaveTextContent("公開できたか、分かりません");
+    expect(reason).toHaveTextContent("ネットワークにつながっていません。");
     expect(body()).toHaveValue("本文");
   });
 

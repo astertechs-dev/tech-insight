@@ -1,5 +1,5 @@
 import { callApi } from "./client";
-import { ApiError, isUnanswered, NO_ANSWER, type Reason } from "./error";
+import { ApiError, isUnanswered } from "./error";
 import type { ArticleInput, ArticleUpdate } from "./schema";
 
 /** 記事を公開し、番号の付いた記事を受け取る。 */
@@ -9,7 +9,7 @@ export function postArticle(input: ArticleInput) {
     callApi((api) => api.POST("/api/v1/articles", { body: input })),
     {
       title: "公開できたか、分かりません",
-      detail: "API から返事がありません。一覧に見当たらなければ、もう一度公開してください。",
+      next: "一覧に見当たらなければ、もう一度公開してください。",
     },
   );
 }
@@ -35,16 +35,18 @@ export function deleteArticle(id: number, version: number) {
     ),
     {
       title: "削除できたか、分かりません",
-      detail: "API から返事がありません。少し待ってから、もう一度試してください。",
+      next: "少し待ってから、もう一度試してください。",
     },
   );
 }
 
-/** 返事がなくても、API に届いていることがある。そのときは、うまくいかなかったとは言わずに、`unsure` を伝える。 */
-async function orUnsure<T>(answer: Promise<T>, unsure: Pick<Reason, "title" | "detail">) {
+/** 返事がなくても、API に届いていることがある。そのときは、うまくいかなかったとは言わずに、返事がない理由と、次にすることを伝える。 */
+async function orUnsure<T>(answer: Promise<T>, { title, next }: { title: string; next: string }) {
   try {
     return await answer;
   } catch (error) {
-    throw isUnanswered(error as ApiError) ? new ApiError({ ...NO_ANSWER, ...unsure }) : error;
+    if (!isUnanswered(error as ApiError)) throw error;
+    const { reason } = error as ApiError;
+    throw new ApiError({ ...reason, title, detail: `${reason.title}。${next}` });
   }
 }
