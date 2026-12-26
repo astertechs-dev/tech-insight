@@ -45,7 +45,11 @@ function reopen() {
   reload();
 }
 
-/** 開き直した画面か。`useInPlace` が文書の印を付けるまでの間に、確かめる */
+/**
+ * 開き直した画面か。`useInPlace` が文書の印を付けるまでの間に、確かめる。
+ *
+ * 初めて開いた画面と、Next.js のリンクで開いた画面でも `true` になる。どちらにも、離れたときの位置は残っていない。
+ */
 export const isReopened = () => window.history.state?.opened === undefined;
 
 /**
