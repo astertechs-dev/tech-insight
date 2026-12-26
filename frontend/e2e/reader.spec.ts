@@ -1,4 +1,4 @@
-import { expect } from "@playwright/test";
+import { expect, type Locator } from "@playwright/test";
 import { expectAccessible } from "./accessibility";
 import {
   back,
@@ -259,12 +259,15 @@ test("キーボードだけで、一覧を飛ばして記事へ移り、次の�
 
 test.describe("横に並べられない画面", () => {
   test.use({ viewport: { width: 390, height: 844 } });
+  const color = (row: Locator) =>
+    row.evaluate((link) => getComputedStyle(link.closest("li")!, "::before").backgroundColor);
 
   test("記事を開いている間は一覧を隠し、戻ると元の行に戻る", async ({ page }) => {
     await page.goto("/articles");
     await expect(reader(page)).toBeHidden(); // 選ぶまでは、一覧だけを見せる
-    const row = rows(page).nth(11);
-    await row.scrollIntoViewIfNeeded();
+    expect(await color(rows(page).first())).toBe(await color(rows(page).nth(1)));
+    const row = rows(page).nth(5);
+    await row.evaluate((link) => link.scrollIntoView()); // 行の上の端は、画面からはみ出す
     const [name, height] = [await row.textContent(), await top(row)];
     await row.click();
 
@@ -278,11 +281,11 @@ test.describe("横に並べられない画面", () => {
 
     await row.click();
     await link(page, "次の記事").click();
-    await expect(reader(page).getByText("13 / 1,000")).toBeVisible();
+    await expect(reader(page).getByText("7 / 1,000")).toBeVisible();
 
     await link(page, "一覧に戻る").click();
-    await expect(rows(page).nth(12)).toBeFocused();
-    await expect(rows(page).nth(12)).toBeInViewport({ ratio: 1 });
+    await expect(rows(page).nth(6)).toBeFocused();
+    await expect(rows(page).nth(6)).toBeInViewport({ ratio: 1 });
   });
 
   test("質問した答えでは、いちばん近い記事を、一覧より先に見せる", async ({ page }) => {

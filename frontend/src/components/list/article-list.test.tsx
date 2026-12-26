@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { articlesQuery } from "@/lib/api/queries";
 import type { ArticleFacets, ArticlePage, ArticleSummary } from "@/lib/api/schema";
@@ -7,6 +7,7 @@ import { deferred } from "@/test/deferred";
 import { renderInApp } from "@/test/render";
 import { keywordResults, semanticResults } from "@/test/search-results";
 import { useAnswer } from "../answer";
+import { PATIENCE_MS } from "../waiting";
 import { ArticleList } from "./article-list";
 import { ListHead } from "./list-head";
 
@@ -105,6 +106,30 @@ describe("一覧の見出しと、並んだ記事", () => {
     expect(status).toHaveTextContent("1,000 件のうち、古い順に 1〜1 件目");
   });
 
+  it("次のものを長く待つときは、一覧か、質問の答えかに合わせて、待っていることを伝える", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const oldest = deferred<Response>();
+    fetchList
+      .mockResolvedValueOnce(answer({ items: [article(1000)], total: 1000 }))
+      .mockReturnValueOnce(oldest.promise);
+    search.mockReturnValueOnce(deferred<Response>().promise);
+    const { move } = renderList();
+    await screen.findByText("記事 1000");
+
+    move({ ...firstPage, sort: "oldest" });
+    await act(() => vi.advanceTimersByTimeAsync(PATIENCE_MS));
+    const waiting = screen.getByText("記事を読み込んでいます…");
+    expect(waiting).toBeVisible();
+
+    oldest.resolve(answer({ items: [article(1)], total: 1000 }));
+    await screen.findByText("記事 1");
+    expect(waiting).not.toBeInTheDocument();
+
+    move(asked);
+    await act(() => vi.advanceTimersByTimeAsync(PATIENCE_MS));
+    expect(screen.getByText("探しています…")).toBeVisible();
+  });
+
   it("件数が同じものを選び直しても、選んだ一覧が届いたことを読み上げで伝える", async () => {
     const next = deferred<Response>();
     const page = { items: [article(1)], total: 1 };
@@ -158,6 +183,20 @@ describe("一覧の見出しと、並んだ記事", () => {
       "href",
       "/articles?sort=oldest",
     );
+  });
+
+  it("絞り込みを外した一覧を待つ間も、押したリンクを残す", async () => {
+    const all = deferred<Response>();
+    fetchList.mockResolvedValueOnce(answer({})).mockReturnValueOnce(all.promise);
+    const { move } = renderList({ ...firstPage, author: "だれか" });
+    const wayOut = await screen.findByRole("link", { name: "絞り込みをすべて外す" });
+
+    move(firstPage);
+    expect(wayOut).toBeVisible();
+
+    all.resolve(answer({ items: [article(1)], total: 1 }));
+    expect(await screen.findByText("記事 1")).toBeVisible();
+    expect(wayOut).not.toBeInTheDocument();
   });
 
   it("記事を開いている間は、画面の見出しを記事に譲り、開いている行に印を付ける", async () => {

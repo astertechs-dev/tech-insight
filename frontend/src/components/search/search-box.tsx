@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowUp } from "lucide-react";
-import { type FormEvent, useRef, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { askHref, type Conditions, parseConditions, QUESTION_MAX_LENGTH } from "@/lib/conditions";
 import { BUTTON_CLASSES, LOOK_CLASSES } from "../button";
 import { useSwitchTo } from "../switch-link";
@@ -12,32 +12,53 @@ const PLACEHOLDERS = {
   keyword: "記事に含まれる語を書く",
 };
 
-type SearchBoxProps = {
+export type SearchBoxProps = {
   conditions: Conditions;
   /** 一覧の下に留める、1 行の形にするか */
   compact?: boolean;
+  /** キーワードで探して、見つからなかった文。語に直せるように、欄に入れておく */
+  missed?: string;
   /** 質問したあとに呼ぶ */
   onAsk: () => void;
 };
 
 /** 探したいことを書く欄。JavaScript が動く前でも、普通のフォームとして送れる。 */
-export function SearchBox({ conditions, compact, onAsk }: SearchBoxProps) {
+export function SearchBox({ conditions, compact, missed, onAsk }: SearchBoxProps) {
   const switchTo = useSwitchTo();
   const form = useRef<HTMLFormElement>(null);
+  const input = useRef<HTMLInputElement>(null);
   /** 書ける長さに達したか */
   const [full, setFull] = useState(false);
   const { q, mode, category, author, year } = conditions;
 
+  // 見つからなかった文を入れておき、直さないままほかの答えに移ったら、空に戻す
+  useEffect(() => {
+    const field = input.current!;
+    // 次の質問を書き始めているか、書こうとしていたら、触らない
+    if (!missed || field.value || field === document.activeElement) return;
+    fill(field, missed);
+    return () => {
+      if (field.value.trim() === missed) fill(field, "");
+    };
+  }, [missed]);
+
+  // 画面を離れた後の片付けでも呼ぶ。そのときは、もう `input` からは欄をたどれないので、受け取る
+  function fill(field: HTMLInputElement, text: string) {
+    field.value = text;
+    setFull(text.length >= QUESTION_MAX_LENGTH);
+  }
+
   function submit(event: FormEvent) {
     event.preventDefault();
-    const field = form.current!.querySelector<HTMLInputElement>("[name=q]")!;
+    const field = input.current!;
     // 送ったときに URL に入る名前と、同じ名前で読める
     const fields = Object.fromEntries(new FormData(form.current!));
     const { q, mode } = parseConditions(fields as Record<string, string>);
     if (!q) return field.focus({ preventScroll: true });
-    // 続けて、次の質問を書けるようにする。はじめの画面では、答えが届くまで、質問を見せておく
-    if (compact) field.value = "";
-    setFull(false);
+    // 続けて、次の質問を書けるようにする。はじめの画面では、答えが届くまで、質問を見せておく。
+    // 見つからなかった文を直さずに送ったときも、まだ直せるように残す
+    if (!compact) setFull(false);
+    else if (q !== missed) fill(field, "");
     switchTo(askHref(conditions, { q, mode, page: 1 }));
     onAsk();
   }
@@ -67,6 +88,7 @@ export function SearchBox({ conditions, compact, onAsk }: SearchBoxProps) {
       className={`relative rounded-card bg-popover ${compact ? "flex flex-wrap items-center gap-x-2.5 py-1.25 pr-1.25 pl-4" : "grid grid-cols-1 gap-3 pt-3.5 pr-3.5 pb-3 pl-5 shadow-box"}`}
     >
       <input
+        ref={input}
         type="search"
         name="q"
         maxLength={QUESTION_MAX_LENGTH}

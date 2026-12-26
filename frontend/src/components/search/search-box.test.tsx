@@ -3,35 +3,36 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { articleIn, parseConditions } from "@/lib/conditions";
 import { renderInApp } from "@/test/render";
-import { SearchBox } from "./search-box";
+import { SearchBox, type SearchBoxProps } from "./search-box";
 
 afterEach(() => window.history.replaceState(null, "", "/"));
 
 const input = () => screen.getByRole("searchbox", { name: "解決したいこと" });
 const mode = (name: "意味で探す" | "キーワード") => screen.getByRole("radio", { name });
 
-function renderBox(url: string, { compact = false } = {}) {
+function renderBox(url: string, { compact = false, missed }: Partial<SearchBoxProps> = {}) {
   const onAsk = vi.fn<() => void>();
-  const box = () => {
+  const box = (missed?: string) => {
     const { pathname, search } = window.location;
     const conditions = parseConditions(Object.fromEntries(new URLSearchParams(search)));
     return (
       <SearchBox
         conditions={{ ...conditions, article: articleIn(pathname) }}
         compact={compact}
+        missed={missed}
         onAsk={onAsk}
       />
     );
   };
   window.history.replaceState(null, "", url);
-  const { rerender } = renderInApp(box());
+  const { rerender, unmount } = renderInApp(box(missed));
 
   /** URL を変えて、実際の画面と同じように描き直す。 */
-  function open(url: string) {
+  function open(url: string, missed?: string) {
     window.history.pushState(null, "", url);
-    rerender(box());
+    rerender(box(missed));
   }
-  return { onAsk, open };
+  return { onAsk, open, unmount };
 }
 
 const place = () => decodeURIComponent(window.location.pathname + window.location.search);
@@ -118,6 +119,80 @@ describe("SearchBox", () => {
         expect(input()).toHaveValue("");
       },
     );
+
+    describe("キーワードで見つからなかったとき", () => {
+      const missed = "サービスを止めたくない";
+      const url = `/?q=${missed}&mode=keyword`;
+
+      it("書いた文を、語に直して送れるように、欄に入れておく", async () => {
+        renderBox(url, { compact: true, missed });
+        expect(input()).toHaveValue(missed);
+
+        await userEvent.type(input(), "{Enter}");
+        expect(input()).toHaveValue(missed); // 直さずに送っても、同じ答えになるので、まだ直せる
+
+        await userEvent.clear(input());
+        await userEvent.type(input(), "サービス 停止{Enter}");
+        expect(place()).toBe("/?q=サービス+停止&mode=keyword");
+        expect(input()).toHaveValue("");
+      });
+
+      it("ほかの答えに移ったら、続けて尋ねられるように、空に戻す", () => {
+        const { open } = renderBox(url, { compact: true, missed });
+
+        open(`/?q=${missed}`);
+
+        expect(input()).toHaveValue("");
+      });
+
+      it("ほかの画面へ移るときも、片付けで失敗しない", () => {
+        const { unmount } = renderBox(url, { compact: true, missed });
+        expect(input()).toHaveValue(missed);
+
+        expect(unmount).not.toThrow();
+      });
+
+      it("次の質問を書き始めていたら、消さない", async () => {
+        const { open } = renderBox("/", { compact: true });
+        await userEvent.type(input(), "Redis");
+
+        open(url, missed);
+        open(`/?q=${missed}`);
+
+        expect(input()).toHaveValue("Redis");
+      });
+
+      it("次の質問を書こうと、欄を押してあれば、何も入れない", async () => {
+        const { open } = renderBox("/", { compact: true });
+        await userEvent.click(input());
+
+        open(url, missed);
+        await userEvent.keyboard("Redis");
+
+        expect(input()).toHaveValue("Redis");
+      });
+
+      it("空白を足しただけで、ほかの答えに移っても、空に戻す", async () => {
+        const { open } = renderBox(url, { compact: true, missed });
+
+        await userEvent.type(input(), "  {Enter}");
+        open(`/?q=${missed}`);
+
+        expect(input()).toHaveValue("");
+      });
+
+      it("書ける長さいっぱいの文なら、空白も足せないので、これ以上は入らないことを伝える", async () => {
+        const long = "あ".repeat(200);
+        const { open } = renderBox(`/?q=${long}&mode=keyword`, { compact: true, missed: long });
+        expect(screen.getByText("200 文字まで書けます。続きは入りません。")).toBeVisible();
+        await userEvent.type(input(), "{Enter}"); // 直さずに送っても、同じ答えになる
+        expect(screen.getByText("200 文字まで書けます。続きは入りません。")).toBeVisible();
+
+        open(`/?q=${long}`);
+
+        expect(screen.queryByText(/文字まで書けます/)).not.toBeInTheDocument();
+      });
+    });
 
     it("質問したあとは、続けて尋ねられることを伝える", () => {
       renderBox("/?q=検索が遅い", { compact: true });

@@ -69,11 +69,13 @@ test("狭い画面で文字を 2 倍に拡大しても、本文の一致した�
 test("見つからなければ、同じ言葉のまま、意味で探せる", async ({ page }) => {
   await page.goto(pathTo({ q: "データベース", mode: "keyword" }));
   await expect(answer(page)).toHaveText("この語を含む記事はありません");
+  await expect(box(page)).toHaveValue("データベース"); // ほかの語に直して、探し直せる
 
   await link(page, "意味で探す").click();
 
   await expect(page).toHaveURL(pathTo({ q: "データベース" }));
   await expect(near(page)).toBeVisible();
+  await expect(box(page)).toHaveValue("");
   await expect(method(page, "意味")).toHaveAttribute("aria-current", "true");
 });
 

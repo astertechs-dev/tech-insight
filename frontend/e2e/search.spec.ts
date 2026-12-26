@@ -167,9 +167,22 @@ test("近い記事がなければ、質問の例か、キーワードで探し�
   await expect(near(page)).toBeVisible();
 
   await page.goBack();
+  const answer = deferred<void>();
+  await page.route("**/api/v1/search/keyword?*", async (route) => {
+    await answer.promise;
+    await route.continue();
+  });
   await link(page, "キーワードで探す").click();
   await expect(page).toHaveURL(pathTo({ q: DINNER, mode: "keyword" }));
+  // 届くまでは、見えている答えに合わせておく
+  await expect(page.getByText("探しています…")).toBeVisible();
+  await expect(page.getByRole("list", { name: "質問の例" })).toBeVisible();
+
+  answer.resolve();
   await expect(page.getByRole("heading", { name: "この語を含む記事はありません" })).toBeVisible();
+  await expect(page.getByRole("list", { name: "キーワードの例" })).toBeVisible();
+  // 押したリンクはなくなるので、答えから続けて操作できるようにする
+  await expect(page.getByRole("group", { name: "結果と絞り込み" })).toBeFocused();
 });
 
 test("質問を残したまま、絞り込みと解除ができる", async ({ page }) => {
@@ -295,6 +308,15 @@ test.describe("JavaScript が届くのが遅いとき", () => {
     await box(page).fill("Redis");
     await box(page).press("Enter");
     await expect(page).toHaveURL(pathTo({ q: "Redis", mode: "keyword" }));
+  });
+
+  test("送ってあった一覧は、動き出しても、開いている記事の行に戻さない", async ({ page }) => {
+    const last = rows(page).last();
+    await actBeforeScripts(page, "/articles/940", () => last.scrollIntoViewIfNeeded());
+
+    await untilAlive(last);
+    await page.waitForLoadState("networkidle"); // 戻すとしたら、動き出した直後
+    await expect(last).toBeInViewport();
   });
 });
 
