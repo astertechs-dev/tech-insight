@@ -28,10 +28,9 @@ export function useDraft(name: string) {
 function createDrafts(client: QueryClient) {
   const stores = new Map<string, DraftStore>();
   return (name: string) => {
-    // ほかのタブで保存していれば、受け取ってある記事は古い。そのままだと、保存する前に戻って見える
     const { queryKey } = articleQuery(Number(name));
-    const refresh = () => void client.invalidateQueries({ queryKey });
-    const store = stores.get(name) ?? new DraftStore(name, refresh);
+    const store =
+      stores.get(name) ?? new DraftStore(name, () => client.invalidateQueries({ queryKey }));
     stores.set(name, store);
     return store;
   };
