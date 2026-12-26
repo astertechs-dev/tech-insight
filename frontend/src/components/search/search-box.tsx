@@ -115,7 +115,7 @@ export function SearchBox({ conditions, compact, missed, onAsk }: SearchBoxProps
           {button}
         </>
       ) : (
-        <div className="-ml-1.5 flex items-center justify-between gap-3">
+        <div className="-ml-2 flex items-center justify-between gap-3">
           <ModeSwitch mode={mode} onChoose={choose} />
           {button}
         </div>

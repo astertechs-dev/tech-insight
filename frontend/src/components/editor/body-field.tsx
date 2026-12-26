@@ -77,7 +77,7 @@ export function BodyField({ value, onChange, error, side, onTurn }: BodyFieldPro
           </fieldset>
           <Toolbar
             source={source}
-            className={`-ml-2 flex-wrap @3xl:ml-0 @3xl:flex ${side === "source" ? "flex" : "hidden"}`}
+            className={`flex-wrap @max-3xl:-ml-2 @3xl:flex @max-3xl:pointer-coarse:-ml-3 ${side === "source" ? "flex" : "hidden"}`}
           />
         </div>
         <p
