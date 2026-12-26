@@ -43,6 +43,22 @@ describe("Verdict", () => {
     expect(screen.getByRole("heading")).toHaveTextContent("近い記事が 4 件あります");
   });
 
+  it("近さを表す点が並んでいるときだけ、点の見方を伝える", () => {
+    const how = () => screen.queryByText("点が右ほど、質問に近い記事です。");
+    renderVerdict({ titles: ["近い記事"] });
+    expect(how()).toBeVisible();
+    expect(how()).toHaveAttribute("aria-hidden", "true"); // 近さは、行ごとに読み上げている
+
+    cleanup();
+    renderVerdict({ titles: ["遠い記事"], near: { count: 0, threshold: null } });
+    expect(how()).not.toBeInTheDocument();
+
+    // 近い記事が並び終えた後のページ
+    cleanup();
+    renderVerdict({ titles: ["遠い記事"], near: { count: 20, threshold: 0.4 }, page: 2 });
+    expect(how()).not.toBeInTheDocument();
+  });
+
   it("近いと言い切れなければ、「やや近い」と伝えて、ほかの探し方を案内する", () => {
     renderVerdict({ titles: ["やや近い記事"], near: { count: 12, strong: false } });
 
