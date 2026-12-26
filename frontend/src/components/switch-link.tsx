@@ -25,7 +25,9 @@ export function useSwitchTo() {
     const list = document.getElementById(LIST_ID);
     if (new URL(href, window.location.href).href === window.location.href) {
       void client.refetchQueries({ type: "active" });
-      if (list && !chosen) list.scrollTop = 0; // 開いている記事の行を押しただけなら、動かさない
+      // 開いている記事の行を押しただけなら、動かさない。次の一覧を待つ間は、まだ前の一覧が見えている
+      const waiting = list?.querySelector('[aria-busy="true"]');
+      if (list && !chosen && !waiting) list.scrollTop = 0;
     } else {
       // 左右に並べていなければ、一覧の中は送れないので、位置は残さない
       const scrolls = list && list.scrollHeight > list.clientHeight;

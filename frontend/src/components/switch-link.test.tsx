@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { fireEvent, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderInApp } from "@/test/render";
-import { chosenLink, SwitchLink } from "./switch-link";
+import { chosenLink, LIST_ID, SwitchLink } from "./switch-link";
 
 const receive = vi.fn(() => Promise.resolve("受け取ったもの"));
 
@@ -54,6 +54,23 @@ describe("SwitchLink", () => {
     expect(window.history.length).toBe(before);
     expect(receive).toHaveBeenCalledTimes(2);
     expect(onClick).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["一覧を始めから見せる", "もう届いていれば", false, 0],
+    ["まだ見えている前の一覧は動かさない", "次の一覧を待っている間なら", true, 900],
+  ])("今と同じ URL を押すと、%s（%s）", (_, _when, waiting, top) => {
+    window.history.replaceState(null, "", "/?page=2");
+    renderInApp(
+      <div id={LIST_ID}>
+        <div aria-busy={waiting} />
+        <SwitchLink href="/?page=2">次へ</SwitchLink>
+      </div>,
+    );
+    const list = document.getElementById(LIST_ID)!;
+    list.scrollTop = 900;
+    fireEvent.click(screen.getByRole("link", { name: "次へ" }));
+    expect(list.scrollTop).toBe(top);
   });
 
   it.each(["ctrlKey", "metaKey", "shiftKey", "altKey"])(
