@@ -338,7 +338,7 @@ test("キーボードだけで、記事から編集の画面へ移り、保存�
   await expect(heading(page)).toHaveText("題名の続き");
 });
 
-for (const id of ["999999999", "abc"]) {
+for (const id of ["999999999", "abc", "%ff"]) {
   test(`記事のない URL（/articles/${id}/edit）を開くと、404 で伝える`, async ({ page }) => {
     const response = await page.goto(`/articles/${id}/edit`);
 

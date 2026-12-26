@@ -251,4 +251,5 @@ flowchart LR
 | `frontend/src/app/`        | URL ごとの画面                                                                                                               |
 | `frontend/src/components/` | 画面を組み立てる部品。一覧（`list/`）、検索（`search/`）、記事（`reader/`）、書く画面（`editor/`）のように、役割ごとに分ける |
 | `frontend/src/lib/`        | 画面の部品に依存しない処理                                                                                                   |
+| `frontend/src/proxy.ts`    | 文字に戻せない URL を、画面を作る前に見つけて、404 で答える                                                                  |
 | `frontend/e2e/`            | 実際のブラウザーで行うテスト                                                                                                 |
