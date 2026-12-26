@@ -82,6 +82,7 @@ export function Explorer({ Markdown, homeView = "cards" }: ExplorerProps) {
       article={article}
       shown={shown}
       listKey={listKey}
+      waiting={outdated}
       head={
         <ListHead
           articles={data}

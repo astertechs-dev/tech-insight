@@ -21,6 +21,8 @@ type SplitProps = {
   shown: number | undefined;
   /** 並んでいる一覧の条件。変わったら、一覧を始めから見せる。「戻る」で変わったら、離れたときのところを見せる */
   listKey: string;
+  /** 次の一覧が届くのを待っているか */
+  waiting: boolean;
   /** 一覧の見出し */
   head: ReactNode;
   /** 一覧 */
@@ -73,7 +75,7 @@ export class Split extends Component<SplitProps> {
   }
 
   componentDidUpdate(before: SplitProps, _: unknown, height: number | null) {
-    const { article, shown, listKey } = this.props;
+    const { article, shown, listKey, waiting } = this.props;
     if (shown !== before.shown) this.pane.current!.scrollTop = 0;
     if (listKey === before.listKey && article === before.article) return;
 
@@ -84,6 +86,7 @@ export class Split extends Component<SplitProps> {
     if (article !== before.article) {
       if (article !== undefined) this.open(article, height);
       else if (!this.restarting) this.close(before.article!, height);
+      else if (!waiting) this.list.current!.scrollTop = 0; // 同じ質問をし直した。一覧は入れ替わらない
       this.restarting = false;
     }
 
@@ -150,7 +153,7 @@ export class Split extends Component<SplitProps> {
     list.scrollTop += row.top - frame.top - (frame.height - row.height) / 2;
   }
 
-  /** 質問した答えや、選んだ一覧を、始めから見せる。左右に並べた一覧は、次のものが届いたときに、始めに戻す。 */
+  /** 質問した答えや、選んだ一覧を、始めから見せる。左右に並べた一覧は、見せるものが決まったときに、始めに戻す。 */
   start() {
     this.restarting = this.props.article !== undefined;
     this.head.current!.focus({ preventScroll: true });
