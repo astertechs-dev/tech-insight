@@ -290,12 +290,29 @@ describe("NewArticle", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("そのまま、もう一度公開してください。");
   });
 
+  const LOOK_FIRST = /書き直す前の内容で、もう公開できているかもしれません。一覧を確かめて/;
   it.each([
-    ["断られて", () => refuse({ title: "だめです" })],
-    ["返事がなくて", () => Promise.reject(new TypeError("Failed to fetch"))],
+    [
+      "間違いがあって",
+      () => refuse({ title: "だめです" }),
+      "前に公開したときの返事を、受け取れていません。",
+      /そのまま、もう一度公開してください。/, // 間違いのあったものは、公開されていない
+    ],
+    [
+      "返事がなくて",
+      () => Promise.reject(new TypeError("Failed to fetch")),
+      "API から返事がありません。",
+      LOOK_FIRST,
+    ],
+    [
+      "データベースが応答しなくて",
+      unavailable,
+      "データベースが応答しません少し待ってください",
+      LOOK_FIRST,
+    ],
   ])(
-    "書き直したものが%sも、書き直す前の内容で公開できているかもしれない。書き戻せば、同じものとして送り直す",
-    async (_, answer) => {
+    "書き直したものが%s公開できなければ、理由と、書き直す前の内容で公開できているかもしれないことを伝える",
+    async (_, answer, why, afterwards) => {
       post.mockRejectedValueOnce(new TypeError("Failed to fetch")).mockImplementationOnce(answer);
       const { user } = open(WRITTEN);
       await user.click(publish());
@@ -305,9 +322,12 @@ describe("NewArticle", () => {
       await user.click(publish());
       await waitFor(() => expect(keys).toHaveLength(2));
       await waitFor(() => expect(title()).toBeEnabled());
-      expect(screen.getByRole("alert")).toHaveTextContent(/書き直す前の内容で.*一覧を確かめて/);
+      expect(screen.getByRole("alert")).toHaveTextContent(why);
+      expect(screen.getByRole("alert")).toHaveTextContent(LOOK_FIRST);
 
+      // 書き戻せば、同じものとして送り直す
       await user.type(title(), "{Backspace>3/}");
+      expect(screen.getByRole("alert")).toHaveTextContent(afterwards);
       await user.click(publish());
       await waitFor(() => expect(router.replace).toHaveBeenCalled());
       expect(post.mock.calls[2]).toEqual([WRITTEN]);

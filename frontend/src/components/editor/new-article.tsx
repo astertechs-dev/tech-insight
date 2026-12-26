@@ -18,6 +18,10 @@ import { EditorHead } from "./editor-head";
 import { Stopped } from "./stopped";
 
 const UNSURE = "公開できたか、分かりません";
+const SEND_AGAIN =
+  "そのまま、もう一度公開してください。公開できていたときも、同じ記事が 2 つになることはありません。";
+const LOOK_FIRST =
+  "書き直す前の内容で、もう公開できているかもしれません。一覧を確かめてから、公開してください。";
 
 type NewArticleProps = {
   /** 編集している間に消された記事の番号。その書きかけを、新しい記事として公開する */
@@ -77,15 +81,15 @@ export function NewArticle({ deleted }: NewArticleProps) {
 
   /** 公開できたか分からないままなら、次にすることを伝える。開き直した後でも、書き直した後でも伝える。 */
   function whatToDo() {
+    if (!post) return undefined;
+    const failure = refusal && !isInvalid(refusal) ? refusal : undefined; // 間違いは、その欄のそばで伝える
     const rewritten = earlier.length > 0;
-    if (!post || (refusal ? !rewritten && !isUnanswered(refusal) : sending)) return undefined;
-    const why = refusal?.reason.title ?? "前に公開したときの返事を、受け取れていません";
-    return {
-      title: UNSURE,
-      detail: rewritten
-        ? "書き直す前の内容で、もう公開できているかもしれません。一覧を確かめてから、公開してください。"
-        : `${why}。そのまま、もう一度公開してください。公開できていたときも、同じ記事が 2 つになることはありません。`,
-    };
+    if (failure && !isUnanswered(failure)) {
+      const { title, detail } = failure.reason;
+      return { title, detail: rewritten ? detail + LOOK_FIRST : detail };
+    }
+    const why = failure?.reason.title ?? "前に公開したときの返事を、受け取れていません";
+    return { title: UNSURE, detail: `${why}。${rewritten ? LOOK_FIRST : SEND_AGAIN}` };
   }
 
   const name = deleted ? "記事を編集" : "記事を書く";
