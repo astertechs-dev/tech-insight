@@ -20,7 +20,7 @@ import { ArticleTitle } from "../article-title";
 import { Button } from "../button";
 import { Failure } from "../failure";
 import { lastPageOf } from "../list/pages";
-import { type NoticeExtras, useNotify } from "../notice-provider";
+import { type Message, useNotify } from "../notice-provider";
 
 /**
  * 枠を開いた後、触れるのをやめてから、「削除する」を受け付け始めるまでの時間（ミリ秒）。
@@ -108,7 +108,7 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
     const { queryKey } = articleQuery(article.id);
     await client.resetQueries({ queryKey });
     if (isNotFound(client.getQueryState(queryKey)?.error)) {
-      notify(ALREADY_GONE, { action: restoring(article.id) });
+      notify(ALREADY_GONE, { undo: () => restore(article.id) });
     }
     // この記事のことは、いま尋ねた。続けて尋ねると、消えていても、その返事が届くまで見え続ける
     const asked = hashKey(queryKey);
@@ -126,7 +126,7 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
     }
 
     close();
-    notify(notice, { action: restoring(id) });
+    notify(notice, { undo: () => restore(id) });
     if (dialog.current) setDeleted(id);
     else forget(client, id);
     returnToList(id);
@@ -148,23 +148,19 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
     else if (!dialog.current?.open) void askAgain();
   }
 
-  /** 消した記事を元に戻す、お知らせのボタン。押すころには、この部品は、消した記事と一緒になくなっている。 */
-  function restoring(id: number, name = "元に戻す"): NoticeExtras["action"] {
-    async function run() {
-      try {
-        await restoreArticle(id);
-      } catch (error) {
-        const failure = error as ApiError;
-        const result = isUnanswered(failure)
-          ? "元に戻せたか、分かりません"
-          : "元に戻せませんでした";
-        const action = restoring(id, "もう一度試す");
-        return notify(`${result}。${failure.message}。`, { failed: true, action });
-      }
-      void client.invalidateQueries();
-      notify("元に戻しました。", { link: linkTo(id) });
+  /** 消した記事を元に戻す。お知らせから呼ばれるころには、この部品は、消した記事と一緒になくなっている。 */
+  async function restore(id: number): Promise<Message> {
+    try {
+      await restoreArticle(id);
+      return { text: "元に戻しました。", link: linkTo(id) };
+    } catch (error) {
+      const failure = error as ApiError;
+      const result = isUnanswered(failure) ? "元に戻せたか、分かりません" : "元に戻せませんでした";
+      const undo = () => restore(id);
+      return { text: `${result}。${failure.message}。`, failed: true, undo };
+    } finally {
+      void client.invalidateQueries(); // 返事が届かなくても、戻っていることがある
     }
-    return { name, doing: "元に戻しています…", run };
   }
 
   /** 記事を、横に並べた一覧と一緒に開くリンク */

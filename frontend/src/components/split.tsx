@@ -210,6 +210,8 @@ export class Split extends Component<SplitProps> {
         )}
         <section
           aria-label="記事の一覧"
+          // お知らせを、下に留めた質問の欄に重ねないために使う
+          data-list={article === undefined ? "always" : "beside"}
           className={`min-h-0 flex-col beside:flex ${article === undefined ? "contents" : "hidden"}`}
         >
           <div

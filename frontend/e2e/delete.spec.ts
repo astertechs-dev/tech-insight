@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { heading, link, reader, rows, tabTo, test, top, width } from "./support";
+import { box, heading, link, reader, rows, tabTo, test, top, width } from "./support";
 
 const start = (page: Page) => page.getByRole("button", { name: "この記事を削除" });
 const dialog = (page: Page) => page.getByRole("dialog", { name: "この記事を削除しますか？" });
@@ -47,6 +47,7 @@ for (const [screen, viewport] of [
       await expect(rows(page).first()).toBeFocused();
       expect(Math.abs((await top(rows(page).first())) - height)).toBeLessThan(50);
       expect((await page.request.get(`/api/v1${path}`)).status()).toBe(404);
+      await box(page).click({ trial: true }); // お知らせが重ならず、続けて質問できる
     });
   });
 }
@@ -73,6 +74,48 @@ test("間違えて消しても、すぐに元に戻せる。一覧の同じと�
   await link(page, "記事を開く").click();
   await expect(page).toHaveURL(path + new URL(list, page.url()).search);
   await read(page, "戻ってくる本文");
+});
+
+test("消した後に続けて記事を選んでも、Ctrl キーと Z で元に戻せる。文字を書く欄では、書いたものを戻す", async ({
+  page,
+  post,
+}) => {
+  await post("近道で戻す記事", "戻ってくる本文");
+  await page.goto("/articles?sort=oldest");
+  await link(page, "近道で戻す記事").click();
+  await read(page, "戻ってくる本文");
+  await start(page).click();
+  await choice(page, "削除する").click();
+  await expect(link(page, "近道で戻す記事")).toHaveCount(0);
+  for (const at of [3, 5]) {
+    await rows(page).nth(at).click();
+    await expect(page).toHaveURL(/\/articles\/\d+\?/);
+  }
+
+  await box(page).fill("書きかけ");
+  await page.keyboard.press("Control+z");
+  await expect(box(page)).toHaveValue("");
+  await expect(undo(page)).toBeVisible();
+  await reader(page).focus();
+  await page.keyboard.press("Control+z");
+  await expect(notice(page)).toContainText("元に戻しました");
+  await expect(link(page, "近道で戻す記事")).toBeVisible();
+});
+
+test("元に戻す返事が届かなくても、戻っていれば、一覧に出る", async ({ page, post }) => {
+  await post("返事のないまま戻る記事", "戻ってくる本文");
+  await page.goto("/articles?sort=oldest");
+  await start(page).click();
+  await choice(page, "削除する").click();
+  await expect(link(page, "返事のないまま戻る記事")).toHaveCount(0);
+  await page.route("**/restore", async (route) => {
+    await route.fetch(); // 記事は戻っている
+    await route.abort();
+  });
+  await undo(page).click();
+
+  await expect(notice(page)).toContainText("元に戻せたか、分かりません");
+  await expect(link(page, "返事のないまま戻る記事")).toBeVisible();
 });
 
 test("続けて押しても、確かめる前には消えない", async ({ page, post }) => {

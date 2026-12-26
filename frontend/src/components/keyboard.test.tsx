@@ -9,10 +9,17 @@ describe("近道のキー", () => {
   function open() {
     const onNext = vi.fn();
     const onSend = vi.fn();
+    const onUndo = vi.fn();
     render(
       <>
         <input aria-label="探す" defaultValue="前の質問" aria-keyshortcuts="Control+K Meta+K" />
-        <textarea aria-label="本文" />
+        <form>
+          <textarea aria-label="本文" />
+          <button>太字</button>
+        </form>
+        <button aria-keyshortcuts="Control+Z Meta+Z" onClick={onUndo}>
+          元に戻す
+        </button>
         <pre tabIndex={0}>
           コード <a href="#note">注</a>
         </pre>
@@ -28,6 +35,7 @@ describe("近道のキー", () => {
     return {
       onNext,
       onSend,
+      onUndo,
       search: screen.getByRole<HTMLInputElement>("textbox", { name: "探す" }),
     };
   }
@@ -78,6 +86,18 @@ describe("近道のキー", () => {
 
     expect(press("Enter", { ctrlKey: true }, screen.getByRole("link", { name: "注" }))).toBe(false);
     expect(onSend).not.toHaveBeenCalled();
+  });
+
+  it("書く画面では、Ctrl キーと Z を、書いたものを元に戻すのに使えるように残す", () => {
+    const { onUndo } = open();
+
+    expect(press("z", { ctrlKey: true }, screen.getByRole("textbox", { name: "本文" }))).toBe(
+      false,
+    );
+    expect(press("z", { metaKey: true }, screen.getByRole("button", { name: "太字" }))).toBe(false);
+    expect(onUndo).not.toHaveBeenCalled();
+    expect(press("z", { ctrlKey: true })).toBe(true);
+    expect(onUndo).toHaveBeenCalledOnce();
   });
 
   it("書いている途中でも、Ctrl キーと一緒に押せば働く。漢字に変換している間は、働かない", () => {
