@@ -52,12 +52,13 @@ export class Split extends Component<SplitProps> {
 
   componentDidMount() {
     this.remember(null);
-    let visible = false;
-    // 画面を開いたときと、幅が広がって一覧が現れたときに、開いている行を見せる。
-    // 画面が動き出す前に、読んでいる人が一覧を送っていたら、動かさない
+    let visible: boolean | undefined;
+    // 画面を開いたときと、幅が広がって一覧が現れたときに、開いている行を見せる
     this.resized = new ResizeObserver(([list]) => {
       const now = list!.contentRect.height > 0;
-      if (now && !visible && list!.target.scrollTop === 0) this.showRow(this.props.article);
+      // 画面が動き出す前に、読んでいる人が一覧を送っていたら、動かさない
+      const untouched = visible !== undefined || list!.target.scrollTop === 0;
+      if (now && !visible && untouched) this.showRow(this.props.article);
       visible = now;
     });
     this.resized.observe(this.list.current!);
@@ -74,16 +75,21 @@ export class Split extends Component<SplitProps> {
   componentDidUpdate(before: SplitProps, _: unknown, height: number | null) {
     const { article, shown, listKey } = this.props;
     if (shown !== before.shown) this.pane.current!.scrollTop = 0;
-    if (listKey !== before.listKey) {
-      const scrolled = leftAt();
-      this.list.current!.scrollTop = scrolled ?? 0;
-      if (scrolled === undefined) this.showRow(article);
-    }
-    if (article === before.article) return;
+    if (listKey === before.listKey && article === before.article) return;
 
-    if (article !== undefined) this.open(article, height);
-    else if (!this.restarting) this.close(before.article!, height);
-    this.restarting = false;
+    if (listKey !== before.listKey) {
+      this.list.current!.scrollTop = 0;
+      this.showRow(article);
+    }
+    if (article !== before.article) {
+      if (article !== undefined) this.open(article, height);
+      else if (!this.restarting) this.close(before.article!, height);
+      this.restarting = false;
+    }
+
+    // 「戻る」で帰ってきたら、開いている行よりも、離れたときのところを優先する
+    const left = leftAt(listKey);
+    if (left !== undefined) this.list.current!.scrollTop = left;
   }
 
   private open(article: number, height: number | null) {
@@ -144,11 +150,10 @@ export class Split extends Component<SplitProps> {
     list.scrollTop += row.top - frame.top - (frame.height - row.height) / 2;
   }
 
-  /** 質問した答えや、選んだ一覧を、始めから見せる。 */
+  /** 質問した答えや、選んだ一覧を、始めから見せる。左右に並べた一覧は、次のものが届いたときに、始めに戻す。 */
   start() {
     this.restarting = this.props.article !== undefined;
     this.head.current!.focus({ preventScroll: true });
-    this.list.current!.scrollTop = 0;
     window.scrollTo(0, 0);
   }
 
@@ -158,10 +163,9 @@ export class Split extends Component<SplitProps> {
     document.getElementById(READER_ID)?.focus({ preventScroll: true });
   }
 
-  /** 一覧の、始めの行を見せる。 */
+  /** 一覧の、始めの行を見せる。左右に並べた一覧は、次のものが届いたときに、始めに戻す。 */
   showList() {
-    if (this.isBeside()) this.list.current!.scrollTop = 0;
-    else this.list.current!.scrollIntoView();
+    if (!this.isBeside()) this.list.current!.scrollIntoView();
   }
 
   /** 左右に並べていれば、記事を開いたまま、一覧へ現在地を移す。並べていなければ、何もせずに `false` を返す。 */
@@ -194,7 +198,7 @@ export class Split extends Component<SplitProps> {
   };
 
   render() {
-    const { article, head, list, ask, reader } = this.props;
+    const { article, listKey, head, list, ask, reader } = this.props;
     return (
       <main className="flex w-full flex-1 flex-col reading-visual beside:grid beside:min-h-160 beside:basis-0 beside:grid-cols-[25rem_minmax(0,1fr)] beside:grid-rows-[minmax(0,1fr)] wide:grid-cols-[30rem_minmax(0,1fr)]">
         {reader && (
@@ -225,6 +229,7 @@ export class Split extends Component<SplitProps> {
           <div
             ref={this.list}
             id={LIST_ID}
+            data-key={listKey}
             onKeyDown={this.step}
             // 下に留まる欄に、移った先が隠れないようにする
             className="@container order-3 scrollbar-thin beside:min-h-60 beside:flex-1 beside:overflow-y-auto max-beside:roomy:**:scroll-mb-24"

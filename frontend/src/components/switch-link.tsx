@@ -6,7 +6,10 @@ import { type ComponentProps, type MouseEvent, useEffect, useEffectEvent } from 
 import { articleIn, LIST_PATH } from "@/lib/conditions";
 import { reload } from "@/lib/reload";
 
-/** 一覧の id。左右に並べた画面では、この中だけを送る。送った位置は、ブラウザーが戻さないので、自分で覚える */
+/**
+ * 一覧の id。左右に並べた画面では、この中だけを送る。送った位置は、ブラウザーが戻さないので、自分で覚える。
+ * どの一覧の位置なのかが分かるように、並んでいる一覧の条件を、`data-key` に入れておく
+ */
 export const LIST_ID = "list";
 
 /**
@@ -19,12 +22,16 @@ export function useSwitchTo() {
   const client = useQueryClient();
 
   return (href: string, chosen?: string) => {
+    const list = document.getElementById(LIST_ID);
     if (new URL(href, window.location.href).href === window.location.href) {
       void client.refetchQueries({ type: "active" });
+      if (list && !chosen) list.scrollTop = 0; // 開いている記事の行を押しただけなら、動かさない
     } else {
+      // 左右に並べていなければ、一覧の中は送れないので、位置は残さない
+      const scrolls = list && list.scrollHeight > list.clientHeight;
+      const left = scrolls ? { key: list.dataset.key, top: list.scrollTop } : undefined;
       // 今の履歴に残す。渡されなければ、前に残したものを消す
-      const scrolled = document.getElementById(LIST_ID)?.scrollTop;
-      window.history.replaceState({ ...window.history.state, chosen, scrolled }, "");
+      window.history.replaceState({ ...window.history.state, chosen, left }, "");
       window.history.pushState(null, "", href);
     }
   };
@@ -33,8 +40,15 @@ export function useSwitchTo() {
 /** 「戻る」で帰ってきた画面なら、そこで最後に選んだリンクを答える。`resume` の付いたものに限る。 */
 export const chosenLink = () => document.getElementById(window.history.state?.chosen);
 
-/** 「戻る」で帰ってきた画面なら、離れたときに一覧を送っていた量を答える。 */
-export const leftAt = (): number | undefined => window.history.state?.scrolled;
+/**
+ * 「戻る」で帰ってきた画面なら、離れたときに一覧を送っていた量を答える。
+ *
+ * 届くのを待つ間に離れた画面には、その前の一覧の位置が残っている。`key` の一覧のものでなければ、使わない。
+ */
+export function leftAt(key: string | undefined): number | undefined {
+  const left = window.history.state?.left;
+  return left && left.key === key ? left.top : undefined;
+}
 
 /** 「戻る」を押してから、画面が URL に追いついたかを確かめるまでの時間（ミリ秒） */
 const SETTLE_MS = 300;
@@ -59,8 +73,8 @@ export function useCatchUp() {
     const ours = pathname === "/" || pathname === LIST_PATH || articleIn(pathname) !== undefined;
     if (!ours || `${pathname}?${searchParams}` === shown) return;
     if (givingUp) return reload();
-    const { chosen, scrolled } = window.history.state ?? {};
-    window.history.replaceState({ chosen, scrolled }, "", href);
+    const { chosen, left } = window.history.state ?? {};
+    window.history.replaceState({ chosen, left }, "", href);
   });
 
   useEffect(() => {
