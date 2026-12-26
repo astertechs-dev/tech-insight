@@ -147,18 +147,26 @@ test("消した記事を開いた履歴へ戻っても、前に受け取った�
   await expect(heading(page)).not.toHaveText("履歴に残る記事");
   await link(page, "前の記事").click();
   await read(page, "消した本文");
+  // 編集する画面を開くと、サーバーで受け取った記事が、前の画面と一緒に残る
+  await link(page, "編集").click();
+  await link(page, "記事に戻る").click();
+  await read(page, "消した本文");
   await start(page).click();
   await choice(page, "削除する").click();
   await expect(page).toHaveURL("/articles?sort=oldest");
   await expect(link(page, "履歴に残る記事")).toHaveCount(0);
 
-  await page.goBack();
-  await expect(page).toHaveURL(/\/articles\/\d+\?sort=oldest$/);
-  await page.goBack();
-  await expect(page).toHaveURL(`${path}?sort=oldest`);
-  await expect(reader(page).getByRole("alert")).toContainText("記事が見つかりません");
-  await expect(page.getByText("消した本文")).toHaveCount(0);
+  const opened = `${path}?sort=oldest`;
+  for (const url of [`${path}/edit?sort=oldest`, opened, /\/articles\/\d+\?/, opened]) {
+    await page.goBack();
+    await expect(page).toHaveURL(url);
+    if (typeof url === "string") {
+      await expect(page.getByRole("main").getByRole("alert")).toContainText("記事が見つかりません");
+    }
+    await expect(page.getByText("消した本文")).toHaveCount(0);
+  }
   await expect(start(page)).toHaveCount(0);
+  await expect(link(page, "履歴に残る記事")).toHaveCount(0);
 });
 
 test("選ばずに見ていた記事を消すと、次の記事と入れ替わる", async ({ page, post }) => {

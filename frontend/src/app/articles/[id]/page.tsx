@@ -1,7 +1,8 @@
-import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
+import { dehydrate } from "@tanstack/react-query";
 import { notFound } from "next/navigation";
 import { Explorer } from "@/components/explorer";
 import { Markdown } from "@/components/markdown/markdown";
+import { Prefetched } from "@/components/prefetched";
 import { isNotFound } from "@/lib/api/error";
 import { prefetchExplorer } from "@/lib/api/prefetch";
 import { articleQuery } from "@/lib/api/queries";
@@ -18,9 +19,9 @@ export default async function ArticlePage({ params, searchParams }: PageProps<"/
   if (isNotFound(queryClient.getQueryState(articleQuery(id).queryKey)?.error)) notFound();
 
   return (
-    <HydrationBoundary state={dehydrate(queryClient)}>
+    <Prefetched state={dehydrate(queryClient)}>
       {/* 後から読み込む部品で組み立てると、React は長い本文を隠して返し、JavaScript が動いてから見せる */}
       <Explorer Markdown={Markdown} />
-    </HydrationBoundary>
+    </Prefetched>
   );
 }
