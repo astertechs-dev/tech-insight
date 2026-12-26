@@ -1,7 +1,7 @@
 "use client";
 
 import { hashKey, type QueryClient, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { type ApiError, isConflict, isNotFound, isUnanswered } from "@/lib/api/error";
 import { deleteArticle, restoreArticle } from "@/lib/api/mutations";
@@ -52,14 +52,12 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
   const [failure, setFailure] = useState<ApiError>();
   const outdated = !!failure && isConflict(failure);
 
-  // 消した記事は、閉じた後で忘れる。見えている間に忘れると、もう一度受け取ろうとする
+  // 消した記事は、元に戻さなければ、閉じた後で忘れる。見えている間に忘れると、もう一度受け取ろうとする
   const [deleted, setDeleted] = useState<number>();
-  useEffect(
-    () => () => {
-      if (deleted) forget(client, deleted);
-    },
-    [client, deleted],
-  );
+  const leave = useEffectEvent(() => {
+    if (deleted) forget(client, deleted);
+  });
+  useEffect(() => () => leave(), []);
   // 一覧の始めの記事なら、消して閉じても、横に見えたまま残る。一覧から先になくして、次の記事と入れ替える
   useEffect(() => {
     if (deleted && conditions.article !== deleted) {
@@ -118,6 +116,7 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
   async function remove({ id, version }: ArticleDetail) {
     let notice = "削除しました";
     setSending(true);
+    setDeleted(undefined); // 元に戻してから、また消したときも、一覧を受け取り直す
     try {
       await deleteArticle(id, version);
     } catch (error) {
@@ -148,10 +147,11 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
     else if (!dialog.current?.open) void askAgain();
   }
 
-  /** 消した記事を元に戻す。お知らせから呼ばれるころには、この部品は、消した記事と一緒になくなっている。 */
+  /** 消した記事を元に戻す。次の記事と入れ替わる前に戻すと、この部品も残っているので、また消せるようにする。 */
   async function restore(id: number): Promise<Message> {
     try {
       await restoreArticle(id);
+      setDeleted(undefined);
       return { text: "元に戻しました。", link: linkTo(id) };
     } catch (error) {
       const failure = error as ApiError;
@@ -159,6 +159,7 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
       const undo = () => restore(id);
       return { text: `${result}。${failure.message}。`, failed: true, undo };
     } finally {
+      setSending(false);
       void client.invalidateQueries(); // 返事が届かなくても、戻っていることがある
     }
   }

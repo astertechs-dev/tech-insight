@@ -140,6 +140,47 @@ describe("DeleteArticle", () => {
     await waitFor(() => expect(notice()).toHaveTextContent(/^元に戻しました。/));
   });
 
+  it.each([
+    ["元に戻したら", () => Response.json(ARTICLE), /^元に戻しました。/],
+    ["元に戻した返事が届かなくても", unanswered, /^元に戻せたか、分かりません。/],
+  ])("一覧が届く前に%s、同じ記事を、また消せる", async (_, result, text) => {
+    answerRestore.mockImplementationOnce(result);
+    const { client, user, ask, preview } = open();
+    const list = articlesQuery(LISTING.conditions).queryKey;
+    const invalidated = () => client.getQueryState(list)?.isInvalidated;
+    window.history.replaceState(null, "", "/articles?category=Backend&page=2");
+    preview(); // 一覧の始めの記事として見えているので、一覧が入れ替わるまで、この部品も残る
+    client.setQueryData(articleQuery(5).queryKey, ARTICLE);
+    await ask();
+    await user.click(button("削除する"));
+    await user.click(await screen.findByRole("button", { name: "元に戻す" }));
+    await waitFor(() => expect(notice()).toHaveTextContent(text));
+    expect(client.getQueryData(articleQuery(5).queryKey)).toEqual(ARTICLE);
+
+    client.setQueryData(list, LISTING);
+    await ask();
+    await user.click(button("削除する"));
+    await waitFor(() => expect(answer).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(invalidated()).toBe(true)); // 消した記事を、一覧からもなくす
+  });
+
+  it.each([
+    ["消したまま閉じたら、受け取った記事を忘れる", false],
+    ["元に戻してから閉じたら、受け取った記事を忘れない", true],
+  ])("%s", async (_, restored) => {
+    const { client, user, ask, leave } = open();
+    client.setQueryData(articleQuery(5).queryKey, ARTICLE);
+    await ask();
+    await user.click(button("削除する"));
+    const undo = await screen.findByRole("button", { name: "元に戻す" });
+    if (restored) {
+      await user.click(undo);
+      await screen.findByRole("link", { name: "記事を開く" });
+    }
+    leave();
+    expect(client.getQueryData(articleQuery(5).queryKey)).toEqual(restored ? ARTICLE : undefined);
+  });
+
   it("題名が同じ記事とも見分けられるように見せ、確かめるまでは消さない", async () => {
     const { user } = open();
     expect(dialog()).not.toBeInTheDocument();
