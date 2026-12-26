@@ -42,6 +42,18 @@ export function hunksOf(before: string[], after: string[], known: Difference[] =
   return hunks;
 }
 
+/** `before` の `position` 文字目が、`after` の何文字目に当たるかを答える。その行が変わっていれば、近くにする。 */
+export function positionAfter(before: string, after: string, position: number): number {
+  const above = linesOf(before.slice(0, position));
+  const [line, column] = [above.length - 1, above.at(-1)!.length];
+  const lines = linesOf(after);
+  const hunk = hunksOf(linesOf(before), lines)
+    .filter(({ from }) => from.start <= line)
+    .at(-1);
+  const moved = hunk ? Math.max(line + hunk.to.end - hunk.from.end, hunk.to.start) : line;
+  return [...lines.slice(0, moved), lines[moved]?.slice(0, column)].join("\n").length;
+}
+
 /**
  * 空の行はどれも同じなので、そのまま比べると、空の行どうしが合うように、内容のある行がずれることがある。
  * はじめは、すぐ上にある内容のある行と組にして見分け、違うところの中だけを、そのまま比べ直す。

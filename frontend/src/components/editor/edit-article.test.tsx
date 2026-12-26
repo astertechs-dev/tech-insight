@@ -508,6 +508,23 @@ describe("ほかの人が先に保存していたとき", () => {
     expect(body()).toHaveAccessibleDescription(/長すぎます/);
   });
 
+  it("合わせたものが断られたら、書いていたところに戻って、続きを書ける", async () => {
+    const { user } = await open();
+    await user.type(body(), "早めに", { initialSelectionStart: CONTENT.indexOf("準備") });
+    const others = CONTENT.replace("はじめに", "前置き\n\nはじめに").replace("切り", "すぐに切り");
+    saveByOther({ content: others });
+    put
+      .mockImplementationOnce(save)
+      .mockImplementationOnce(() => refuse(503, "database-unavailable", "つながりません"));
+    await user.click(button("保存する"));
+    await screen.findByRole("alert");
+
+    act(() => body().focus());
+    const { value, selectionEnd } = body() as HTMLTextAreaElement;
+    expect(value).toBe(others.replace("準備", "早めに準備"));
+    expect(value.slice(0, selectionEnd)).toBe("前置き\n\nはじめに\n\n早めに");
+  });
+
   it("同じところなら、保存せずに、両方の内容を見せる。上書きして保存することもできる", async () => {
     const { user } = await openEdited();
     saveByOther({ content: CONTENT.replace("準備をする。", "用意をする。") });
