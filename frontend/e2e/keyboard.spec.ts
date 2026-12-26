@@ -5,9 +5,9 @@ import {
   current,
   heading,
   link,
+  overview,
   pathTo,
   reader,
-  results,
   rows,
   tabTo,
   test,
@@ -50,13 +50,13 @@ test("はじめの画面で、質問の欄を飛ばして、新しい記事へ�
 
 test("絞り込みの選択肢を、上下の矢印キーで選べる。記事は動かない", async ({ page }) => {
   await page.goto("/articles");
-  await tabTo(page, results(page).getByText("カテゴリ", { exact: true }));
+  await tabTo(page, overview(page).getByText("カテゴリ", { exact: true }));
 
   await page.keyboard.press("ArrowDown");
-  await expect(results(page).getByRole("link", { name: /^AI\/ML/ })).toBeFocused();
+  await expect(overview(page).getByRole("link", { name: /^AI\/ML/ })).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("ArrowRight"); // 記事を移る近道のキー
-  await expect(results(page).getByRole("link", { name: /^Backend/ })).toBeFocused();
+  await expect(overview(page).getByRole("link", { name: /^Backend/ })).toBeFocused();
   await expect(page).toHaveURL("/articles");
   await page.keyboard.press("Enter");
 
@@ -135,15 +135,15 @@ test("開いているものは、Esc キーで 1 つずつ閉じる", async ({ p
   expect(await path()).toMatch(/^\/articles\//);
 
   // 絞り込みのメニュー
-  await results(page).getByText("著者", { exact: true }).click();
-  const menu = results(page).getByRole("link", { name: /^Tanaka/ });
+  await overview(page).getByText("著者", { exact: true }).click();
+  const menu = overview(page).getByRole("link", { name: /^Tanaka/ });
   await expect(menu).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(menu).toBeHidden();
   expect(await path()).toMatch(/^\/articles\//);
 
   // メニューを開くボタンに現在地があっても、もう閉じていれば、一覧の行に戻る
-  await expect(results(page).getByText("著者", { exact: true })).toBeFocused();
+  await expect(overview(page).getByText("著者", { exact: true })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(rows(page).first()).toBeFocused();
 });

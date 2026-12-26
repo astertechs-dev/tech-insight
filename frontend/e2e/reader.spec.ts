@@ -10,6 +10,7 @@ import {
   method,
   mode,
   near,
+  overview,
   pathTo,
   reader,
   results,
@@ -153,16 +154,16 @@ test("狭い画面では、隠れている前後の記事へ、キーで移ら�
   await expect(page).toHaveURL("/articles");
 });
 
-test("狭い画面で質問した答えでは、Tab キーで、見えている順に進む", async ({ page }) => {
+test("狭い画面でも、Tab キーで、見えている順に進む", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  const category = overview(page).getByText("カテゴリ", { exact: true });
+
+  await page.goto("/articles");
+  for (const part of [category, rows(page).first(), box(page)]) await tabTo(page, part);
+
   await page.goto(pathTo({ q: DEPLOY }));
-  const heights: number[] = [];
-  const parts = [link(page, "編集"), rows(page).first(), box(page)];
-  for (const part of parts) {
-    await tabTo(page, part);
-    heights.push(await part.evaluate((node) => node.getBoundingClientRect().top + scrollY));
-  }
-  expect(heights[0]).toBeLessThan(heights[1]!);
+  const parts = [category, method(page, "キーワード"), link(page, "編集"), rows(page).first()];
+  for (const part of [...parts, box(page)]) await tabTo(page, part);
 });
 
 test("記事の URL を直接開いても読める。リンクをコピーすると、一覧の条件は入らない", async ({

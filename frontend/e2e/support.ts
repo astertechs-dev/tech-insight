@@ -51,7 +51,9 @@ export const cards = (page: Page) =>
 /** はじめの画面の、新しい記事の並べ方 */
 export const view = (page: Page, name: "カード" | "一覧") =>
   page.getByRole("group", { name: "並べ方" }).getByRole("button", { name, exact: true });
-/** 画面の左の、見出し、一覧、質問を書く欄 */
+/** 一覧の見出し。件数、絞り込み、探し方がある */
+export const overview = (page: Page) => page.getByRole("group", { name: "結果と絞り込み" });
+/** 記事の一覧。幅の狭い画面では、記事を開くと隠れる */
 export const results = (page: Page) => page.getByRole("region", { name: "記事の一覧" });
 /** 一覧に並んだ記事のリンク */
 export const rows = (page: Page) => results(page).getByRole("heading").getByRole("link");
@@ -84,11 +86,12 @@ export const top = async (target: Locator) => (await target.boundingBox())?.y ??
 /** 画面の中身の幅。見えている幅より大きければ、横にはみ出している */
 export const width = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth);
 
-/** Tab キーだけで、その部品か、その文字で始まるところまで進む。 */
+/** Tab キーだけで、その部品か、その文字で始まるところまで進む。ページの終わりまで来たら、始めには戻らない。 */
 export async function tabTo(page: Page, target: Locator | string, key = "Tab") {
   const focused = page.locator(":focus");
   for (let i = 0; i < 40; i++) {
     await page.keyboard.press(key);
+    if (!(await page.evaluate(() => document.hasFocus()))) break;
     const arrived =
       typeof target === "string"
         ? (await focused.textContent())?.startsWith(target)

@@ -4,6 +4,7 @@ import { expectAccessible } from "./accessibility";
 import {
   heading,
   link,
+  overview,
   reader,
   results,
   rows,
@@ -57,7 +58,7 @@ test("仕上がりを見ながら書いて公開すると、その記事が開�
   await page.goBack();
   await expect(page).toHaveURL("/articles");
   await expect(rows(page).first()).toHaveText("止めずにリリースする: 切り替えの手順");
-  await expect(results(page)).toContainText("1,001 件");
+  await expect(overview(page)).toContainText("1,001 件");
 
   // 次の記事は、著者の名前だけが入ったところから書き始められる
   await link(page, "記事を書く").click();

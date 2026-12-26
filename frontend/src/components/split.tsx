@@ -41,7 +41,7 @@ type SplitProps = {
  */
 export class Split extends Component<SplitProps> {
   private readonly head = createRef<HTMLDivElement>();
-  private readonly list = createRef<HTMLDivElement>();
+  private readonly list = createRef<HTMLElement>();
   private readonly pane = createRef<HTMLDivElement>();
   /** 一覧の大きさが変わるのを見ている */
   private resized?: ResizeObserver;
@@ -211,18 +211,17 @@ export class Split extends Component<SplitProps> {
 
   render() {
     const { article, listKey, head, list, ask, reader } = this.props;
+    // 左の列に並べるもの。狭い画面では、記事を開いている間は隠す
+    const column = `beside:col-start-1 ${article === undefined ? "" : "max-beside:hidden"}`;
     return (
-      <main className="flex w-full flex-1 flex-col reading-visual beside:grid beside:min-h-160 beside:basis-0 beside:grid-cols-[25rem_minmax(0,1fr)] beside:grid-rows-[minmax(0,1fr)] wide:grid-cols-[30rem_minmax(0,1fr)]">
+      <main className="flex w-full flex-1 flex-col reading-visual beside:grid beside:min-h-160 beside:basis-0 beside:grid-cols-[25rem_minmax(0,1fr)] beside:grid-rows-[auto_minmax(15rem,1fr)_auto] wide:grid-cols-[30rem_minmax(0,1fr)]">
         {reader && (
           <SkipLink to={READER_ID} className="hidden beside:block">
             一覧を飛ばして、記事へ移る
           </SkipLink>
         )}
-        <section
-          aria-label="記事の一覧"
-          // お知らせを、下に留めた質問の欄に重ねないために使う
-          data-list={article === undefined ? "always" : "beside"}
-          className={`min-h-0 flex-col beside:flex ${article === undefined ? "contents" : "hidden"}`}
+        <div
+          className={`@container relative z-15 order-1 border-b border-line px-gutter pt-6 ${column}`}
         >
           <div
             ref={this.head}
@@ -230,27 +229,32 @@ export class Split extends Component<SplitProps> {
             role="group"
             aria-label="結果と絞り込み"
             tabIndex={-1}
-            className="@container relative z-15 order-1 flex-none border-b border-line px-gutter pt-6 outline-none"
+            className="outline-none"
           >
             {head}
           </div>
-          <div
-            ref={this.list}
-            id={LIST_ID}
-            data-key={listKey}
-            onKeyDown={this.step}
-            // 下に留まる欄に、移った先が隠れないようにする
-            className="@container order-3 scrollbar-thin beside:min-h-60 beside:flex-1 beside:overflow-y-auto max-beside:roomy:**:scroll-mb-24"
-          >
-            {list}
-          </div>
-          <div className="z-10 order-4 mt-auto flex-none border-t border-line bg-ground px-gutter pt-3 pb-4 roomy:sticky roomy:bottom-0">
-            {ask}
-          </div>
+        </div>
+        <section
+          ref={this.list}
+          id={LIST_ID}
+          aria-label="記事の一覧"
+          data-key={listKey}
+          onKeyDown={this.step}
+          // 下に留まる欄に、移った先が隠れないようにする
+          className={`@container order-3 scrollbar-thin beside:overflow-y-auto max-beside:roomy:**:scroll-mb-24 ${column}`}
+        >
+          {list}
         </section>
         <div
+          // お知らせを、下に留めた質問の欄に重ねないために使う
+          data-list={article === undefined ? "always" : "beside"}
+          className={`z-10 order-4 mt-auto border-t border-line bg-ground px-gutter pt-3 pb-4 roomy:sticky roomy:bottom-0 ${column}`}
+        >
+          {ask}
+        </div>
+        <div
           ref={this.pane}
-          className="order-2 min-w-0 border-line max-beside:border-b beside:overflow-y-auto beside:border-l"
+          className="order-2 min-w-0 border-line max-beside:border-b beside:col-start-2 beside:row-span-3 beside:row-start-1 beside:overflow-y-auto beside:border-l"
         >
           {/* 消した記事の代わりに見せる記事がなければ、記事ごとなくなる */}
           <KeepPlace to={this.head} className="contents">

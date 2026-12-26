@@ -1,5 +1,17 @@
 import { expect, type Page } from "@playwright/test";
-import { box, heading, link, pathTo, reader, rows, tabTo, test, top, width } from "./support";
+import {
+  box,
+  heading,
+  link,
+  overview,
+  pathTo,
+  reader,
+  rows,
+  tabTo,
+  test,
+  top,
+  width,
+} from "./support";
 
 const start = (page: Page) => page.getByRole("button", { name: "この記事を削除" });
 const dialog = (page: Page) => page.getByRole("dialog", { name: "この記事を削除しますか？" });
@@ -367,5 +379,5 @@ test("一覧に 1 件だけの記事を、選ばずに見たまま消すと、�
 
   await expect(notice(page)).toContainText("削除しました");
   await expect(link(page, "ひとつだけ見つかる記事")).toHaveCount(0);
-  await expect(page.getByRole("group", { name: "結果と絞り込み" })).toBeFocused();
+  await expect(overview(page)).toBeFocused();
 });

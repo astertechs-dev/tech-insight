@@ -7,6 +7,7 @@ import {
   method,
   mode,
   near,
+  overview,
   pathTo,
   reader,
   results,
@@ -88,7 +89,7 @@ test("答えを受け取れなくても、質問した画面のまま、やり�
 
   await box(page).fill(DEPLOY); // 待たずに、ほかの質問をする
   await box(page).press("Enter");
-  await expect(results(page).getByRole("status")).toHaveText("記事を読み込んでいます…");
+  await expect(overview(page).getByRole("status")).toHaveText("記事を読み込んでいます…");
   await expect(first(page)).toHaveText(DEPLOY);
 
   answer.resolve();
@@ -182,7 +183,7 @@ test("近い記事がなければ、質問の例か、キーワードで探し�
   await expect(page.getByRole("heading", { name: "この語を含む記事はありません" })).toBeVisible();
   await expect(page.getByRole("list", { name: "キーワードの例" })).toBeVisible();
   // 押したリンクはなくなるので、答えから続けて操作できるようにする
-  await expect(page.getByRole("group", { name: "結果と絞り込み" })).toBeFocused();
+  await expect(overview(page)).toBeFocused();
 });
 
 test("近い記事がなければ、幅の狭い画面でも、例を 4 つとも見せる", async ({ page }) => {
@@ -252,7 +253,7 @@ test.describe("近さの図", () => {
   test("言葉で探したときは、図を出さない", async ({ page }) => {
     await page.goto(pathTo({ q: "Redis", mode: "keyword" }));
     await expect(rows(page)).toHaveCount(19);
-    await expect(results(page).getByRole("img")).toHaveCount(0);
+    await expect(overview(page).getByRole("img")).toHaveCount(0);
   });
 });
 
