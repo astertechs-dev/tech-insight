@@ -51,13 +51,13 @@ export function FilterMenu({ label, options }: FilterMenuProps) {
         event.preventDefault(); // 開いている記事まで、一緒に閉じないようにする
         close();
       }}
-      className="group/details @sm:relative"
+      className="group/details not-open:details-content:hidden @sm:relative"
     >
       <SummaryButton look="quiet">{label}</SummaryButton>
       {/* 余白やスクロールバーを押すと、現在地は、押したところを囲む要素に移る。tabIndex で、一覧の中に留める */}
       <ul
         tabIndex={-1}
-        className="absolute inset-x-0 z-15 mt-1.5 max-h-80 overflow-y-auto rounded-card bg-popover p-1.5 shadow-popover inset-ring inset-ring-line-strong @sm:right-auto @sm:w-68"
+        className="absolute inset-x-0 z-15 mt-1.5 max-h-80 overflow-y-auto rounded-card bg-popover p-1.5 shadow-popover inset-ring inset-ring-line-strong motion-safe:animate-open @sm:right-auto @sm:w-68"
       >
         {shown.map(({ name, count, chosen, href }) => (
           <li key={name}>

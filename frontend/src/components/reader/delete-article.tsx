@@ -144,7 +144,7 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
         onClickCapture={() => {
           if (held) hold();
         }}
-        className="m-auto w-full max-w-[min(28rem,calc(100%-2rem))] rounded-card bg-popover p-5 text-ink shadow-popover inset-ring inset-ring-line-strong"
+        className="m-auto w-full max-w-[min(28rem,calc(100%-2rem))] rounded-card bg-popover p-5 text-ink shadow-popover inset-ring inset-ring-line-strong motion-safe:animate-open"
       >
         {asked && (
           <>

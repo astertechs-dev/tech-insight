@@ -186,6 +186,15 @@
   --radius-control: 0.5rem;
   --radius-thumbnail: 0.625rem;
   --radius-card: 0.75rem;
+
+  /* 押すと開くもの。開いたことと、どこから出たのかが分かるように、少しだけ動かす */
+  --animate-open: open 160ms ease-out;
+  @keyframes open {
+    from {
+      opacity: 0;
+      translate: 0 -0.5rem;
+    }
+  }
 }
 
 /* いくつかから 1 つを選ぶ部品の中の、選んでいるもの。リンクでも、ボタンでも、ラジオボタンの隣の文字でも使える */
