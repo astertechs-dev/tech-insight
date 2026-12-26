@@ -3,8 +3,9 @@ import { ignoreSecondClick } from "@/lib/double-click";
 
 type Look = "primary" | "danger" | "plain" | "quiet";
 
+/** 押せない間は、押している間の薄さと見分けられるように、灰色の平らな面にする */
 export const BUTTON_CLASSES =
-  "inline-flex min-h-control items-center justify-center gap-2 rounded-control text-ui font-bold wrap-anywhere break-keep";
+  "inline-flex min-h-control items-center justify-center gap-2 rounded-control text-ui font-bold wrap-anywhere break-keep aria-disabled:bg-control aria-disabled:text-ink-faint aria-disabled:inset-ring-0";
 
 export const LOOK_CLASSES: Record<Look, string> = {
   primary: "bg-action text-on-action hover:bg-action/86 forced-colors:border",
