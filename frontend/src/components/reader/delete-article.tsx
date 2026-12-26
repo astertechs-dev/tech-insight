@@ -228,7 +228,7 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
 /** 消した後に見せるページを答える。今のページに、ほかの記事がなければ、その手前の、記事のあるページにする。 */
 function pageWithout(id: number, page: number, list: Articles | undefined): number {
   if (!list || summariesOf(list).some((article) => article.id !== id)) return page;
-  return Math.max(1, Math.min(page - 1, lastPageOf(list)));
+  return Math.max(1, Math.min(page - 1, lastPageOf({ ...list, total: list.total - 1 })));
 }
 
 /** 消した記事を、前に受け取ったものから見せないようにする。見えている一覧は、受け取り直す。 */
