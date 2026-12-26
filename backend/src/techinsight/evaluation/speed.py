@@ -10,7 +10,7 @@ from typing import Any
 from techinsight.evaluation.accuracy import read_questions
 from techinsight.evaluation.measure import Measure
 
-TIMES = 40
+TIMES = 100  # 少ないと、たまたま遅かった 2、3 回だけで、基準を超えたことになる
 LIMIT = 500  # ミリ秒
 
 PEOPLE = 10  # 同時に頼む人数
@@ -32,11 +32,11 @@ def measure_speed(get: Get) -> list[Measure]:
     narrowed = {"category": "Backend", "author": "Sato"}
 
     def rank(number: int, **filters: str) -> object:
-        q = questions[number]
+        q = questions[number % len(questions)]
         return get("/search/semantic", q=q, per_page=RANKING_PER_PAGE, **filters)
 
     operations: dict[str, Callable[[int], object]] = {
-        "一覧": lambda n: get("/articles", page=n + 1),
+        "一覧": lambda n: get("/articles", page=n % last_page + 1),
         "一覧の最後のページ": lambda _: get("/articles", page=last_page),
         "絞り込んだ一覧": lambda _: get("/articles", year=2024, **narrowed),
         "絞り込みの選択肢": lambda _: get("/articles/facets", **narrowed),
