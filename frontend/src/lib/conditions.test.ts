@@ -6,6 +6,7 @@ import {
   type Conditions,
   editHref,
   hrefWith,
+  isExploring,
   isHome,
   isWhole,
   NO_FILTERS,
@@ -155,6 +156,16 @@ describe("記事を開いている URL", () => {
     ...["/articles/1.5", "/articles/abc", "/articles/1/edit", "/articles/1000000000000000"],
   ])("%s は、記事の URL として扱わない", (pathname) => {
     expect(articleIn(pathname)).toBeUndefined();
+  });
+});
+
+describe("isExploring", () => {
+  it.each(["/", "/articles", "/articles/12"])("%s は、記事を探して読む画面", (path) => {
+    expect(isExploring(path)).toBe(true);
+  });
+
+  it.each(["/articles/new", "/articles/12/edit", "/articles/0"])("%s は、ほかの画面", (path) => {
+    expect(isExploring(path)).toBe(false);
   });
 });
 

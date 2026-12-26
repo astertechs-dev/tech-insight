@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { box, heading, link, reader, rows, tabTo, test, top, width } from "./support";
+import { box, heading, link, pathTo, reader, rows, tabTo, test, top, width } from "./support";
 
 const start = (page: Page) => page.getByRole("button", { name: "この記事を削除" });
 const dialog = (page: Page) => page.getByRole("dialog", { name: "この記事を削除しますか？" });
@@ -81,7 +81,7 @@ test("消した後に続けて記事を選んでも、Ctrl キーと Z で元に
   post,
 }) => {
   await post("近道で戻す記事", "戻ってくる本文");
-  await page.goto("/articles?sort=oldest");
+  await page.goto(pathTo({ q: "近道で戻す記事" }));
   await link(page, "近道で戻す記事").click();
   await read(page, "戻ってくる本文");
   await start(page).click();
@@ -100,6 +100,26 @@ test("消した後に続けて記事を選んでも、Ctrl キーと Z で元に
   await page.keyboard.press("Control+z");
   await expect(notice(page)).toContainText("元に戻しました");
   await expect(link(page, "近道で戻す記事")).toBeVisible();
+});
+
+test("消した後に記事を書いていても、元に戻せる。Ctrl キーと Z は、書いたものを戻すのに使う", async ({
+  page,
+  post,
+}) => {
+  await page.goto(await post("書く前に消す記事", "戻ってくる本文"));
+  await start(page).click();
+  await choice(page, "削除する").click();
+  await expect(undo(page)).toBeVisible();
+  await link(page, "記事を書く").click();
+
+  const title = page.getByRole("textbox", { name: "タイトル" });
+  await title.fill("書きかけ");
+  // 欄の外を押した後でも、書いたものを戻す
+  await page.getByRole("heading", { name: "記事を書く", level: 1 }).click();
+  await page.keyboard.press("Control+z");
+  await expect(title).toHaveValue("");
+  await undo(page).click();
+  await expect(notice(page)).toContainText("元に戻しました");
 });
 
 test("元に戻す返事が届かなくても、戻っていれば、一覧に出る", async ({ page, post }) => {

@@ -68,6 +68,7 @@ describe("NoticeProvider", () => {
   });
 
   it("元に戻せるなら、ボタンと近道のキーを添える。結果を待つ間は、続けて押しても受け付けない", async () => {
+    place.path = "/articles/1";
     const waiting = deferred<Message>();
     const undo = vi.fn(() => waiting.promise);
     const { user } = open("削除しました", { undo });
@@ -102,7 +103,8 @@ describe("NoticeProvider", () => {
     expect(told()).toEqual(["公開しました"]);
   });
 
-  it("元に戻す間に閉じても、結果は伝える", async () => {
+  it("元に戻す間に閉じても、結果は伝える。閉じた後に伝えたものも残す", async () => {
+    place.path = "/articles/1";
     const waiting = deferred<Message>();
     const { user } = open("削除しました", { undo: () => waiting.promise });
     await user.click(send());
@@ -110,8 +112,20 @@ describe("NoticeProvider", () => {
     await user.click(inArea("お知らせを閉じる"));
     expect(told()).toEqual([]);
 
+    await user.click(send());
     waiting.resolve({ text: "元に戻しました" });
-    await waitFor(() => expect(told()).toEqual(["元に戻しました"]));
+    await waitFor(() => expect(told()).toEqual(["削除しました元に戻すCtrl + Z", "元に戻しました"]));
+  });
+
+  it("続けて同じことを伝えても、読み上げられるように、空けてあった枠で伝える", async () => {
+    const { user } = open();
+    await user.click(send());
+    const next = [...area().querySelectorAll("[aria-live]")].at(-1);
+    expect(next).toBeEmptyDOMElement();
+
+    await user.click(send());
+    expect(next).toHaveTextContent("保存しました");
+    expect(told()).toEqual(["保存しました"]);
   });
 
   it("伝えてから移った先でも見せ、そこを離れたら消す", async () => {
@@ -124,17 +138,21 @@ describe("NoticeProvider", () => {
     expect(area()).toHaveTextContent(/^$/);
   });
 
-  it("元に戻せるお知らせは、一覧から続けて記事を選んでいる間も残す", async () => {
+  it("元に戻せるお知らせは、一覧や答えから続けて記事を選んでいる間も残す", async () => {
     const { user, move } = open("削除しました", { undo: vi.fn() });
     move("/articles/1");
     await user.click(send());
 
-    for (const path of ["/articles", "/articles/2", "/articles/3", "/articles/new"]) {
+    for (const path of ["/articles", "/articles/2", "/", "/articles/3"]) {
       move(path);
-      expect(area()).toHaveTextContent("削除しました");
+      expect(told()).toEqual(["削除しました元に戻すCtrl + Z"]);
     }
+    // 書く画面では、書いたものを元に戻すキーなので、近道にしない
+    move("/articles/new");
+    expect(told()).toEqual(["削除しました元に戻す"]);
+    expect(inArea("元に戻す")).not.toHaveAttribute("aria-keyshortcuts");
     move("/articles");
-    expect(area()).toHaveTextContent(/^$/);
+    expect(told()).toEqual([]);
   });
 
   it("新しく伝えたら、入れ替えて、また移った先まで見せる", async () => {
