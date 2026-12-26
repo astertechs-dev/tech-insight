@@ -1,6 +1,6 @@
 # 画面の設計
 
-Next.js（App Router）と TypeScript で作る。対応するブラウザーは、Chrome と Edge の 111、Firefox の 128、Safari の 17.4 から後の版である。[Next.js](https://nextjs.org/docs/architecture/supported-browsers) と [Tailwind CSS](https://tailwindcss.com/docs/compatibility) が対応する版と、画面で使っている機能から決めた。自動テストは、Chromium だけで動かしている。
+Next.js（App Router）と TypeScript で作る。対応するブラウザーは、Chrome と Edge の 111、Firefox の 128、Safari の 17.4 から後の版である。[Next.js](https://nextjs.org/docs/architecture/supported-browsers) と [Tailwind CSS](https://tailwindcss.com/docs/compatibility) が対応する版と、画面で使っている機能から決めた。自動テストは、Chromium だけで動かしている。v1.0 を出す前に、同じ操作を、手元の Firefox 162 でも確かめた。Safari では確かめていない。
 
 ## 見た目の決まり
 
