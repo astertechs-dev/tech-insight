@@ -86,6 +86,18 @@ def test_question_does_not_wait_for_a_long_article(model: OnnxEmbedder) -> None:
     article.join()
 
 
+@pytest.mark.parametrize(("cpus", "threads"), [(24, 4), (2, 2)])
+def test_model_uses_only_a_few_threads(
+    monkeypatch: pytest.MonkeyPatch, cpus: int, threads: int
+) -> None:
+    """CPU の数だけ使うと、スレッドどうしが待ち合って、かえって遅くなる。"""
+    monkeypatch.setattr(os, "process_cpu_count", lambda: cpus)
+
+    model = OnnxEmbedder(BACKEND / "model")
+
+    assert model._model.get_session_options().intra_op_num_threads == threads
+
+
 def test_nothing_is_prepared_for_sending_usage_to_the_outside(tmp_path: Path) -> None:
     """ONNX Runtime が利用状況を送るときは、まず、端末を見分ける番号をホームに書き込む。"""
     environment = os.environ | {"HOME": str(tmp_path)}

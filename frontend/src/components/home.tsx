@@ -34,7 +34,7 @@ export function Home({ conditions, listing, view, waiting, onLeave, onOpen }: Ho
       <div className="@container flex flex-col gap-5">
         <h1 className="text-hero">何を解決したいですか？</h1>
         <SearchBox conditions={conditions} onAsk={onLeave} />
-        <Examples conditions={conditions} onAsk={onLeave} />
+        <Examples conditions={conditions} short onAsk={onLeave} />
       </div>
       <Waiting active={waiting}>
         {conditions.q ? "探しています…" : "記事を読み込んでいます…"}

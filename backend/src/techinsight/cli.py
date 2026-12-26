@@ -3,8 +3,10 @@
 import argparse
 import json
 import logging
+import os
 import sys
 from collections.abc import Sequence
+from contextlib import closing
 from http import HTTPStatus
 from http.client import HTTPConnection
 from pathlib import Path
@@ -87,18 +89,20 @@ def _evaluate(_: argparse.Namespace) -> int:
 
 def _benchmark(_: argparse.Namespace) -> int:
     """同じコンテナで動いている API に、画面と同じように HTTP で頼む。"""
-    api = HTTPConnection("127.0.0.1", 8000, timeout=60)
 
     def get(path: str, **params: str | int) -> Any:
-        api.request("GET", f"/api/v1{path}?{urlencode(params)}")
-        response = api.getresponse()
-        body = json.load(response)
+        # 1 本の接続では、何人かが同時に頼めない
+        with closing(HTTPConnection("127.0.0.1", 8000, timeout=60)) as api:
+            api.request("GET", f"/api/v1{path}?{urlencode(params)}")
+            response = api.getresponse()
+            body = json.load(response)
         if response.status != HTTPStatus.OK:
             raise RuntimeError(f"{path} を読めない: {body}")
         return body
 
-    print(f"記事 {get('/articles')['total']:,} 件。どの操作も {TIMES} 回ずつ頼む")
-    print("左の値は、100 回のうち 95 回が収まる時間")
+    total = get("/articles")["total"]
+    print(f"記事は {total:,} 件、CPU の数は {os.process_cpu_count()}")
+    print(f"どの操作も {TIMES} 回ずつ頼む。左の値は、100 回のうち 95 回が収まる時間")
     return _report(measure_speed(get))
 
 
