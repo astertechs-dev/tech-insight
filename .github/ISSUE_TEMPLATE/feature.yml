@@ -1,0 +1,19 @@
+name: 機能や改善
+description: 新しくできるようにしたいこと、直したい進め方や構成
+title: "feat: "
+body:
+  - type: textarea
+    id: background
+    attributes:
+      label: 背景
+      description: 誰が、何に困っているか。何ができるようになるとよいか
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: 完了条件
+      description: 終わったかどうかを、ほかの人でも確かめられる形で書く
+      placeholder: "- [ ] 一覧の記事を、カテゴリで絞り込める"
+    validations:
+      required: true

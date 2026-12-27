@@ -1,0 +1,338 @@
+@import "tailwindcss";
+@import "@fontsource/ibm-plex-sans-jp/400.css";
+@import "@fontsource/ibm-plex-sans-jp/600.css";
+@import "@fontsource/ibm-plex-sans-jp/700.css";
+@import "@fontsource/monaspace-neon/latin-400.css";
+@import "./prose.css";
+
+/*
+ * 見た目の決まり。色、書体、文字の大きさは、ここで決める。本文の見出しと文中のコードの大きさは prose.css に、
+ * サムネイルの技術の名前の大きさは thumbnail.tsx に書いた。
+ * Tailwind にはじめからある色と大きさは消してあり、ここにないものをクラスに書くと ESLint が失敗する。
+ */
+@theme {
+  /* 色は、左が明るい配色、右が暗い配色 */
+  --color-*: initial;
+
+  /* 面 */
+  --color-ground: light-dark(#ffffff, #0d1117);
+  --color-panel: light-dark(#f6f8fa, #141a22);
+  --color-inset: light-dark(#ffffff, #0d1117);
+  --color-control: light-dark(#edf1f4, #202731);
+  --color-hover: light-dark(#f3f5f7, #1a212b);
+  --color-popover: light-dark(#ffffff, #141a22);
+  --color-chosen: light-dark(#edf1f4, #2a3340);
+  /* 一覧の、開いている記事の行 */
+  --color-opened: light-dark(#e6eefa, #17294a);
+
+  /* 文字と線 */
+  --color-ink: light-dark(#171c23, #eff4fa);
+  --color-ink-muted: light-dark(#48525e, #b1bac6);
+  --color-ink-faint: light-dark(#55606d, #98a2af);
+  --color-line: light-dark(#e1e6eb, #2b323c);
+  --color-line-strong: light-dark(#b9c2cc, #4a5563);
+  /* 書く欄と、選ぶところの枠。どこに書けるのかが、枠だけで分かるように、ほかの線より濃くする */
+  --color-line-field: light-dark(#848f9c, #5c6776);
+
+  /* 役割のある色。青は、押してほしいボタン、リンク、近さ、開いている記事、現在地に使う。赤は、間違いや失敗と、
+     消すボタンに使う */
+  --color-action: light-dark(#17479e, #2f62c4);
+  --color-on-action: #ffffff;
+  --color-focus: light-dark(#17479e, #8ab2ff);
+  --color-link: light-dark(#17479e, #8ab2ff);
+  --color-danger: light-dark(#b4232b, #ff8f92);
+  --color-on-danger: light-dark(#ffffff, #0d1117);
+
+  /* 探した語に一致したところと、編集がぶつかったときの違うところ。背景と、その下の線 */
+  --color-mark: light-dark(#ffe58f, #54430f);
+  --color-mark-line: light-dark(#a87400, #d3a625);
+
+  /* 記事のサムネイルの面と、その上の文字。カテゴリごとに、青の濃さを変える */
+  --color-ai: light-dark(#10264f, #1b3a73);
+  --color-backend: light-dark(#17479e, #2458b8);
+  --color-devops: light-dark(#d9e6f8, #b4caea);
+  --color-frontend: light-dark(#48658f, #4d6b98);
+  --color-on-category: #ffffff;
+  --color-on-devops: #10264f;
+
+  /* 配色を切り替えるスイッチ。空、雲と星、つまみ */
+  --color-sky: light-dark(#d9e6f8, #10264f);
+  --color-cloud: light-dark(#ffffff, #d9e6f8);
+  --color-knob: light-dark(#ffffff, #d9e6f8);
+  --color-on-knob: light-dark(#17479e, #10264f);
+
+  /* コード。明るい配色でも、暗い面に置く */
+  --color-code-ground: light-dark(#0d1117, #080b10);
+  --color-code-bar: #141a22;
+  --color-code-hover: #202731;
+  --color-code-line: #2b323c;
+  --color-code-ink: #e3e9f1;
+  --color-code-muted: #a3adba;
+  --color-code-keyword: #8fbbff;
+  --color-code-string: #7fd6b1;
+  --color-code-number: #ffb27a;
+  --color-code-comment: #8f99a6;
+
+  /* 書体。太さは、文章に 3 つ、コードに 1 つだけを読み込んでいる */
+  --font-*: initial;
+  --font-sans: "IBM Plex Sans JP", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  --font-mono: "Monaspace Neon", "BIZ UDGothic", ui-monospace, monospace;
+  --font-weight-*: initial;
+  --font-weight-normal: 400;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+
+  /* 文字の大きさ。行の高さと太さも、組にして決める。cqi は、文字を置いているところの幅の 1% */
+  --text-*: initial;
+  --leading-*: initial;
+  --leading-tight: 1.2; /* 大きさを、枠の幅から決める文字に使う */
+  --tracking-*: initial;
+
+  /* 開いている記事の題名と、その主題 */
+  --text-title: clamp(1.5rem, 1.2rem + 1.6cqi, 1.875rem);
+  --text-title--line-height: 1.35;
+  --text-title--font-weight: 600;
+
+  --text-subtitle: 1.125rem;
+  --text-subtitle--line-height: 1.5;
+  --text-subtitle--font-weight: 400;
+
+  /* はじめの画面の見出し */
+  --text-hero: 1.75rem;
+  --text-hero--line-height: 1.4;
+  --text-hero--font-weight: 700;
+
+  /* 一覧や、記事を書く画面の見出し。書いている記事の題名も、同じ大きさにする */
+  --text-heading: 1.5rem;
+  --text-heading--line-height: 1.45;
+  --text-heading--font-weight: 700;
+
+  /* うまくいかなかった理由や、確かめてほしいことの見出し */
+  --text-verdict: 1.25rem;
+  --text-verdict--line-height: 1.45;
+  --text-verdict--font-weight: 700;
+
+  /* 画面の中の、まとまりの見出し */
+  --text-section: 1rem;
+  --text-section--line-height: 1.5;
+  --text-section--font-weight: 700;
+
+  --text-card: 1.125rem;
+  --text-card--line-height: 1.45;
+  --text-card--font-weight: 600;
+
+  --text-row: 0.9375rem;
+  --text-row--line-height: 1.5;
+  --text-row--font-weight: 700;
+
+  /* 質問を書く欄 */
+  --text-ask: 1.125rem;
+  --text-ask--line-height: 1.5;
+  --text-ask-again: 1rem;
+  --text-ask-again--line-height: 1.5;
+
+  /* サムネイルの、背景の飾りの文字と、題名をそのまま入れる文字 */
+  --text-ornament: 62cqi;
+  --text-ornament--line-height: 1;
+  --text-ornament--font-weight: 700;
+  --text-ornament-wide: 18.75rem;
+  --text-ornament-wide--line-height: 1;
+  --text-ornament-wide--font-weight: 700;
+  --text-cover: 11.5cqi;
+  --text-cover--line-height: 1.2;
+  --text-cover--font-weight: 600;
+
+  --text-body: 0.9375rem;
+  --text-body--line-height: 1.6;
+
+  /* 書き込む欄。指で押す画面では、下で大きくする */
+  --text-field: 0.9375rem;
+  --text-field--line-height: 1.6;
+
+  --text-ui: 0.875rem;
+  --text-ui--line-height: 1.5;
+
+  --text-data: 0.8125rem;
+  --text-data--line-height: 1.5;
+
+  /* 記事の本文と、その中のコード */
+  --text-prose: 1.125rem;
+  --text-prose--line-height: 1.8;
+
+  --text-code: 0.875rem;
+  --text-code--line-height: 1.65;
+
+  /* 一覧と記事を、横に並べられる画面の幅 */
+  --breakpoint-beside: 56.25rem;
+  /* 横に並べた一覧を、広く取れる画面の幅 */
+  --breakpoint-wide: 75rem;
+
+  /* 記事を書く画面で、本文と見え方を左右に並べても、なお横にほかの項目を置ける幅 */
+  --container-editor: 64.5rem;
+
+  /* 画面の左右の余白と、押せるものの高さ */
+  --spacing-gutter: clamp(1rem, 2.4vw, 2rem);
+  --spacing-control: 2.25rem;
+
+  /* 画面の下のお知らせがふさぐ高さ。見せている間だけ、notice-provider.tsx が測って入れる */
+  --spacing-notice: 0px;
+  /* 縦に並べた画面で、下に留めた質問の欄と、その上のお知らせがふさぐ高さ */
+  --spacing-docked: calc(6rem + var(--spacing-notice));
+
+  /* 本文を書く欄の高さ。題名も一緒に、1 つの画面に収める */
+  --spacing-writing: max(22rem, 100svh - 24.5rem);
+
+  /* 角の丸みと影 */
+  --shadow-*: initial;
+  --shadow-popover: 0 16px 40px -16px light-dark(rgb(23 28 35 / 0.3), rgb(0 0 0 / 0.8));
+  --shadow-box: 0 1px 2px light-dark(rgb(23 28 35 / 0.05), rgb(0 0 0 / 0.4));
+  --radius-*: initial;
+  --radius-control: 0.5rem;
+  --radius-thumbnail: 0.625rem;
+  --radius-card: 0.75rem;
+
+  /* 押すと開くもの。開いたことと、どこから出たのかが分かるように、少しだけ動かす */
+  --animate-open: open 160ms ease-out;
+  @keyframes open {
+    from {
+      opacity: 0;
+      translate: 0 -0.5rem;
+    }
+  }
+}
+
+/* いくつかから 1 つを選ぶ部品の中の、選んでいるもの。リンクでも、ボタンでも、ラジオボタンの隣の文字でも使える */
+@custom-variant chosen (&:is([aria-current="true"], [aria-pressed="true"], input:checked + *));
+
+/* 暗い配色で見せているとき。色は `light-dark()` で決め、位置や形を変えるときだけ使う */
+@custom-variant dark {
+  &:is(:root[data-theme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:not(:root[data-theme="light"] *) {
+      @slot;
+    }
+  }
+}
+
+/* 枠は影で描いているので、OS の高コントラストでは消える。そのときは、本物の線で描く */
+@utility inset-ring {
+  @media (forced-colors: active) {
+    border: 1px solid;
+  }
+}
+
+/* 下に欄を留めても、記事を読むところが十分に残る高さの画面 */
+@custom-variant roomy (@media (min-height: 40rem));
+
+@layer base {
+  :root {
+    color-scheme: light dark;
+    background: var(--color-ground);
+    color: var(--color-ink);
+    accent-color: var(--color-focus);
+    scrollbar-color: var(--color-line-strong) transparent;
+  }
+
+  /* 使う人が選んだ配色。選んでいなければ、OS の設定に合わせる */
+  :root[data-theme="light"] {
+    color-scheme: light;
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+  }
+
+  /* 指で押す画面では、押せるものを大きくする */
+  @media (pointer: coarse) {
+    :root {
+      --spacing-control: 2.75rem;
+      --text-field: 1rem; /* 16px より小さいと、iOS は、欄を選んだときに画面を拡大する */
+    }
+  }
+
+  /* 線は、画面が硬く見えないように薄くしている。OS で「コントラストを上げる」を選んだ人には、どの面の上でも見分けられる濃さにする */
+  @media (prefers-contrast: more) {
+    :root {
+      --color-line: #78838f;
+      --color-line-strong: #78838f;
+      --color-line-field: #78838f;
+    }
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    text-wrap: balance;
+    word-break: auto-phrase; /* 日本語を、文節の切れ目で折り返す */
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  /* 押している間は薄くして、押せたことを伝える。指で押す画面では、重ねたときの見た目がないので、これだけが手応えになる */
+  :is(a, button, summary) {
+    transition: opacity 120ms;
+
+    &:active:not([aria-disabled="true"]) {
+      opacity: 0.6;
+      transition-duration: 0s;
+    }
+  }
+
+  /* 今は押せないもの。現在地を失わないように、選べるままにしてある。色は `Button` で決める */
+  [aria-disabled="true"] {
+    cursor: default;
+  }
+
+  /* 後ろの画面を暗くして、押せないことを示す。古いブラウザーでは、ここに上の色を使えないので、直接書く */
+  dialog::backdrop {
+    background: rgb(0 0 0 / 0.5);
+    overflow: hidden;
+  }
+
+  /* 後ろの画面を、つられて送らないようにする */
+  dialog,
+  dialog::backdrop {
+    overscroll-behavior: contain;
+  }
+
+  /* 記入例の行の高さはブラウザーが決めていて、変えられない。余白がないと、g や y の下のほうが切れて見える */
+  ::placeholder {
+    padding-block: 0.25em;
+  }
+
+  :focus-visible {
+    border-radius: var(--radius-control);
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: --alpha(var(--color-focus) / 32%);
+  }
+}
+
+/*
+ * 並べ替えて見せるときに、Tab キーと読み上げの順を、見た目に合わせる。対応していないブラウザーでは、HTML の順になる。
+ * すぐ下の要素には、`tabIndex={-1}` を付けない。付けると、その中のものにも、Tab キーで移れなくなる。
+ */
+@utility reading-visual {
+  reading-flow: flex-visual;
+}
+
+/*
+ * OS で高コントラストにしていると、部品で決めた色は使われず、押せないものも、押せるものと同じ色になる。
+ * `Button` の色より優先するように、`@layer` の外に置く。
+ */
+@media (forced-colors: active) {
+  [aria-disabled="true"] {
+    color: GrayText;
+  }
+}

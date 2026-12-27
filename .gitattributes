@@ -1,0 +1,10 @@
+# どの OS で編集しても、改行を LF に揃える
+* text=auto eol=lf
+
+# 受け取ったデータには手を加えない
+*.csv -text
+
+# 自動で作るファイルは、差分の表示をたたむ
+uv.lock linguist-generated
+package-lock.json linguist-generated
+schema.d.ts linguist-generated
