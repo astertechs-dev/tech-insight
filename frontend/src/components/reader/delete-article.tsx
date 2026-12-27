@@ -130,6 +130,9 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
   async function askAgain() {
     const { queryKey } = articleQuery(article.id);
     await client.resetQueries({ queryKey });
+    // 受け取り直すのは、見えている記事だけ。「戻る」で閉じた記事は、ここで尋ねる
+    const state = client.getQueryState(queryKey);
+    if (!state || state.status === "pending") await client.prefetchQuery(articleQuery(article.id));
     if (isNotFound(client.getQueryState(queryKey)?.error)) {
       notify(ALREADY_GONE, { undo: () => restore(article.id) });
     }

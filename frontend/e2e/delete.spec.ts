@@ -716,6 +716,32 @@ test("選ばずに見ていた記事が、返事のないまま消えていた�
   await expect(link(page, "返事のないまま消える記事")).toBeVisible();
 });
 
+test("返事のないまま「戻る」で閉じた記事が消えていたら、そう伝える。元に戻せば、また読める", async ({
+  page,
+  post,
+}) => {
+  const path = await post("返事のないまま閉じる記事", "消した本文");
+  await post("手前に並ぶ記事", "残る本文"); // 一覧の始めの記事だと、閉じても、横に見えたまま残る
+  await page.goto("/articles?category=DevOps&author=Tanaka&year=2020");
+  const row = rows(page).filter({ hasText: "返事のないまま閉じる記事" });
+  await row.click();
+  await read(page, "消した本文");
+  await page.route(`**/api/v1${path}?*`, async (route) => {
+    await route.fetch(); // 記事は消えている
+    await route.abort();
+  });
+  await start(page).click();
+  await choice(page, "削除する").click();
+  await expect(dialog(page).getByRole("alert")).toContainText("削除できたか、分かりません");
+  await page.goBack();
+
+  await expect(notice(page)).toContainText("すでに削除されています");
+  await expect(row).toHaveCount(0);
+  await undo(page).click();
+  await row.click();
+  await read(page, "消した本文");
+});
+
 test("一覧に 1 件だけの記事を、選ばずに見たまま消すと、一覧の見出しから続けられる", async ({
   page,
   post,

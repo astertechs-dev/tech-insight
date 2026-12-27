@@ -43,14 +43,18 @@ const unanswered = () => Promise.reject<Response>(new TypeError("offline"));
 const answer = vi.fn<(url: string) => Response | Promise<Response>>();
 /** API に届いた、元に戻してほしいという頼み */
 const answerRestore = vi.fn<(url: string) => Response | Promise<Response>>();
+/** API に届いた、記事があるかの問い合わせ */
+const answerRead = vi.fn<(url: string) => Response | Promise<Response>>();
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   answer.mockImplementation(DELETED);
   answerRestore.mockImplementation(() => Response.json(ARTICLE));
+  answerRead.mockImplementation(unanswered);
   vi.stubGlobal("fetch", async ({ url, method }: Request) => {
     const path = url.replace(window.location.origin, "");
     if (method === "PUT") return answerRestore(path);
+    if (method === "GET") return answerRead(path);
     expect(method).toBe("DELETE");
     return answer(path);
   });
@@ -370,8 +374,9 @@ describe("DeleteArticle", () => {
     expect(screen.getByRole("article")).not.toHaveFocus();
   });
 
-  it("返事が届かないまま、枠と一緒に記事を閉じたら、消えていてもよいように、一覧を受け取り直す", async () => {
+  it("返事が届かないまま、枠と一緒に記事を閉じたら、記事があるかを尋ね、消えていたと伝える", async () => {
     answer.mockImplementation(unanswered);
+    answerRead.mockImplementation(NOT_FOUND);
     const { client, user, ask, leave } = open();
     await ask();
     await user.click(button("削除する"));
@@ -379,7 +384,9 @@ describe("DeleteArticle", () => {
     const list = articlesQuery(LISTING.conditions).queryKey;
     client.setQueryData(list, LISTING);
     leave();
-    await waitFor(() => expect(client.getQueryState(list)?.isInvalidated).toBe(true));
+    await waitFor(() => expect(notice()).toHaveTextContent("すでに削除されています"));
+    expect(answerRead.mock.calls).toEqual([["/api/v1/articles/5"]]);
+    expect(client.getQueryState(list)?.isInvalidated).toBe(true);
   });
 
   it("返事がなければ、もう一度試せる。先に消えていたら、そう伝えて一覧に戻る", async () => {
