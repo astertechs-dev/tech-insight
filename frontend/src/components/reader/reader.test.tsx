@@ -176,7 +176,8 @@ describe("Reader", () => {
     expect(screen.getByRole("dialog")).toHaveTextContent("記事 2: 副題");
 
     move(3);
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument(); // 次の記事が届くのを待たない
+    await screen.findByRole("heading", { level: 1, name: /^記事 3/ });
     act(() => screen.getByRole("button", { name: "この記事を削除" }).click());
     expect(screen.getByRole("dialog")).toHaveTextContent("記事 3: 副題");
   });

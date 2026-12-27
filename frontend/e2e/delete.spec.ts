@@ -444,6 +444,40 @@ test("続けて押しても、確かめる前には消えない", async ({ page,
   expect((await page.request.get(`/api/v1${path}`)).status()).toBe(200);
 });
 
+for (const [width, height] of [
+  [390, 844],
+  [1440, 900],
+] as const) {
+  test(`${width}×${height} の画面で、確かめる枠を開いたまま「戻る」を押すと、枠も閉じて、一覧の元の行から続けられる`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto("/articles");
+    const row = rows(page).first(); // 始めの記事は、閉じても、一覧の横に残る
+    const before = await top(row);
+    await row.click();
+    await start(page).click();
+    await expect(dialog(page)).toBeVisible();
+    await page.goBack();
+
+    await expect(row).toBeFocused();
+    expect(await top(row)).toBeCloseTo(before, 0);
+    await expect(dialog(page)).toBeHidden();
+    await rows(page).nth(1).click({ trial: true }); // 見えない枠が残っていると、押せない
+  });
+}
+
+test("確かめる枠を開いたまま、画面を縦に持ち替えても、枠は見えている", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.goto("/articles");
+  await start(page).click();
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await expect(dialog(page)).toBeInViewport({ ratio: 1 });
+  await choice(page, "キャンセル").click();
+  await expect(reader(page)).toBeHidden(); // 狭い画面では、選ぶまで、一覧だけを見せる
+  await rows(page).first().click({ trial: true });
+});
+
 test("枠が画面に入りきらなくても、どの記事なのかから見せる", async ({ page, post }) => {
   await page.setViewportSize({ width: 320, height: 480 });
   await page.goto(await post("長い題名".repeat(50), "長い題名の本文"));

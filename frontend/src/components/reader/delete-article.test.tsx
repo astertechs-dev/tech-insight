@@ -345,6 +345,36 @@ describe("DeleteArticle", () => {
     expect(screen.getByRole("article")).toHaveFocus();
   });
 
+  it("枠を開いたまま「戻る」で閉じても、一覧の始めの記事として残るなら、枠を閉じる", async () => {
+    const { ask, preview } = open();
+    await ask();
+    preview();
+    expect(dialog()).not.toBeInTheDocument();
+  });
+
+  it("ほかの人の更新で断られた後に「戻る」で閉じたら、もう読んでいないので、現在地を記事へ移さない", async () => {
+    answer.mockImplementation(refused(409, "article-conflict"));
+    const { user, ask, preview } = open();
+    await ask();
+    await user.click(button("削除する"));
+    await screen.findByRole("alert");
+    preview();
+    expect(dialog()).not.toBeInTheDocument();
+    expect(screen.getByRole("article")).not.toHaveFocus();
+  });
+
+  it("返事が届かないまま、枠と一緒に記事を閉じたら、消えていてもよいように、一覧を受け取り直す", async () => {
+    answer.mockImplementation(unanswered);
+    const { client, user, ask, leave } = open();
+    await ask();
+    await user.click(button("削除する"));
+    await screen.findByRole("alert");
+    const list = articlesQuery(LISTING.conditions).queryKey;
+    client.setQueryData(list, LISTING);
+    leave();
+    await waitFor(() => expect(client.getQueryState(list)?.isInvalidated).toBe(true));
+  });
+
   it("返事がなければ、もう一度試せる。先に消えていたら、そう伝えて一覧に戻る", async () => {
     answer.mockImplementationOnce(unanswered);
     const { user, ask } = open();

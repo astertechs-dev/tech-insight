@@ -1,7 +1,7 @@
 "use client";
 
 import { hashKey, type QueryClient, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { type ApiError, isConflict, isNotFound, isUnanswered } from "@/lib/api/error";
 import { deleteArticle, restoreArticle } from "@/lib/api/mutations";
@@ -60,12 +60,21 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
   const [failure, setFailure] = useState<ApiError>();
   const outdated = !!failure && isConflict(failure);
 
+  // 「戻る」でほかの画面へ移っても、一覧の始めの記事なら、この部品は残る。開いたままの枠は、見えなくても、ほかのものを押せなくする。
+  // 閉じた記事の行へ現在地を移すより先に、枠を閉じる
+  const here = hrefWith(conditions, { article: conditions.article });
+  const askedAt = useRef(here);
+  useLayoutEffect(() => dialog.current?.close(), [here]);
+
   // 消した記事は、元に戻さなければ、閉じた後で忘れる。見えている間に忘れると、もう一度受け取ろうとする
   const [deleted, setDeleted] = useState<Deleted>();
   const leave = useEffectEvent(() => {
-    if (!deleted) return;
-    if (conditions.article === deleted.id) leaveRow(deleted);
-    forget(client, deleted.id);
+    if (deleted) {
+      if (conditions.article === deleted.id) leaveRow(deleted);
+      forget(client, deleted.id);
+    } else if (asked && failure && !sending) {
+      review(failure); // 枠を開いたままなくなると、閉じたことが届かない
+    }
   });
   useEffect(() => () => leave(), []);
   // 一覧の始めの記事なら、消して閉じても、横に見えたまま残る。一覧から先になくして、次の記事と入れ替える
@@ -77,6 +86,7 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
   }, [client, deleted, conditions.article]);
 
   function open() {
+    askedAt.current = here;
     // 開くと、中のはじめのボタンに現在地が移るので、中身を先に描いておく
     flushSync(() => {
       setFailure(undefined);
@@ -99,6 +109,7 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
   /** 断られてから枠を閉じたら、今の記事を見せる。 */
   function review(failure: ApiError) {
     if (isConflict(failure)) {
+      if (askedAt.current !== here) return; // ほかの画面へ移ったので、もう読んでいない
       // 最新の内容は、断られたときに受け取り直している
       const reader = dialog.current?.closest("article");
       reader?.focus({ preventScroll: true });
