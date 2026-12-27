@@ -367,8 +367,9 @@ test("消した後に続けて記事を選んでも、Ctrl キーと Z で元に
   await choice(page, "削除する").click();
   await expect(link(page, "近道で戻す記事")).toHaveCount(0);
   for (const at of [3, 5]) {
+    const title = await rows(page).nth(at).textContent();
     await rows(page).nth(at).click();
-    await expect(page).toHaveURL(/\/articles\/\d+\?/);
+    await expect(reader(page)).toHaveAccessibleName(title!);
   }
 
   await box(page).fill("書きかけ");
