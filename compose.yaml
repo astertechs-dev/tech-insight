@@ -1,3 +1,7 @@
+# db、api、web は、異常終了したら自動で起動し直す（restart）。自分で止めたときは、止まったままになる。
+# on-failure にすると、画面は、止めるときも 0 以外の番号で終わるので、自分で止めた後でも、
+# Docker を起動し直しただけで動き出してしまう。RESTART_POLICY は、CI だけで使う
+
 x-backend: &backend
   build: ./backend
   environment:
@@ -8,6 +12,7 @@ x-backend: &backend
 services:
   db:
     image: pgvector/pgvector:0.8.7-pg18
+    restart: ${RESTART_POLICY:-unless-stopped}
     environment:
       POSTGRES_USER: techinsight
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-techinsight}
@@ -38,6 +43,7 @@ services:
 
   api:
     <<: *backend
+    restart: ${RESTART_POLICY:-unless-stopped}
     ports:
       - 127.0.0.1:${API_PORT:-8000}:8000
     depends_on:
@@ -50,6 +56,7 @@ services:
 
   web:
     build: ./frontend
+    restart: ${RESTART_POLICY:-unless-stopped}
     environment:
       API_ORIGIN: http://api:8000
     ports:
