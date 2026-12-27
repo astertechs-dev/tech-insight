@@ -3,7 +3,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { usePathname, useSearchParams } from "next/navigation";
 import { type ComponentProps, type MouseEvent, useEffect, useEffectEvent } from "react";
-import { articleIn, LIST_PATH } from "@/lib/conditions";
+import { isExploring } from "@/lib/conditions";
 import { reload } from "@/lib/reload";
 
 /**
@@ -70,8 +70,7 @@ export function useCatchUp() {
   const catchUp = useEffectEvent((givingUp = false) => {
     const { href, pathname, searchParams } = new URL(window.location.href);
     // 変わっていないのに知らせると、ほかの画面へ移る途中だったときに、取り消してしまう
-    const ours = pathname === "/" || pathname === LIST_PATH || articleIn(pathname) !== undefined;
-    if (!ours || `${pathname}?${searchParams}` === shown) return;
+    if (!isExploring(pathname) || `${pathname}?${searchParams}` === shown) return;
     if (givingUp) return reload();
     const { chosen, left } = window.history.state ?? {};
     window.history.replaceState({ chosen, left }, "", href);

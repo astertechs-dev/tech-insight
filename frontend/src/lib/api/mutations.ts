@@ -43,3 +43,10 @@ export async function deleteArticle(id: number, version: number) {
     });
   }
 }
+
+/** 消した記事を元に戻し、戻した記事を受け取る。返事が届かなくても、続けて試せる。 */
+export function restoreArticle(id: number) {
+  return callApi((api) =>
+    api.PUT("/api/v1/articles/{article_id}/restore", { params: { path: { article_id: id } } }),
+  );
+}

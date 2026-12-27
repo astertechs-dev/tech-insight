@@ -254,6 +254,23 @@ test("編集している間に記事が消されても、書いたものは残�
   await expect(page.getByRole("heading", { name: "このページはありません" })).toBeVisible();
 });
 
+test("読んでいた記事が消された後で、編集を続けようとすると、すぐに消されていることが分かる", async ({
+  page,
+  request,
+  post,
+}) => {
+  const path = await post("題名", CONTENT);
+  await page.goto(`${path}/edit`);
+  await title(page).fill("書き直した題名");
+  await link(page, "記事に戻る").click();
+  await expect(reader(page)).toContainText("30 秒だけ待つ。");
+  await removeByOther(request, path);
+  await link(page, "編集を続ける").click();
+
+  await expect(page.getByRole("region", { name: "この記事は、削除されています" })).toBeVisible();
+  await expect(title(page)).toHaveValue("書き直した題名");
+});
+
 test("返事を待つ間に移った先で、返事が届かないと分かっても、続きを書く画面に戻れる", async ({
   page,
   post,
@@ -307,6 +324,18 @@ test("画面が小さく、文字が大きくても、移った先で、保存�
   await open.focus();
   await expect(open).toBeInViewport({ ratio: 1 });
   expect(await width(page)).toBe(320);
+});
+
+test("狭い画面で、長い記事の終わりから編集を始めても、画面の始めから開く", async ({
+  page,
+  post,
+}) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  await page.goto(await post("題名", "長い本文\n\n".repeat(30)));
+  await link(page, "編集").click();
+
+  await expect(page.getByRole("heading", { name: "記事を編集" })).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => scrollY)).toBe(0);
 });
 
 test("狭い画面でも、横にはみ出さずに、編集して、両方の内容を見比べられる", async ({

@@ -52,6 +52,11 @@ export function articleIn(pathname: string | null): number | undefined {
 /** 記事の一覧の画面 */
 export const LIST_PATH = "/articles";
 
+/** 記事を探して読む画面か。はじめの画面、一覧、質問の答え、記事の間は、開き直さずに移る。 */
+export function isExploring(pathname: string): boolean {
+  return pathname === "/" || pathname === LIST_PATH || articleIn(pathname) !== undefined;
+}
+
 /**
  * 条件の一部を変えた URL を作る。はじめから決まっている値は省く。
  *

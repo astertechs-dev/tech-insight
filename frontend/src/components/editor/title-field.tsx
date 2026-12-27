@@ -24,10 +24,10 @@ export function TitleField({ value, onChange, error }: TitleFieldProps) {
             }}
             className={`col-start-1 row-start-1 h-full resize-none overflow-hidden text-heading ${INPUT_CLASSES}`}
           />
-          {/* 同じ文字を、同じ幅で、見えないように置き、欄をその高さに合わせる */}
+          {/* 同じ文字を、同じ幅と枠で、見えないように置き、欄をその高さに合わせる */}
           <span
             aria-hidden
-            className="invisible col-start-1 row-start-1 px-3 py-1.5 text-heading wrap-anywhere whitespace-pre-wrap"
+            className="invisible col-start-1 row-start-1 px-3 py-1.5 text-heading wrap-anywhere whitespace-pre-wrap inset-ring"
           >
             {value}&#8203;
           </span>

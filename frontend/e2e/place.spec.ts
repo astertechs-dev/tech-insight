@@ -1,5 +1,5 @@
 import { expect, type Page, type Route, test } from "@playwright/test";
-import { box, current, link, method, pathTo, reader, rows, scrolled } from "./support";
+import { box, current, heading, link, method, pathTo, reader, rows, scrolled } from "./support";
 
 const QUESTION = "デプロイ中にサービスを止めたくない";
 
@@ -11,6 +11,12 @@ async function scrollDown(page: Page, row: number) {
   const place = await scrolled(page);
   expect(place).toBeGreaterThan(200);
   return place;
+}
+
+/** 行を押して、記事が開くのを待つ。開くときに一覧の位置が決まるので、待たずに送ると、始めに戻る。 */
+async function open(page: Page, row: number) {
+  await rows(page).nth(row).click();
+  await expect(heading(page)).toBeVisible();
 }
 
 /** これから尋ねるものの答えを、遅らせる。 */
@@ -46,7 +52,7 @@ test.describe("「戻る」で帰った一覧の位置", () => {
     const when = waited ? "次の答えを待っている間" : "次の質問をした直後";
     test(`${when}に戻っても、離れたところを見せる`, async ({ page }) => {
       await page.goto(pathTo({ q: QUESTION }));
-      await rows(page).first().click();
+      await open(page, 0);
       const place = await scrollDown(page, 14);
       await slowDown(page);
 
@@ -61,7 +67,7 @@ test.describe("「戻る」で帰った一覧の位置", () => {
 
   test("記事を開いたまま次の質問をしてから戻っても、離れたところを見せる", async ({ page }) => {
     await page.goto(pathTo({ q: QUESTION }));
-    await rows(page).first().click();
+    await open(page, 0);
     const place = await scrollDown(page, 20);
 
     await box(page).fill("データベースの検索が遅い");
@@ -87,7 +93,7 @@ test("同じ質問をもう一度すると、記事を開いていてもいな�
     () => method(page, "意味").click(), // 今の探し方を、もう一度選ぶ
   ];
   for (const ask of asks) {
-    await rows(page).nth(12).click();
+    await open(page, 12);
     await scrollDown(page, 14);
     await box(page).fill(QUESTION);
     await ask();

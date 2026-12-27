@@ -1,10 +1,11 @@
 import { expect, type Page } from "@playwright/test";
-import { heading, link, reader, rows, tabTo, test, top, width } from "./support";
+import { box, heading, link, pathTo, reader, rows, tabTo, test, top, width } from "./support";
 
 const start = (page: Page) => page.getByRole("button", { name: "この記事を削除" });
 const dialog = (page: Page) => page.getByRole("dialog", { name: "この記事を削除しますか？" });
 const choice = (page: Page, name: string) => dialog(page).getByRole("button", { name });
 const notice = (page: Page) => page.getByRole("region", { name: "お知らせ" });
+const undo = (page: Page) => notice(page).getByRole("button", { name: "元に戻す" });
 /** 本文が届くのを待つ */
 const read = (page: Page, text: string) => expect(reader(page).getByText(text)).toBeVisible();
 
@@ -33,7 +34,7 @@ for (const [screen, viewport] of [
 
       await start(page).click();
       await expect(dialog(page)).toHaveAccessibleDescription(
-        /^消す記事 ?: 副題 DevOps Tanaka 2020\/1\/1 削除すると、元には戻せません。$/,
+        /^消す記事 ?: 副題 DevOps Tanaka 2020\/1\/1 削除した直後なら、元に戻せます。$/,
       );
       await expect(dialog(page)).toBeInViewport({ ratio: 1 });
       await choice(page, "削除する").click();
@@ -46,9 +47,96 @@ for (const [screen, viewport] of [
       await expect(rows(page).first()).toBeFocused();
       expect(Math.abs((await top(rows(page).first())) - height)).toBeLessThan(50);
       expect((await page.request.get(`/api/v1${path}`)).status()).toBe(404);
+      await box(page).click({ trial: true }); // お知らせが重ならず、続けて質問できる
     });
   });
 }
+
+test("間違えて消しても、すぐに元に戻せる。一覧の同じところに戻り、続けて読める", async ({
+  page,
+  post,
+}) => {
+  const path = await post("間違えて消す記事", "戻ってくる本文");
+  const list = "/articles?category=DevOps&author=Tanaka&sort=oldest";
+  await page.goto(list);
+  const order = () => rows(page).evaluateAll((all) => all.map((row) => row.getAttribute("href")));
+  const before = await order();
+  await link(page, /^間違えて消す記事/).click();
+  await read(page, "戻ってくる本文");
+  await start(page).click();
+  await choice(page, "削除する").click();
+  await expect(link(page, /^間違えて消す記事/)).toHaveCount(0);
+
+  await undo(page).click();
+  await expect(notice(page)).toContainText("元に戻しました");
+  await expect.poll(order).toEqual(before);
+  await expect(page).toHaveURL(list); // 見ているところからは、動かさない
+  await link(page, "記事を開く").click();
+  await expect(page).toHaveURL(path + new URL(list, page.url()).search);
+  await read(page, "戻ってくる本文");
+});
+
+test("消した後に続けて記事を選んでも、Ctrl キーと Z で元に戻せる。文字を書く欄では、書いたものを戻す", async ({
+  page,
+  post,
+}) => {
+  await post("近道で戻す記事", "戻ってくる本文");
+  await page.goto(pathTo({ q: "近道で戻す記事" }));
+  await link(page, "近道で戻す記事").click();
+  await read(page, "戻ってくる本文");
+  await start(page).click();
+  await choice(page, "削除する").click();
+  await expect(link(page, "近道で戻す記事")).toHaveCount(0);
+  for (const at of [3, 5]) {
+    await rows(page).nth(at).click();
+    await expect(page).toHaveURL(/\/articles\/\d+\?/);
+  }
+
+  await box(page).fill("書きかけ");
+  await page.keyboard.press("Control+z");
+  await expect(box(page)).toHaveValue("");
+  await expect(undo(page)).toBeVisible();
+  await reader(page).focus();
+  await page.keyboard.press("Control+z");
+  await expect(notice(page)).toContainText("元に戻しました");
+  await expect(link(page, "近道で戻す記事")).toBeVisible();
+});
+
+test("消した後に記事を書いていても、元に戻せる。Ctrl キーと Z は、書いたものを戻すのに使う", async ({
+  page,
+  post,
+}) => {
+  await page.goto(await post("書く前に消す記事", "戻ってくる本文"));
+  await start(page).click();
+  await choice(page, "削除する").click();
+  await expect(undo(page)).toBeVisible();
+  await link(page, "記事を書く").click();
+
+  const title = page.getByRole("textbox", { name: "タイトル" });
+  await title.fill("書きかけ");
+  // 欄の外を押した後でも、書いたものを戻す
+  await page.getByRole("heading", { name: "記事を書く", level: 1 }).click();
+  await page.keyboard.press("Control+z");
+  await expect(title).toHaveValue("");
+  await undo(page).click();
+  await expect(notice(page)).toContainText("元に戻しました");
+});
+
+test("元に戻す返事が届かなくても、戻っていれば、一覧に出る", async ({ page, post }) => {
+  await post("返事のないまま戻る記事", "戻ってくる本文");
+  await page.goto("/articles?sort=oldest");
+  await start(page).click();
+  await choice(page, "削除する").click();
+  await expect(link(page, "返事のないまま戻る記事")).toHaveCount(0);
+  await page.route("**/restore", async (route) => {
+    await route.fetch(); // 記事は戻っている
+    await route.abort();
+  });
+  await undo(page).click();
+
+  await expect(notice(page)).toContainText("元に戻せたか、分かりません");
+  await expect(link(page, "返事のないまま戻る記事")).toBeVisible();
+});
 
 test("続けて押しても、確かめる前には消えない", async ({ page, post }) => {
   const path = await post("押し間違えた記事", "残る本文");
@@ -110,6 +198,14 @@ test("キーボードだけで消せる。確かめている間は、後ろの�
   await expect(page).toHaveURL("/articles");
   await expect(notice(page)).toContainText("削除しました");
   await expect(page.locator(":focus")).toHaveId("results"); // 一覧にない記事だったので、一覧の始めに移る
+
+  await tabTo(page, undo(page), "Shift+Tab");
+  await page.keyboard.press("Enter");
+  await expect(notice(page)).toContainText("元に戻しました");
+  await page.keyboard.press("Tab");
+  await expect(link(page, "記事を開く")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await read(page, "消える本文");
 });
 
 test("読んだ後にほかの人が更新していたら、消さずに、最新の内容を見せる", async ({ page, post }) => {
@@ -183,7 +279,7 @@ test("選ばずに見ていた記事を消すと、次の記事と入れ替わ�
   await expect(reader(page)).toBeFocused();
 });
 
-test("書きかけのある記事を消してから戻ると、書いたものを、新しい記事として公開できる", async ({
+test("書きかけのある記事を消しても、書いたものは残る。元に戻せば、続きを保存できる", async ({
   page,
   post,
 }) => {
@@ -200,8 +296,16 @@ test("書きかけのある記事を消してから戻ると、書いたもの�
 
   await page.goBack();
   await expect(page).toHaveURL(`${path}/edit`);
-  await expect(page.getByRole("region", { name: "この記事は、削除されています" })).toBeVisible();
+  const deleted = page.getByRole("region", { name: "この記事は、削除されています" });
+  await expect(deleted).toBeVisible();
   await expect(body).toHaveValue("書き足した本文");
+
+  await undo(page).click();
+  await expect(deleted).toHaveCount(0);
+  await expect(body).toHaveValue("書き足した本文");
+  await page.getByRole("button", { name: "保存する" }).click();
+  await expect(page).toHaveURL(path);
+  await read(page, "書き足した本文");
 });
 
 test("削除の返事が届かず、記事が残っていれば、枠を閉じても、押したボタンから続けられる", async ({
@@ -246,6 +350,9 @@ test("選ばずに見ていた記事が、返事のないまま消えていた�
   await expect(link(page, "返事のないまま消える記事")).toHaveCount(0);
   await expect(reader(page)).not.toHaveAccessibleName("返事のないまま消える記事");
   await expect(reader(page)).toBeFocused();
+  // キャンセルを押したので、残っていると思っている。そのまま続けられるようにする
+  await undo(page).click();
+  await expect(link(page, "返事のないまま消える記事")).toBeVisible();
 });
 
 test("一覧に 1 件だけの記事を、選ばずに見たまま消すと、一覧の見出しから続けられる", async ({

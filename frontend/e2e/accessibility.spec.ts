@@ -103,6 +103,15 @@ test("OS で「コントラストを上げる」を選んだ人には、欄の�
   await expect(author).toHaveCSS("box-shadow", /rgb\(120, 131, 143\)/);
 });
 
+test("OS の高コントラストでも、長い題名が、書く欄からはみ出さない", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await page.goto("/articles/new");
+
+  const title = page.getByRole("textbox", { name: "タイトル" });
+  await title.fill("長い題名".repeat(20));
+  expect(await title.evaluate((box) => box.scrollHeight - box.clientHeight)).toBe(0);
+});
+
 test("OS の高コントラストでも、選んでいる探し方に枠が付く", async ({ page }) => {
   await page.emulateMedia({ forcedColors: "active" });
   await page.goto("/");
