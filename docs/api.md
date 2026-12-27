@@ -21,7 +21,7 @@ JSON でやり取りする REST API である。起動すると、http://localho
 
 - **日時**は ISO 8601 で書く。タイムゾーンのない入力は、日本時間とみなす。応答は必ず UTC で返す。
 - **カテゴリ**は、番号ではなく名前で指定する。URL を見るだけで、何で絞り込んだかが分かる。
-- **知らない名前の項目**は無視せず、間違いとして返す。書き間違いに気づけるようにするためである。
+- **知らない名前の項目**が、絞り込みや検索の条件か、投稿と書き換えの本文にあれば、無視せず、間違いとして返す。書き間違いに気づけるようにするためである。
 - **読むだけの操作**は、1 つの応答を同じ時点の記事から作る（トランザクション分離レベルは REPEATABLE READ）。途中でほかの人が書き込んでも、一覧と件数のような値どうしは食い違わない。
 
 ## 一覧
@@ -90,7 +90,7 @@ curl http://localhost:8000/api/v1/articles/1
 ## キーワード検索
 
 ```sh
-curl --get http://localhost:8000/api/v1/search/keyword --data-urlencode 'q=redis キャッシュ'
+curl --get http://localhost:8000/api/v1/search/keyword --data-urlencode 'q=redis caching'
 ```
 
 `q` を空白で区切り、すべての語を題名か本文に含む記事を探す。語の一部だけでも見つかる。大文字と小文字、全角と半角は区別しない。絞り込みとページの指定は、一覧と同じである。
@@ -100,18 +100,33 @@ curl --get http://localhost:8000/api/v1/search/keyword --data-urlencode 'q=redis
 - `same_content` は、同じ内容の記事がほかに何件あるかを、絞り込みに関係なく数えたものである。
 - `highlight` は、題名と、本文の最初に一致した箇所の前後 120 文字ほどを、一致した部分（`matched` が `true`）とそれ以外に区切ったものである。HTML を返さないので、画面では文字列のまま安全に表示できる。
 
+上の例では、3 件が見つかる。次は、`items` の始めの 1 件である。`article` には、一覧の記事と同じ項目が入る。ここでは、番号と題名のほかを省いた。
+
 ```json
 {
+  "article": {
+    "id": 301,
+    "title": "Implementing Redis: Distributed caching strategies for high traffic"
+  },
+  "same_content": 1,
   "highlight": {
     "title": [
+      { "text": "Implementing ", "matched": false },
       { "text": "Redis", "matched": true },
-      { "text": " の設計", "matched": false }
+      { "text": ": Distributed ", "matched": false },
+      { "text": "caching", "matched": true },
+      { "text": " strategies for high traffic", "matched": false }
     ],
     "excerpt": [
-      { "text": "期限を付けて、古いデータを消す。", "matched": false }
+      { "text": "…", "matched": false },
+      { "text": "article, we will focus on implementing ", "matched": false },
+      { "text": "Redis", "matched": true },
+      { "text": ". We discuss how distributed ", "matched": false },
+      { "text": "caching", "matched": true },
+      { "text": " strategies for high traffic can", "matched": false },
+      { "text": "…", "matched": false }
     ]
-  },
-  "same_content": 2
+  }
 }
 ```
 
@@ -129,7 +144,7 @@ curl --get http://localhost:8000/api/v1/search/semantic --data-urlencode 'q=サ�
 - 近い記事がなければ、`near` は `{"count": 0, "threshold": null, "strong": false}` になる。このときも、`items` には近い順の一覧が入る。記号や絵文字だけの質問も、近い記事がないものとする。絞り込みのために 0 件になったときは、`threshold` が `null` にならない。
 - `facets` は、近い記事だけを数えたものである。
 - `distribution` は、絞り込みに合う記事の、近さの分布である。近くない記事も数える。`start` から `step` ずつの区間に分け、カテゴリごとに件数を並べる。絞り込んでも、区間は変わらない。
-- `pending` は、ベクトルの計算が終わっていないために、まだ見つけられない記事の件数である。最初に起動した直後は 0 より大きく、計算が進むと減る。
+- `pending` は、ベクトルの計算が終わっていないために、まだ見つけられない記事の件数である。題名も本文も同じ記事は、まとめて 1 件と数える。最初に起動した直後は 0 より大きく、計算が進むと減る。
 
 次の例では、`items` などと、ほかのカテゴリと、`counts` の 8 番目から後ろを省いた。
 
@@ -155,7 +170,7 @@ curl http://localhost:8000/api/v1/articles/1/related
 
 - `similar` は、内容の近い記事である。近い順に 5 件まで返す。形は、意味検索の `items` と同じである。近さが 0.67 に届かない記事は入れない（決め方は [ADR 2](adr/0002-near-articles.md)）。
 - `same_content` は、題名も本文も同じ記事である。新しい順に 20 件まで返す。全部の件数は `same_content_total` にある。
-- `pending` は、意味検索と同じで、ベクトルの計算が終わっていない記事の件数である。0 でない間は、`similar` に足りない記事があるかもしれない。元の記事の計算が終わっていなければ、`similar` は空になる。
+- `pending` は、意味検索と同じ数え方の、ベクトルの計算が終わっていない記事の件数である。0 でない間は、`similar` に足りない記事があるかもしれない。元の記事の計算が終わっていなければ、`similar` は空になる。
 
 `similarity` は、記事どうしを比べたときのほうが、質問と比べたときより大きい値になる。2 つの操作の値を、同じ基準で比べることはできない。
 
@@ -280,7 +295,7 @@ docker compose logs api | grep 3f9c2a71b0de
 
 - **`?` の後ろと、SQL に渡した値は残さない。** 検索した語から、その人が何に困っているかが分かってしまうためである。
 - **表の制約に反したときだけは、行の内容が残る。** PostgreSQL の説明に含まれるためである。起きないように、保存する前に API で入力を確かめる。
-- **`/healthz` と `/readyz` は、失敗したときだけ残す。** 数秒おきに呼ばれるので、ほかの記録が埋もれてしまう。
+- **`/healthz` と `/readyz` は、失敗したときだけ残す。** `/healthz` は、Docker が 10 秒おきに呼ぶ。残すと、ほかの記録が埋もれてしまう。`/readyz` も、見張りに使うと同じことが起きる。
 
 ## API を変えるとき
 

@@ -6,7 +6,8 @@
 @import "./prose.css";
 
 /*
- * 見た目の決まり。色、書体、文字の大きさは、すべてここで決める。
+ * 見た目の決まり。色、書体、文字の大きさは、ここで決める。本文の見出しと文中のコードの大きさは prose.css に、
+ * サムネイルの技術の名前の大きさは thumbnail.tsx に書いた。
  * Tailwind にはじめからある色と大きさは消してあり、ここにないものをクラスに書くと ESLint が失敗する。
  */
 @theme {
@@ -33,7 +34,8 @@
   /* 書く欄と、選ぶところの枠。どこに書けるのかが、枠だけで分かるように、ほかの線より濃くする */
   --color-line-field: light-dark(#848f9c, #5c6776);
 
-  /* 役割のある色。青は、押してほしいボタン、リンク、近さにだけ使う */
+  /* 役割のある色。青は、押してほしいボタン、リンク、近さ、開いている記事、現在地に使う。赤は、間違いや失敗と、
+     消すボタンに使う */
   --color-action: light-dark(#17479e, #2f62c4);
   --color-on-action: #ffffff;
   --color-focus: light-dark(#17479e, #8ab2ff);
@@ -41,7 +43,7 @@
   --color-danger: light-dark(#b4232b, #ff8f92);
   --color-on-danger: light-dark(#ffffff, #0d1117);
 
-  /* 探した語に一致したところ。背景と、その下の線 */
+  /* 探した語に一致したところと、編集がぶつかったときの違うところ。背景と、その下の線 */
   --color-mark: light-dark(#ffe58f, #54430f);
   --color-mark-line: light-dark(#a87400, #d3a625);
 
@@ -80,7 +82,7 @@
   --font-weight-semibold: 600;
   --font-weight-bold: 700;
 
-  /* 文字の大きさ。行の高さ、字間、太さも、組にして決める。cqi は、文字を置いているところの幅の 1% */
+  /* 文字の大きさ。行の高さと太さも、組にして決める。cqi は、文字を置いているところの幅の 1% */
   --text-*: initial;
   --leading-*: initial;
   --leading-tight: 1.2; /* 大きさを、枠の幅から決める文字に使う */

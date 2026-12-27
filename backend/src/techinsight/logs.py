@@ -13,7 +13,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 logger = logging.getLogger(__name__)
 
 REQUEST_ID_HEADER = "X-Request-ID"
-# 数秒おきに呼ばれるので、残すと大事な記録が埋もれる
+# 動いているかを見張るために、くり返し呼ばれる。残すと大事な記録が埋もれる
 _QUIET_PATHS = {"/healthz", "/readyz"}
 
 request_id: ContextVar[str] = ContextVar("request_id", default="-")
