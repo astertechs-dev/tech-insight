@@ -45,6 +45,12 @@ const place = async (row: Locator, height: number) => {
   await row.page().evaluate((down) => window.scrollBy(0, down), down);
   await expect.poll(() => top(row)).toBeCloseTo(height, 0);
 };
+/** 一覧の行を、その高さに見せたまま押して、記事を開く。`row.click()` は、押す前に画面を送ることがある */
+const openAt = async (row: Locator, height: number) => {
+  await place(row, height);
+  const { x, y } = (await row.boundingBox())!;
+  await row.page().mouse.click(x + 4, y + 4);
+};
 /** 本文が届くのを待つ */
 const read = (page: Page, text: string) => expect(reader(page).getByText(text)).toBeVisible();
 /** 本文が「消す本文」の記事を開いて消し、お知らせを出す */
@@ -201,8 +207,7 @@ test("お知らせの出る高さにある記事を消しても、次に選ば�
   await page.goto("/articles?category=DevOps&author=Tanaka&year=2020");
   const row = rows(page).nth(6);
   const next = await rows(page).nth(7).getAttribute("href");
-  await place(row, 705); // お知らせは、上から 700px のところに出る
-  await row.click();
+  await openAt(row, 705); // お知らせは、上から 700px のところに出る
   await read(page, "消す本文 5");
   await start(page).click();
   await choice(page, "削除する").click();
@@ -221,7 +226,7 @@ test("一覧の終わりの記事を消しても、手前の記事は、お知�
   for (let i = 0; i < 12; i++) await post(`続けて消す記事 ${i}`, `消す本文 ${i}`);
   await page.goto("/articles?category=DevOps&author=Tanaka&year=2020");
   const last = await rows(page).nth(10).getAttribute("href");
-  await rows(page).nth(11).click();
+  await openAt(rows(page).nth(11), 520); // お知らせは、上から 480px のところに出る
   await read(page, "消す本文 0");
   await start(page).click();
   await choice(page, "削除する").click();
@@ -229,6 +234,29 @@ test("一覧の終わりの記事を消しても、手前の記事は、お知�
   await expect(rows(page)).toHaveCount(11);
   const row = rows(page).last();
   await expect(row).toHaveAttribute("href", last!);
+  await expect(row).toBeFocused();
+  await expect.poll(() => clear(page, row)).toBe(true);
+});
+
+test("一覧にない記事を、関連する記事から開いて消しても、戻った行は、お知らせの後ろに隠れない", async ({
+  page,
+  post,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const topic = "玉ねぎを、あめ色になるまで炒める。";
+  await post("一覧にない記事", topic);
+  for (let i = 0; i < 12; i++) await post(`続けて並ぶ記事 ${i}`, i === 5 ? topic : `本文 ${i}`);
+  await page.goto("/articles?q=続けて並ぶ&mode=keyword&author=Tanaka&year=2020");
+  await expect(rows(page)).toHaveCount(12);
+  const row = link(page, "続けて並ぶ記事 5");
+  await openAt(row, 705);
+  const related = page.getByRole("complementary", { name: "関連する記事" });
+  await link(page, "一覧にない記事").and(related.getByRole("link")).click();
+  await expect(heading(page)).toHaveText("一覧にない記事");
+  await start(page).click();
+  await choice(page, "削除する").click();
+
+  await expect(undo(page)).toBeVisible();
   await expect(row).toBeFocused();
   await expect.poll(() => clear(page, row)).toBe(true);
 });
@@ -245,9 +273,7 @@ test("お知らせが出ていても、消さずに記事を閉じたら、開�
 
   const row = rows(page).nth(8);
   for (const height of [640, 690]) {
-    await place(row, height); // お知らせの上と、一部がお知らせに重なるところ
-    const { x, y } = (await row.boundingBox())!;
-    await page.mouse.click(x + 4, y + 4); // `row.click()` は、押す前に画面を送ることがある
+    await openAt(row, height); // お知らせの上と、一部がお知らせに重なるところ
     await read(page, "消す本文 2");
     await link(page, "一覧に戻る").click();
     await expect(row).toBeFocused();
