@@ -6,6 +6,7 @@ import { Header } from "@/components/header";
 import { Keyboard } from "@/components/keyboard";
 import { NoticeProvider } from "@/components/notice-provider";
 import { QueryProvider } from "@/components/query-provider";
+import { Travel } from "@/components/travel";
 import { parseTheme, THEME_COOKIE } from "@/lib/theme";
 import "./globals.css";
 
@@ -27,6 +28,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
               <Header />
               {children}
               <Keyboard />
+              <Travel />
             </DraftProvider>
           </NoticeProvider>
         </QueryProvider>

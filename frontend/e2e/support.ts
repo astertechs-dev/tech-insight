@@ -98,6 +98,12 @@ export async function tabTo(page: Page, target: Locator | string, key = "Tab") {
   throw new Error(`${key} キーで ${target} まで進めない`);
 }
 
+/** 再読み込みし、Next.js が URL の変化を見始めるまで待つ */
+export async function reload(page: Page) {
+  await page.reload();
+  await page.waitForFunction(() => Object.hasOwn(window.history, "replaceState"));
+}
+
 /** React がその部品を受け持つまで待つ。受け持った要素には、印が付く。 */
 export const untilAlive = (target: Locator) =>
   expect

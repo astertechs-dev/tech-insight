@@ -274,6 +274,34 @@ test("返事を待つ間にほかの画面へ移っても、戻ると、その�
   expect(posts).toBe(2);
 });
 
+test("再読み込みの後に公開し、返事を待つ間に「戻る」を押しても、公開したことを伝える", async ({
+  page,
+  discard,
+}) => {
+  await page.goto("/articles");
+  await link(page, "記事を書く").click();
+  await expect(title(page)).toBeEditable();
+  await page.reload();
+  await title(page).fill("題名");
+  await body(page).fill("本文");
+  await author(page).fill("Mori");
+  await category(page, "Backend").check();
+
+  const answer = deferred<void>();
+  await page.route("**/api/v1/articles", async (route) => {
+    await answer.promise;
+    await route.continue();
+  });
+  const posted = page.waitForResponse("**/api/v1/articles");
+  await button(page, "公開する").click();
+  await page.goBack();
+  await expect(results(page)).toBeVisible();
+  answer.resolve();
+
+  discard(`/articles/${(await (await posted).json()).id}`);
+  await expect(page.getByRole("region", { name: "お知らせ" })).toContainText("公開しました");
+});
+
 test("長い本文でも、書いているところが、仕上がりの中でも見える", async ({ page }) => {
   await page.goto("/articles/new");
   const sections = Array.from({ length: 40 }, (_, i) => `## 節 ${i}\n\n${"長い段落。".repeat(60)}`);
