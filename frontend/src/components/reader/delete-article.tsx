@@ -207,8 +207,10 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
       // 履歴を足さずに置き換えて、「戻る」を押しても、消した記事を開かないようにする
       changeUrl("replaceState", hrefWith(conditions, { article: undefined, page }));
     }
-    // 選ばずに見ていた記事なら、押したボタンだけが消える。次に見える記事から続けられるようにする
-    if (!opened) dialog.current?.closest("article")?.focus({ preventScroll: true });
+    // 選ばずに見ていた記事なら、押したボタンだけが消える。次に見える記事から続けられるようにする。
+    // 待つ間に一覧へ戻り、ほかのところで読んだり書いたりしていたら、現在地を動かさない
+    const reader = dialog.current?.closest<HTMLElement>("article:focus-within");
+    if (!opened) reader?.focus({ preventScroll: true });
   }
 
   return (

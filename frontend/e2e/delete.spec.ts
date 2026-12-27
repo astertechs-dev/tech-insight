@@ -319,6 +319,32 @@ for (const [width, height] of [
   });
 }
 
+test("返事を待つ間に一覧へ戻って、質問を書いていたら、消えても、続けて書ける", async ({
+  page,
+  post,
+}) => {
+  await post("書いている間に消える記事", "消す本文");
+  await page.goto("/articles?sort=oldest");
+  await link(page, "書いている間に消える記事").click(); // 始めの記事は、閉じても、一覧の横に残る
+  await read(page, "消す本文");
+  const answer = deferred<void>();
+  await page.route("**/api/v1/articles/*?version=*", async (route) => {
+    await answer.promise;
+    await route.continue();
+  });
+  await start(page).click();
+  await choice(page, "削除する").click();
+  await page.goBack();
+  await expect(link(page, "書いている間に消える記事")).toBeFocused();
+  await box(page).fill("Docker");
+  answer.resolve();
+
+  await expect(undo(page)).toBeVisible();
+  await expect(link(page, "書いている間に消える記事")).toHaveCount(0);
+  await page.keyboard.type(" Compose");
+  await expect(box(page)).toHaveValue("Docker Compose");
+});
+
 test("畳んである記事の手前を消すと、見えている隣の記事から続けられる", async ({ page, post }) => {
   const q = "デプロイ中にサービスを止めたくない";
   await post("いちばん近い記事", `${q}ときに読む`);
