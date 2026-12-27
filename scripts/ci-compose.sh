@@ -9,6 +9,7 @@ only=${1:-}
 export COMPOSE_PROJECT_NAME=tech-insight-ci
 export WEB_PORT=13000 API_PORT=18000
 export WEB_ORIGIN=http://localhost:$WEB_PORT API_ORIGIN=http://localhost:$API_PORT
+export RESTART_POLICY=no # 途中で落ちたサービスが自動で戻ると、落ちたことに気づけない
 
 finish() {
   local status=$?

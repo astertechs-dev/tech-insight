@@ -14,7 +14,8 @@ import { Reader } from "./reader/reader";
 import { NothingFound } from "./search/nothing-found";
 import { SearchBox } from "./search/search-box";
 import { Split } from "./split";
-import { chosenLink, useCatchUp } from "./switch-link";
+import { chosenLink } from "./switch-link";
+import { useInPlace } from "./travel";
 
 type ExplorerProps = WithMarkdown & {
   /** サーバーで読んだ、はじめの画面での並べ方 */
@@ -27,7 +28,7 @@ export function Explorer({ Markdown, homeView = "cards" }: ExplorerProps) {
   const pathname = usePathname();
   const article = articleIn(pathname);
   const conditions = { ...parseConditions(Object.fromEntries(useSearchParams())), article };
-  useCatchUp();
+  useInPlace();
 
   const { data, outdated, failure } = useAnswer(articlesQuery(conditions));
   // 形と横の記事は、見えている一覧に合わせる。先に変えると、画面が 2 回動く

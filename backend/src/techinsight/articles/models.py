@@ -45,7 +45,8 @@ class Article(Base):
         ),
     )
 
-    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    # 消した記事を同じ番号で戻せるように、番号を指定した書き込みも受け付ける（always=False）
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=False), primary_key=True)
     title: Mapped[str] = mapped_column(String(200))
     content: Mapped[str] = mapped_column(Text, comment="Markdown で書いた本文")
     body_text: Mapped[str] = mapped_column(
@@ -88,3 +89,25 @@ class Article(Base):
         """本文を変えたら、検索に使う文章も必ず作り直す。"""
         self.body_text = to_plain_text(content)
         return content
+
+
+class DeletedArticle(Base):
+    """消した記事 1 件。元に戻せるように、しばらく取っておく。
+
+    消した日時のほかの項目は、消す直前の `articles` の値と同じである。
+    """
+
+    __tablename__ = "deleted_articles"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False)
+    title: Mapped[str] = mapped_column(String(200))
+    content: Mapped[str] = mapped_column(Text)
+    body_text: Mapped[str] = mapped_column(Text)
+    author: Mapped[str] = mapped_column(String(100))
+    category_id: Mapped[int] = mapped_column(ForeignKey(Category.id))
+    published_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    version: Mapped[int]
+    post_key: Mapped[UUID | None]
+    deleted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

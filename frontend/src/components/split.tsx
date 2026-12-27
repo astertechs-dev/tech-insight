@@ -6,6 +6,7 @@ import { KeepPlace } from "./keep-place";
 import { READER_ID } from "./reader/reader";
 import { SkipLink } from "./skip-link";
 import { chosenLink, leftAt, LIST_ID } from "./switch-link";
+import { isReopened } from "./travel";
 
 /** 一覧の見出しの id。質問したあとや、閉じた記事が一覧にないときに、ここへ現在地を移す */
 export const RESULTS_ID = "results";
@@ -53,13 +54,18 @@ export class Split extends Component<SplitProps> {
 
   componentDidMount() {
     this.remember(null);
+    // 再読み込みをしたときや、ほかの画面から戻ったときに残っているのは、前に離れたときの位置。その後で送ったかもしれない
+    const reopened = isReopened();
     let visible: boolean | undefined;
     // 画面を開いたときと、幅が広がって一覧が現れたときに、開いている行を見せる
     this.resized = new ResizeObserver(([list]) => {
       const now = list!.contentRect.height > 0;
+      const first = visible === undefined;
       // 画面が動き出す前に、読んでいる人が一覧を送っていたら、動かさない
-      const untouched = visible !== undefined || list!.target.scrollTop === 0;
-      if (now && !visible && untouched) this.showRow(this.props.article);
+      if (now && !visible && !(first && list!.target.scrollTop > 0)) {
+        this.showRow(this.props.article);
+        if (first && reopened) this.resume();
+      }
       visible = now;
     });
     this.resized.observe(this.list.current!);
@@ -89,8 +95,12 @@ export class Split extends Component<SplitProps> {
       this.restarting = false;
     }
 
-    // 「戻る」で帰ってきたら、開いている行よりも、離れたときのところを優先する
-    const left = leftAt(listKey);
+    this.resume();
+  }
+
+  /** 「戻る」で帰ってきた画面なら、開いている行よりも、離れたときのところを優先する。 */
+  private resume() {
+    const left = leftAt(this.props.listKey);
     if (left !== undefined) this.list.current!.scrollTop = left;
   }
 
@@ -210,6 +220,8 @@ export class Split extends Component<SplitProps> {
         )}
         <section
           aria-label="記事の一覧"
+          // お知らせを、下に留めた質問の欄に重ねないために使う
+          data-list={article === undefined ? "always" : "beside"}
           className={`min-h-0 flex-col beside:flex ${article === undefined ? "contents" : "hidden"}`}
         >
           <div

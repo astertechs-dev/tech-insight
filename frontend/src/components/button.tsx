@@ -17,7 +17,7 @@ export const LOOK_CLASSES: Record<Look, string> = {
 type ButtonProps = ComponentProps<"button"> & {
   /**
    * `primary` は、その画面でいちばん押してほしいもの 1 つに使う。
-   * `danger` は、押すと元に戻せないものに使う
+   * `danger` は、書いたものがなくなるときに使う
    */
   look?: Look;
   /** 絵だけのボタン。縦と横を同じ長さにする */

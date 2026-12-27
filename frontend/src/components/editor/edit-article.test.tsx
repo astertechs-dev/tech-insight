@@ -290,7 +290,13 @@ describe("EditArticle", () => {
   });
 
   it.each([
-    ["保存しようとしたら", () => put.mockImplementation(gone)],
+    [
+      "保存しようとしたら",
+      () => {
+        put.mockImplementation(gone);
+        get.mockImplementation(gone);
+      },
+    ],
     [
       "ほかの人の変更と合わせようとしたら",
       () => {
@@ -333,6 +339,134 @@ describe("EditArticle", () => {
     expect(notice()).toHaveTextContent(/^公開しました$/);
     expect(localStorage).toHaveLength(0);
   });
+});
+
+describe("消された記事が、元に戻ったとき", () => {
+  const PANEL = "この記事は、削除されています";
+
+  /** 本文を直して保存しようとし、記事が消されていたと断られる。 */
+  async function refused({ user }: Opened) {
+    write(body(), "書き直した本文");
+    put.mockImplementationOnce(gone);
+    get.mockImplementation(gone);
+    await user.click(button("保存する"));
+    await screen.findByRole("region", { name: PANEL });
+  }
+  const restore = () => get.mockImplementation(() => Response.json(article));
+
+  /** 書いたものを、同じ記事に保存できる。新しい記事にはしない。 */
+  async function saveToSame(user: Opened["user"], changes: Partial<ArticleInput>) {
+    await waitFor(() => expect(button("保存する")).toBeEnabled());
+    expect(screen.queryByRole("region", { name: PANEL })).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    await user.click(button("保存する"));
+    await returned();
+    expect(article).toMatchObject(changes);
+    expect(post).not.toHaveBeenCalled();
+  }
+
+  it("その場で受け取り直したら、続きを保存できる", async () => {
+    const opened = await open();
+    await refused(opened);
+    restore();
+    await receive(opened.client);
+    expect(screen.getByRole("heading", { name: "記事を編集" })).toHaveFocus(); // 画面が替わっても、現在地を失わない
+    expect(body()).toHaveValue("書き直した本文");
+    await saveToSame(opened.user, { content: "書き直した本文" });
+  });
+
+  it("ほかの画面で受け取っていたら、開き直したときに、続きを保存できる", async () => {
+    const opened = await open();
+    await refused(opened);
+    opened.rerender(null);
+    restore();
+    await act(() => opened.client.fetchQuery({ ...articleQuery(7), staleTime: 0 }));
+    opened.rerender(<EditArticle id={7} />);
+    expect(body()).toHaveValue("書き直した本文");
+    await saveToSame(opened.user, { content: "書き直した本文" });
+  });
+
+  it("開いたときには消されていても、受け取れたら、続きを保存できる", async () => {
+    const draft = { ...draftOf(article), title: "書きかけの題名" };
+    new DraftStore("7").write({ draft, base: { article, unsettled: [] } });
+    get.mockImplementation(gone);
+    const { client } = renderInApp(<EditArticle id={7} />);
+    await screen.findByRole("region", { name: PANEL });
+    restore();
+    await receive(client);
+    expect(title()).toHaveValue("書きかけの題名");
+    await saveToSame(userEvent.setup(), { title: "書きかけの題名" });
+  });
+
+  it("新しい記事として書き足した後でも、ほかの人の変更を残し、日時も変えずに保存する", async () => {
+    const opened = await open();
+    await refused(opened);
+    write(body(), "書き足した本文");
+    fireEvent.click(screen.getByRole("radio", { name: "公開したとき" }));
+    restore();
+    saveByOther({ title: "ほかの人の題名" });
+    await receive(opened.client);
+    expect(screen.getByLabelText("公開日時")).toHaveValue("2026-01-31T09:00");
+    await saveToSame(opened.user, {
+      title: "ほかの人の題名",
+      content: "書き足した本文",
+      published_at: WRITTEN.published_at,
+    });
+  });
+
+  it("違うところを選び終える前に消され、書き足した後でも、同じところを見比べられる", async () => {
+    const opened = await open();
+    write(body(), CONTENT.replace("準備をする。", "自分の準備をする。"));
+    saveByOther({ content: CONTENT.replace("準備をする。", "ほかの人の準備をする。") });
+    await opened.user.click(button("保存する"));
+    await waitFor(() => expect(panel()).toBeInTheDocument());
+    put.mockImplementationOnce(gone);
+    get.mockImplementation(gone);
+    await opened.user.click(submit());
+    await screen.findByRole("region", { name: PANEL });
+
+    write(body(), `書き足した行\n\n${(body() as HTMLTextAreaElement).value}`);
+    restore();
+    await receive(opened.client);
+    expect(headings()).toEqual(["本文の 5 行目"]);
+    expect(mine("本文の 5 行目")).toHaveTextContent(/^自分の準備をする。$/);
+    expect(current("本文の 5 行目")).toHaveTextContent(/^ほかの人の準備をする。$/);
+  });
+
+  it("新しい記事として公開している間なら、公開した記事を開く", async () => {
+    const waiting = deferred<void>();
+    const opened = await open();
+    await refused(opened);
+    vi.stubGlobal("fetch", posting(waiting.promise));
+    await opened.user.click(button("新しい記事として公開する"));
+    restore();
+    await receive(opened.client);
+    expect(button("公開しています…")).toBeVisible();
+
+    waiting.resolve();
+    await waitFor(() => expect(router.replace).toHaveBeenCalledExactlyOnceWith("/articles/8"));
+    expect(notice()).toHaveTextContent(/^公開しました$/);
+  });
+
+  it("新しい記事として公開した返事がないままなら、二重に公開しないように、その続きから始める", async () => {
+    const opened = await open();
+    await refused(opened);
+    post.mockImplementationOnce(() => Response.error());
+    await opened.user.click(button("新しい記事として公開する"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("公開できたか、分かりません");
+    restore();
+    await receive(opened.client);
+    expect(button("新しい記事として公開する")).toBeEnabled();
+  });
+
+  /** 投稿の返事だけを、`until` まで待たせる */
+  function posting(until: Promise<void>) {
+    const answer = globalThis.fetch;
+    return async (request: Request) => {
+      if (request.method === "POST") await until;
+      return answer(request);
+    };
+  }
 });
 
 describe("保存しようとして、返事がなかったとき", () => {
@@ -655,6 +789,9 @@ describe("ほかの人が先に保存していたとき", () => {
   ])("%sほかの人の変更を受け取っても、画面を変えず、保存するときに合わせる", async (_, prepare) => {
     const opened = await openEdited();
     const { user, client } = (await prepare(opened)) ?? opened;
+    // 書いたものの見え方は、遅れて届く
+    const preview = screen.getByRole("region", { name: "読む人からの見え方" });
+    await within(preview).findByText("支度をする。");
     const main = screen.getByRole("main");
     const before = main.innerHTML;
 

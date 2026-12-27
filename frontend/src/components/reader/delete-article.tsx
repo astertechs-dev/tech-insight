@@ -1,10 +1,10 @@
 "use client";
 
 import { hashKey, type QueryClient, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { type ApiError, isConflict, isNotFound, isUnanswered } from "@/lib/api/error";
-import { deleteArticle } from "@/lib/api/mutations";
+import { deleteArticle, restoreArticle } from "@/lib/api/mutations";
 import {
   articleQuery,
   type Articles,
@@ -20,7 +20,8 @@ import { ArticleTitle } from "../article-title";
 import { Button } from "../button";
 import { Failure } from "../failure";
 import { lastPageOf } from "../list/pages";
-import { useNotify } from "../notice-provider";
+import { type Message, useNotify } from "../notice-provider";
+import { changeUrl } from "../travel";
 
 /**
  * 枠を開いた後、触れるのをやめてから、「削除する」を受け付け始めるまでの時間（ミリ秒）。
@@ -52,14 +53,12 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
   const [failure, setFailure] = useState<ApiError>();
   const outdated = !!failure && isConflict(failure);
 
-  // 消した記事は、閉じた後で忘れる。見えている間に忘れると、もう一度受け取ろうとする
+  // 消した記事は、元に戻さなければ、閉じた後で忘れる。見えている間に忘れると、もう一度受け取ろうとする
   const [deleted, setDeleted] = useState<number>();
-  useEffect(
-    () => () => {
-      if (deleted) forget(client, deleted);
-    },
-    [client, deleted],
-  );
+  const leave = useEffectEvent(() => {
+    if (deleted) forget(client, deleted);
+  });
+  useEffect(() => () => leave(), []);
   // 一覧の始めの記事なら、消して閉じても、横に見えたまま残る。一覧から先になくして、次の記事と入れ替える
   useEffect(() => {
     if (deleted && conditions.article !== deleted) {
@@ -107,7 +106,9 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
   async function askAgain() {
     const { queryKey } = articleQuery(article.id);
     await client.resetQueries({ queryKey });
-    if (isNotFound(client.getQueryState(queryKey)?.error)) notify(ALREADY_GONE);
+    if (isNotFound(client.getQueryState(queryKey)?.error)) {
+      notify(ALREADY_GONE, { undo: () => restore(article.id) });
+    }
     // この記事のことは、いま尋ねた。続けて尋ねると、消えていても、その返事が届くまで見え続ける
     const asked = hashKey(queryKey);
     void client.invalidateQueries({ predicate: ({ queryHash }) => queryHash !== asked });
@@ -116,6 +117,7 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
   async function remove({ id, version }: ArticleDetail) {
     let notice = "削除しました";
     setSending(true);
+    setDeleted(undefined); // 元に戻してから、また消したときも、一覧を受け取り直す
     try {
       await deleteArticle(id, version);
     } catch (error) {
@@ -124,7 +126,7 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
     }
 
     close();
-    notify(notice);
+    notify(notice, { undo: () => restore(id) });
     if (dialog.current) setDeleted(id);
     else forget(client, id);
     returnToList(id);
@@ -137,14 +139,37 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
     if (dialog.current?.open) setFailure(failure);
     else
       notify(unsure ? `${failure.message}。` : "記事を削除できませんでした。", {
-        href: hrefWith(conditions, { article: article.id }),
-        name: "記事を開く",
+        failed: true,
+        link: linkTo(article.id),
       });
 
     if (!unsure)
       void client.invalidateQueries(); // ほかの人が更新しているか、消していることもある
     else if (!dialog.current?.open) void askAgain();
   }
+
+  /** 消した記事を元に戻す。次の記事と入れ替わる前に戻すと、この部品も残っているので、また消せるようにする。 */
+  async function restore(id: number): Promise<Message> {
+    try {
+      await restoreArticle(id);
+      setDeleted(undefined);
+      return { text: "元に戻しました。", link: linkTo(id) };
+    } catch (error) {
+      const failure = error as ApiError;
+      const result = isUnanswered(failure) ? "元に戻せたか、分かりません" : "元に戻せませんでした";
+      const undo = () => restore(id);
+      return { text: `${result}。${failure.message}。`, failed: true, undo };
+    } finally {
+      setSending(false);
+      void client.invalidateQueries(); // 返事が届かなくても、戻っていることがある
+    }
+  }
+
+  /** 記事を、横に並べた一覧と一緒に開くリンク */
+  const linkTo = (id: number) => ({
+    href: hrefWith(conditions, { article: id }),
+    name: "記事を開く",
+  });
 
   /** 消した記事を閉じて、一覧の続きを見せる。 */
   function returnToList(id: number) {
@@ -155,7 +180,7 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
     const opened = articleIn(pathname) === id;
     if (opened || pathname + search === hrefWith(conditions, { article: undefined })) {
       // 履歴を足さずに置き換えて、「戻る」を押しても、消した記事を開かないようにする
-      window.history.replaceState(null, "", hrefWith(conditions, { article: undefined, page }));
+      changeUrl("replaceState", hrefWith(conditions, { article: undefined, page }));
     }
     // 選ばずに見ていた記事なら、押したボタンだけが消える。次に見える記事から続けられるようにする
     if (!opened) dialog.current?.closest("article")?.focus({ preventScroll: true });
@@ -198,7 +223,7 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
                 <ArticleTitle as="p" title={asked.title} />
                 <ArticleFacts article={asked} className="mt-2" />
               </div>
-              <p className="mt-4 text-ui text-ink-muted">削除すると、元には戻せません。</p>
+              <p className="mt-4 text-ui text-ink-muted">削除した直後なら、元に戻せます。</p>
             </div>
             {failure && <Failure reason={failure.reason} className="mt-4" />}
             <div className="mt-5 flex flex-wrap justify-end gap-2">
