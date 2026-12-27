@@ -61,10 +61,14 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
   const outdated = !!failure && isConflict(failure);
 
   // 「戻る」でほかの画面へ移っても、一覧の始めの記事なら、この部品は残る。開いたままの枠は、見えなくても、ほかのものを押せなくする。
-  // 閉じた記事の行へ現在地を移すより先に、枠を閉じる
-  const here = hrefWith(conditions, { article: conditions.article });
-  const askedAt = useRef(here);
-  useLayoutEffect(() => dialog.current?.close(), [here]);
+  // 閉じた記事の行へ現在地を移すより先に、枠を閉じる。
+  // 見えている記事の行を押してすぐに枠を開くと、その画面が後から届く。URL は先に変わっているので、「戻る」と見分けられる
+  const askedAt = useRef<string>(undefined);
+  const opened = conditions.article ?? article.id;
+  useLayoutEffect(() => {
+    const moved = window.location.href !== askedAt.current;
+    if (moved || opened !== article.id) dialog.current?.close();
+  }, [conditions, opened, article.id]);
 
   // 消した記事は、元に戻さなければ、閉じた後で忘れる。見えている間に忘れると、もう一度受け取ろうとする
   const [deleted, setDeleted] = useState<Deleted>();
@@ -86,7 +90,7 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
   }, [client, deleted, conditions.article]);
 
   function open() {
-    askedAt.current = here;
+    askedAt.current = window.location.href;
     // 開くと、中のはじめのボタンに現在地が移るので、中身を先に描いておく
     flushSync(() => {
       setFailure(undefined);
@@ -109,7 +113,7 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
   /** 断られてから枠を閉じたら、今の記事を見せる。 */
   function review(failure: ApiError) {
     if (isConflict(failure)) {
-      if (askedAt.current !== here) return; // ほかの画面へ移ったので、もう読んでいない
+      if (window.location.href !== askedAt.current) return; // ほかの画面へ移ったので、もう読んでいない
       // 最新の内容は、断られたときに受け取り直している
       const reader = dialog.current?.closest("article");
       reader?.focus({ preventScroll: true });

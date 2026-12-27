@@ -80,7 +80,10 @@ function open(article = ARTICLE, page = 2) {
     },
     receive: (article: ArticleDetail) => rerender(reader(article, article.id)),
     /** 記事を閉じても、一覧の始めの記事として、横に見せたままにする */
-    preview: () => rerender(reader(article)),
+    preview() {
+      window.history.replaceState(null, "", "/articles?category=Backend&page=2");
+      rerender(reader(article));
+    },
     leave: () => rerender(null),
   };
 }
@@ -148,7 +151,6 @@ describe("DeleteArticle", () => {
     const { client, user, ask, preview } = open();
     const list = articlesQuery(LISTING.conditions).queryKey;
     const invalidated = () => client.getQueryState(list)?.isInvalidated;
-    window.history.replaceState(null, "", "/articles?category=Backend&page=2");
     preview(); // 一覧の始めの記事として見えているので、一覧が入れ替わるまで、この部品も残る
     client.setQueryData(articleQuery(5).queryKey, ARTICLE);
     await ask();
@@ -248,10 +250,7 @@ describe("DeleteArticle", () => {
     const { client, user, ask, preview } = open();
     const items = [5, 6].slice(0, count).map((id) => ({ ...ARTICLE, id, excerpt: "" }));
     client.setQueryData(articlesQuery(LISTING.conditions).queryKey, { ...LISTING, items });
-    if (!opened) {
-      window.history.replaceState(null, "", "/articles?category=Backend&page=2");
-      preview();
-    }
+    if (!opened) preview();
     await ask();
     await user.click(button("削除する"));
 
@@ -289,7 +288,6 @@ describe("DeleteArticle", () => {
     const { client, user, ask, preview } = open();
     const list = articlesQuery(parseConditions({ category: "Backend", page: "2" })).queryKey;
     client.setQueryData(list, LISTING);
-    window.history.replaceState(null, "", "/articles?category=Backend&page=2");
     preview();
     await ask();
     await user.click(button("削除する"));
@@ -350,6 +348,15 @@ describe("DeleteArticle", () => {
     await ask();
     preview();
     expect(dialog()).not.toBeInTheDocument();
+  });
+
+  it("見えている記事の行を押し、その画面が届く前に枠を開いても、枠は閉じない", async () => {
+    const { user, preview, receive } = open();
+    preview();
+    window.history.replaceState(null, "", "/articles/5?category=Backend&page=2"); // URL は先に変わる
+    await user.click(start());
+    receive(ARTICLE);
+    expect(dialog()).toBeInTheDocument();
   });
 
   it("ほかの人の更新で断られた後に「戻る」で閉じたら、もう読んでいないので、現在地を記事へ移さない", async () => {

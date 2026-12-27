@@ -494,6 +494,27 @@ for (const [width, height] of [
   });
 }
 
+test("見えている記事の行を押し、その画面が届く前に確かめる枠を開いても、枠は閉じない", async ({
+  page,
+}) => {
+  await page.goto("/articles");
+  const row = rows(page).first();
+  const title = await row.textContent();
+  await start(page).evaluate(
+    (start: HTMLElement, row) => {
+      (row as HTMLElement).click();
+      start.focus();
+      start.click();
+    },
+    await row.elementHandle(),
+  );
+
+  await expect(page).toHaveTitle(new RegExp(title!)); // 行を押した画面が届いた
+  await expect(choice(page, "キャンセル")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(start(page)).toBeFocused();
+});
+
 test("確かめる枠を開いたまま、画面を縦に持ち替えても、枠は見えている", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 768 });
   await page.goto("/articles");
