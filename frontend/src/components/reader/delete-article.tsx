@@ -15,7 +15,7 @@ import {
 import type { ArticleDetail } from "@/lib/api/schema";
 import { articleIn, type Conditions, hrefWith } from "@/lib/conditions";
 import { ArticleFacts } from "../article-facts";
-import { articleLinkId } from "../article-link";
+import { articleLinkId, articleLinksIn } from "../article-link";
 import { ArticleTitle } from "../article-title";
 import { Button } from "../button";
 import { Failure } from "../failure";
@@ -39,6 +39,12 @@ type DeleteArticleProps = {
   conditions: Conditions;
 };
 
+type Deleted = {
+  id: number;
+  /** 消したときに、一覧が隠れていたか。見えていたのなら、もう読んでいるところなので、動かさない */
+  covered: boolean;
+};
+
 /** 記事を削除するボタン。押すと、どの記事なのかを見せて、もう一度確かめる。 */
 export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
   const client = useQueryClient();
@@ -54,14 +60,14 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
   const outdated = !!failure && isConflict(failure);
 
   // 消した記事は、元に戻さなければ、閉じた後で忘れる。見えている間に忘れると、もう一度受け取ろうとする
-  const [deleted, setDeleted] = useState<number>();
+  const [deleted, setDeleted] = useState<Deleted>();
   const leave = useEffectEvent(() => {
     if (deleted) forget(client, deleted);
   });
   useEffect(() => () => leave(), []);
   // 一覧の始めの記事なら、消して閉じても、横に見えたまま残る。一覧から先になくして、次の記事と入れ替える
   useEffect(() => {
-    if (deleted && conditions.article !== deleted) {
+    if (deleted && conditions.article !== deleted.id) {
       leaveRow(deleted);
       void client.invalidateQueries({ predicate: ({ queryKey }) => queryKey[0] === "articles" });
     }
@@ -127,8 +133,9 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
 
     close();
     notify(notice, { undo: () => restore(id) });
-    if (dialog.current) setDeleted(id);
-    else forget(client, id);
+    const covered = !document.getElementById(articleLinkId(id))?.checkVisibility();
+    if (dialog.current) setDeleted({ id, covered });
+    else forget(client, { id, covered });
     returnToList(id);
   }
 
@@ -257,8 +264,9 @@ function pageWithout(id: number, page: number, list: Articles | undefined): numb
 }
 
 /** 消した記事を、前に受け取ったものから見せないようにする。見えている一覧は、受け取り直す。 */
-function forget(client: QueryClient, id: number) {
-  leaveRow(id);
+function forget(client: QueryClient, deleted: Deleted) {
+  const { id } = deleted;
+  leaveRow(deleted);
   client.removeQueries({ type: "inactive" });
   // 隣の記事と入れ替わった直後は、まだ使っていると数えられていることがある
   client.removeQueries({ queryKey: articleQuery(id).queryKey });
@@ -267,10 +275,12 @@ function forget(client: QueryClient, id: number) {
 }
 
 /** 記事を閉じると、現在地は一覧のその行に戻る。行もすぐになくなるので、隣の行へ移しておく。 */
-function leaveRow(id: number) {
-  const rows = [...document.querySelectorAll<HTMLElement>('a[id^="article-"]')];
-  const at = rows.findIndex((row) => row.id === articleLinkId(id));
-  if (rows[at] === document.activeElement) {
-    (rows[at + 1] ?? rows[at - 1])?.focus({ preventScroll: true });
-  }
+function leaveRow({ id, covered }: Deleted) {
+  const links = articleLinksIn(document);
+  const at = links.findIndex((link) => link.id === articleLinkId(id));
+  const next = links[at + 1] ?? links[at - 1];
+  if (!next || links[at] !== document.activeElement) return;
+  next.focus({ preventScroll: true });
+  // 開く前と同じ高さに戻しただけでは、お知らせの後ろに隠れていることがある
+  if (covered) next.closest("li")?.scrollIntoView({ block: "nearest" });
 }

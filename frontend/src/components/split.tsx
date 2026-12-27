@@ -1,7 +1,7 @@
 "use client";
 
 import { Component, createRef, type KeyboardEvent, type ReactNode } from "react";
-import { articleLinkId } from "./article-link";
+import { articleLinkId, articleLinksIn } from "./article-link";
 import { KeepPlace } from "./keep-place";
 import { READER_ID } from "./reader/reader";
 import { SkipLink } from "./skip-link";
@@ -10,9 +10,6 @@ import { isReopened } from "./travel";
 
 /** 一覧の見出しの id。質問したあとや、閉じた記事が一覧にないときに、ここへ現在地を移す */
 export const RESULTS_ID = "results";
-
-/** 一覧の行のリンク */
-const ROW_LINKS = 'a[id^="article-"]';
 
 /** 縦に並べた画面で、Tab キーで移った先が、下に留めた質問の欄と、その上のお知らせの後ろに隠れないようにする */
 const ABOVE_DOCK = "max-beside:roomy:**:scroll-mb-docked";
@@ -197,10 +194,7 @@ export class Split extends Component<SplitProps> {
     const { key, target, altKey, ctrlKey, metaKey, shiftKey } = event;
     const by = { ArrowUp: -1, ArrowDown: 1 }[key];
     if (!by || altKey || ctrlKey || metaKey || shiftKey || !this.isBeside()) return;
-    // 畳んである中の行には、現在地を移せない
-    const links = [...this.list.current!.querySelectorAll<HTMLElement>(ROW_LINKS)].filter(
-      (link) => !link.closest("details:not([open])"),
-    );
+    const links = articleLinksIn(this.list.current!);
     const at = links.indexOf(target as HTMLElement);
     const next = links[at + by];
     if (at < 0 || !next) return;
@@ -216,7 +210,7 @@ export class Split extends Component<SplitProps> {
     const { article, listKey, head, list, ask, reader } = this.props;
     // 左の列に並べるもの。狭い画面では、記事を開いている間は隠す
     const column = `beside:col-start-1 ${article === undefined ? "" : "max-beside:hidden"}`;
-    // 記事の下の空け方。狭い画面で質問した後は、記事の下に一覧が続くので、留まっている質問の欄だけを避ける
+    // 記事の下の空け方。狭い画面で質問した後は、記事の下に一覧が続くので、空けずに、移った先が隠れないようにだけする
     const below = article === undefined ? `beside:pb-notice ${ABOVE_DOCK}` : "pb-notice";
     return (
       <main className="flex w-full flex-1 flex-col reading-visual beside:grid beside:min-h-120 beside:basis-0 beside:grid-cols-[25rem_minmax(0,1fr)] beside:grid-rows-[auto_minmax(15rem,1fr)_auto] wide:grid-cols-[30rem_minmax(0,1fr)]">

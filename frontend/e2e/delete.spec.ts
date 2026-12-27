@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import { deferred } from "@/test/deferred";
 import {
   box,
   heading,
@@ -6,6 +7,7 @@ import {
   overview,
   pathTo,
   reader,
+  results,
   rows,
   tabTo,
   test,
@@ -36,6 +38,12 @@ const walk = async (page: Page, steps: number) => {
     await page.keyboard.press("Tab");
     await expect.poll(() => clear(page, page.locator(":focus"))).toBe(true);
   }
+};
+/** 一覧の行を、画面の上からその高さに見せる */
+const place = async (row: Locator, height: number) => {
+  const down = (await top(row)) - height;
+  await row.page().evaluate((down) => window.scrollBy(0, down), down);
+  await expect.poll(() => top(row)).toBeCloseTo(height, 0);
 };
 /** 本文が届くのを待つ */
 const read = (page: Page, text: string) => expect(reader(page).getByText(text)).toBeVisible();
@@ -179,6 +187,122 @@ test("お知らせが出ている間に、下に留めた質問の欄へ書い�
   await page.keyboard.type("Docker");
   await expect(box(page)).toHaveValue("Docker");
   expect(await place()).toBe(200);
+});
+
+test("お知らせの出る高さにある記事を消しても、次に選ばれた記事は、その後ろに隠れない", async ({
+  page,
+  post,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  // 次に選ばれる記事の行は、消す記事の行よりも高い
+  for (let i = 0; i < 12; i++) {
+    await post("続けて消す記事".repeat(i % 2 ? 1 : 15), `消す本文 ${i}`);
+  }
+  await page.goto("/articles?category=DevOps&author=Tanaka&year=2020");
+  const row = rows(page).nth(6);
+  const next = await rows(page).nth(7).getAttribute("href");
+  await place(row, 705); // お知らせは、上から 700px のところに出る
+  await row.click();
+  await read(page, "消す本文 5");
+  await start(page).click();
+  await choice(page, "削除する").click();
+
+  await expect(undo(page)).toBeVisible();
+  await expect(row).toHaveAttribute("href", next!);
+  await expect(row).toBeFocused();
+  await expect.poll(() => clear(page, row)).toBe(true);
+});
+
+test("一覧の終わりの記事を消しても、手前の記事は、お知らせの後ろに隠れない", async ({
+  page,
+  post,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  for (let i = 0; i < 12; i++) await post(`続けて消す記事 ${i}`, `消す本文 ${i}`);
+  await page.goto("/articles?category=DevOps&author=Tanaka&year=2020");
+  const last = await rows(page).nth(10).getAttribute("href");
+  await rows(page).nth(11).click();
+  await read(page, "消す本文 0");
+  await start(page).click();
+  await choice(page, "削除する").click();
+
+  await expect(rows(page)).toHaveCount(11);
+  const row = rows(page).last();
+  await expect(row).toHaveAttribute("href", last!);
+  await expect(row).toBeFocused();
+  await expect.poll(() => clear(page, row)).toBe(true);
+});
+
+test("お知らせが出ていても、消さずに記事を閉じたら、開く前と同じ高さに戻る", async ({
+  page,
+  post,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (let i = 0; i < 12; i++) await post(`続けて並ぶ記事 ${i}`, `消す本文 ${i}`);
+  await page.goto("/articles?category=DevOps&author=Tanaka&year=2020");
+  await remove(page, (await rows(page).first().getAttribute("href"))!);
+  await expect(rows(page)).toHaveCount(11);
+
+  const row = rows(page).nth(8);
+  for (const height of [640, 690]) {
+    await place(row, height); // お知らせの上と、一部がお知らせに重なるところ
+    const { x, y } = (await row.boundingBox())!;
+    await page.mouse.click(x + 4, y + 4); // `row.click()` は、押す前に画面を送ることがある
+    await read(page, "消す本文 2");
+    await link(page, "一覧に戻る").click();
+    await expect(row).toBeFocused();
+    await expect(undo(page)).toBeVisible();
+    expect(await top(row)).toBeCloseTo(height, 0);
+  }
+});
+
+for (const [width, height] of [
+  [390, 844], // 質問の欄が、下に留まる
+  [1280, 800], // 一覧だけを送る
+] as const) {
+  test(`${width}×${height} の画面で、返事を待つ間に一覧へ戻っていたら、消えても、見ているところは動かない`, async ({
+    page,
+    post,
+  }) => {
+    await page.setViewportSize({ width, height });
+    for (let i = 0; i < 20; i++) await post(`続けて並ぶ記事 ${i}`, `消す本文 ${i}`);
+    await page.goto("/articles?category=DevOps&author=Tanaka&year=2020");
+    const row = rows(page).nth(14);
+    await row.click();
+    await read(page, "消す本文 5");
+    const answer = deferred<void>();
+    await page.route("**/api/v1/articles/*?version=*", async (route) => {
+      await answer.promise;
+      await route.continue();
+    });
+    await start(page).click();
+    await choice(page, "削除する").click();
+    await page.goBack();
+    await expect(row).toBeFocused();
+    // 消す記事が、質問の欄の後ろに隠れるまで送り、手前の記事を読む
+    await results(page).hover({ position: { x: 100, y: 300 } });
+    await page.mouse.wheel(0, (await top(row)) - 790);
+    await expect.poll(() => top(row)).toBeCloseTo(790, -1);
+    const reading = rows(page).nth(8);
+    const before = await top(reading);
+    answer.resolve();
+
+    await expect(undo(page)).toBeVisible();
+    await expect(rows(page)).toHaveCount(19);
+    expect(await top(reading)).toBeCloseTo(before, 0);
+  });
+}
+
+test("畳んである記事の手前を消すと、見えている隣の記事から続けられる", async ({ page, post }) => {
+  const q = "デプロイ中にサービスを止めたくない";
+  await post("いちばん近い記事", `${q}ときに読む`);
+  const path = await post("次に近い記事", "サービスを止めずにデプロイする。消す本文");
+  await post("質問と関係のない記事", "玉ねぎを、あめ色になるまで炒める。");
+  const conditions = { q, category: "DevOps", author: "Tanaka", year: "2020" };
+  await remove(page, path + pathTo(conditions).slice(1));
+
+  await expect(rows(page)).toHaveText(["いちばん近い記事"]);
+  await expect(rows(page)).toBeFocused();
 });
 
 test("間違えて消しても、すぐに元に戻せる。一覧の同じところに戻り、続けて読める", async ({

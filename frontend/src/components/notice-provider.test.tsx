@@ -56,6 +56,24 @@ describe("NoticeProvider", () => {
     expect(area()).toHaveFocus();
   });
 
+  it("伝えたらすぐに、ふさぐ高さの分を空ける。閉じたら、元に戻す", async () => {
+    // 大きさが変わったという通知を待つと、その前に画面を送る部品に、間に合わない
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return this.textContent ? 50 : 0;
+    });
+    const space = () => document.documentElement.style.getPropertyValue("--spacing-notice");
+    const { user } = open();
+    expect(space()).toBe("");
+
+    await user.click(send());
+    expect(space()).toBe("calc(50px + 2rem)");
+
+    await user.click(inArea("お知らせを閉じる"));
+    expect(space()).toBe("");
+  });
+
   it("続きをする画面があれば、開くリンクを添える。開いたら、お知らせは閉じる", async () => {
     const link = { href: "#edit", name: "編集する画面を開く" };
     const { user } = open("保存できませんでした。", { failed: true, link });
