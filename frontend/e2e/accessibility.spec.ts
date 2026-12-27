@@ -107,7 +107,7 @@ test("OS の高コントラストでも、長い題名が、書く欄からは�
   await page.emulateMedia({ forcedColors: "active" });
   await page.goto("/articles/new");
 
-  const title = page.getByRole("textbox", { name: "タイトル" });
+  const title = page.getByRole("textbox", { name: "題名" });
   await title.fill("長い題名".repeat(20));
   expect(await title.evaluate((box) => box.scrollHeight - box.clientHeight)).toBe(0);
 });

@@ -40,7 +40,7 @@ it("消された記事の書きかけが残っていれば、取り出せる", (
   new DraftStore("7").write({ draft: { ...EMPTY_DRAFT, title: "書きかけの題名" } });
   renderInApp(<EditArticleNotFound />);
 
-  expect(screen.getByRole("textbox", { name: "タイトル" })).toHaveValue("書きかけの題名");
+  expect(screen.getByRole("textbox", { name: "題名" })).toHaveValue("書きかけの題名");
   expect(screen.getByRole("button", { name: "新しい記事として公開する" })).toBeInTheDocument();
 });
 
@@ -59,7 +59,7 @@ it("記事が元に戻っていれば、続きを編集できる。変更をす�
   renderInApp(<EditArticleNotFound />);
 
   await waitFor(() => expect(screen.getByRole("button", { name: "保存する" })).toBeEnabled());
-  const title = screen.getByRole("textbox", { name: "タイトル" });
+  const title = screen.getByRole("textbox", { name: "題名" });
   expect(title).toHaveValue("書きかけの題名");
   await userEvent.click(screen.getByRole("button", { name: "変更を取り消す" }));
   expect(title).toHaveValue("今の題名");

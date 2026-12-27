@@ -1,7 +1,7 @@
 "use client";
 
 import { Component, createRef, type KeyboardEvent, type ReactNode } from "react";
-import { articleLinkId } from "./article-link";
+import { articleLinkId, articleLinksIn } from "./article-link";
 import { KeepPlace } from "./keep-place";
 import { READER_ID } from "./reader/reader";
 import { SkipLink } from "./skip-link";
@@ -11,8 +11,8 @@ import { isReopened } from "./travel";
 /** 一覧の見出しの id。質問したあとや、閉じた記事が一覧にないときに、ここへ現在地を移す */
 export const RESULTS_ID = "results";
 
-/** 一覧の行のリンク */
-const ROW_LINKS = 'a[id^="article-"]';
+/** 縦に並べた画面で、Tab キーで移った先が、下に留めた質問の欄と、その上のお知らせの後ろに隠れないようにする */
+const ABOVE_DOCK = "max-beside:roomy:**:scroll-mb-docked";
 
 type SplitProps = {
   /** 選んで開いた記事の番号。選ぶまでは `undefined` */
@@ -41,7 +41,7 @@ type SplitProps = {
  */
 export class Split extends Component<SplitProps> {
   private readonly head = createRef<HTMLDivElement>();
-  private readonly list = createRef<HTMLDivElement>();
+  private readonly list = createRef<HTMLElement>();
   private readonly pane = createRef<HTMLDivElement>();
   /** 一覧の大きさが変わるのを見ている */
   private resized?: ResizeObserver;
@@ -194,10 +194,7 @@ export class Split extends Component<SplitProps> {
     const { key, target, altKey, ctrlKey, metaKey, shiftKey } = event;
     const by = { ArrowUp: -1, ArrowDown: 1 }[key];
     if (!by || altKey || ctrlKey || metaKey || shiftKey || !this.isBeside()) return;
-    // 畳んである中の行には、現在地を移せない
-    const links = [...this.list.current!.querySelectorAll<HTMLElement>(ROW_LINKS)].filter(
-      (link) => !link.closest("details:not([open])"),
-    );
+    const links = articleLinksIn(this.list.current!);
     const at = links.indexOf(target as HTMLElement);
     const next = links[at + by];
     if (at < 0 || !next) return;
@@ -211,18 +208,19 @@ export class Split extends Component<SplitProps> {
 
   render() {
     const { article, listKey, head, list, ask, reader } = this.props;
+    // 左の列に並べるもの。狭い画面では、記事を開いている間は隠す
+    const column = `beside:col-start-1 ${article === undefined ? "" : "max-beside:hidden"}`;
+    // 記事の下の空け方。狭い画面で質問した後は、記事の下に一覧が続くので、空けずに、移った先が隠れないようにだけする
+    const below = article === undefined ? `beside:pb-notice ${ABOVE_DOCK}` : "pb-notice";
     return (
-      <main className="flex w-full flex-1 flex-col reading-visual beside:grid beside:min-h-160 beside:basis-0 beside:grid-cols-[25rem_minmax(0,1fr)] beside:grid-rows-[minmax(0,1fr)] wide:grid-cols-[30rem_minmax(0,1fr)]">
+      <main className="flex w-full flex-1 flex-col reading-visual beside:grid beside:min-h-120 beside:basis-0 beside:grid-cols-[25rem_minmax(0,1fr)] beside:grid-rows-[auto_minmax(15rem,1fr)_auto] wide:grid-cols-[30rem_minmax(0,1fr)]">
         {reader && (
           <SkipLink to={READER_ID} className="hidden beside:block">
             一覧を飛ばして、記事へ移る
           </SkipLink>
         )}
-        <section
-          aria-label="記事の一覧"
-          // お知らせを、下に留めた質問の欄に重ねないために使う
-          data-list={article === undefined ? "always" : "beside"}
-          className={`min-h-0 flex-col beside:flex ${article === undefined ? "contents" : "hidden"}`}
+        <div
+          className={`@container relative z-15 order-1 border-b border-line px-gutter pt-6 ${ABOVE_DOCK} ${column}`}
         >
           <div
             ref={this.head}
@@ -230,27 +228,32 @@ export class Split extends Component<SplitProps> {
             role="group"
             aria-label="結果と絞り込み"
             tabIndex={-1}
-            className="@container relative z-15 order-1 flex-none border-b border-line px-gutter pt-6 outline-none"
+            className="outline-none"
           >
             {head}
           </div>
-          <div
-            ref={this.list}
-            id={LIST_ID}
-            data-key={listKey}
-            onKeyDown={this.step}
-            // 下に留まる欄に、移った先が隠れないようにする
-            className="@container order-3 scrollbar-thin beside:min-h-60 beside:flex-1 beside:overflow-y-auto max-beside:roomy:**:scroll-mb-24"
-          >
-            {list}
-          </div>
-          <div className="z-10 order-4 mt-auto flex-none border-t border-line bg-ground px-gutter pt-3 pb-4 roomy:sticky roomy:bottom-0">
-            {ask}
-          </div>
+        </div>
+        <section
+          ref={this.list}
+          id={LIST_ID}
+          aria-label="記事の一覧"
+          data-key={listKey}
+          onKeyDown={this.step}
+          // お知らせを見せている間は、終わりまで送れば、その後ろに何も残らないように、終わりを空ける
+          className={`@container order-3 scrollbar-thin beside:overflow-y-auto max-beside:roomy:pb-notice ${ABOVE_DOCK} ${column}`}
+        >
+          {list}
         </section>
         <div
+          // お知らせを、下に留めた質問の欄に重ねないために使う
+          data-list={article === undefined ? "always" : "beside"}
+          className={`z-10 order-4 mt-auto border-t border-line bg-ground px-gutter pt-3 pb-4 max-beside:not-roomy:mb-notice max-beside:roomy:sticky max-beside:roomy:bottom-0 ${column}`}
+        >
+          {ask}
+        </div>
+        <div
           ref={this.pane}
-          className="order-2 min-w-0 border-line max-beside:border-b beside:overflow-y-auto beside:border-l"
+          className={`order-2 min-w-0 scroll-pb-notice border-line max-beside:border-b beside:col-start-2 beside:row-span-3 beside:row-start-1 beside:overflow-y-auto beside:border-l ${below}`}
         >
           {/* 消した記事の代わりに見せる記事がなければ、記事ごとなくなる */}
           <KeepPlace to={this.head} className="contents">

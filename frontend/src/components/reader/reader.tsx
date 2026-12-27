@@ -49,6 +49,8 @@ export function Reader({ id, preview, leading, conditions, Markdown, onReturn }:
   const title = opened?.title ?? "記事";
   // 選ぶまでは、狭い画面ではすぐ下に一覧がある。前後や、ほかの記事への案内は要らない
   const besideOnly = preview ? "max-beside:hidden" : "";
+  // 確かめる枠を開いたまま画面が狭くなったら、閉じるまで隠さない。隠すと、枠が見えないまま、ほかのものを押せなくなる
+  const hidden = preview && !leading ? "max-beside:not-has-[dialog[open]]:hidden" : "";
 
   return (
     <article
@@ -56,7 +58,7 @@ export function Reader({ id, preview, leading, conditions, Markdown, onReturn }:
       id={READER_ID}
       tabIndex={-1}
       aria-label={title}
-      className={`@container max-w-240 px-gutter pt-5 pb-8 outline-none beside:px-8 beside:pt-8 beside:pb-12 wide:px-12 ${preview && !leading ? "max-beside:hidden" : ""}`}
+      className={`@container max-w-240 px-gutter pt-5 pb-8 outline-none beside:px-8 beside:pt-8 beside:pb-12 wide:px-12 ${hidden}`}
     >
       {!preview && <PageTitle name={title} />}
       <BackLink preview={preview} conditions={conditions} onReturn={onReturn} />

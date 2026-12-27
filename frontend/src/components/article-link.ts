@@ -11,6 +11,12 @@ export const ROW_LINK_CLASSES =
 /** その記事のリンクの id。記事を移ったときに、ここへ現在地を移す */
 export const articleLinkId = (id: number) => `article-${id}`;
 
+/** 一覧に並んでいる、記事のリンク。畳んである中のものには、現在地を移せないので除く。 */
+export const articleLinksIn = (list: ParentNode) =>
+  [...list.querySelectorAll<HTMLElement>('a[id^="article-"]')].filter(
+    (link) => !link.closest("details:not([open])"),
+  );
+
 /**
  * 一覧の記事を、一覧の横に開くリンクを作る。
  *

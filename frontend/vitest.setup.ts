@@ -10,11 +10,18 @@ configure({ asyncUtilTimeout: 10_000 });
 window.scrollTo = () => {};
 Element.prototype.checkVisibility = () => true;
 Element.prototype.scrollIntoView = () => {};
+// 大きさも測れない
+window.ResizeObserver = class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
 // 確かめる枠も、開くか閉じるかだけを真似る。後ろを押せなくすることや、現在地の移り方は、e2e テストで確かめる
 HTMLDialogElement.prototype.showModal = function () {
   this.open = true;
 };
 HTMLDialogElement.prototype.close = function () {
+  if (!this.open) return;
   this.open = false;
   this.dispatchEvent(new Event("close"));
 };

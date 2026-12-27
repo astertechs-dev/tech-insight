@@ -4,7 +4,7 @@ import tailwind from "eslint-plugin-better-tailwindcss";
 import { defineConfig, globalIgnores } from "eslint/config";
 
 /** 余白に使ってよい刻み。1 が 0.25rem */
-const SPACES = "0|0\\.5|1|1\\.5|2|3|4|5|6|8|10|12|16|24|auto|gutter|control";
+const SPACES = "0|0\\.5|1|1\\.5|2|3|4|5|6|8|10|12|16|24|auto|gutter|control|notice|docked";
 
 export default defineConfig([
   ...nextVitals,

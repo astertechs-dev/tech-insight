@@ -3,7 +3,15 @@
 import { CircleAlert, CircleCheck, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { createContext, type ReactNode, use, useCallback, useState } from "react";
+import {
+  createContext,
+  type ReactNode,
+  use,
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { isExploring, LIST_PATH } from "@/lib/conditions";
 import { useModifierKey } from "@/lib/modifier-key";
 import { Button } from "./button";
@@ -48,6 +56,7 @@ export const useNotify = () => use(NoticeContext);
 export function NoticeProvider({ children }: { children: ReactNode }) {
   const path = usePathname();
   const [notices, setNotices] = useState<Notice[]>([{ id: 0 }]);
+  const cards = useRef<HTMLDivElement>(null);
   const notify = useCallback<Notify>(
     (text, extras) =>
       // 前のお知らせとは入れ替える。元に戻している途中のものは、終わったことを伝えるまで残す
@@ -87,21 +96,42 @@ export function NoticeProvider({ children }: { children: ReactNode }) {
     );
   }
 
+  // 伝えた直後に画面を送る部品も、空ける高さが分かるように、描く前に測る
+  useLayoutEffect(() => reserve(cards.current!), [notices]);
+
   return (
     <NoticeContext value={notify}>
       <KeepPlace
         role="region"
         aria-label="お知らせ"
         // 一覧の下に留めた質問の欄には重ねない。左右に並べた画面では、記事の側に出す
-        className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex max-h-dvh flex-col items-center gap-2 p-4 beside:has-[~main_[data-list]]:left-100 wide:has-[~main_[data-list]]:left-120 max-beside:roomy:has-[~main_[data-list=always]]:pb-24"
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex max-h-dvh flex-col p-4 beside:has-[~main_[data-list]]:left-100 wide:has-[~main_[data-list]]:left-120 max-beside:roomy:has-[~main_[data-list=always]]:pb-24"
       >
-        {notices.map((notice) => (
-          <Card key={notice.id} notice={notice} onUndo={start} onClose={close} />
-        ))}
+        <div ref={cards} className="flex min-h-0 flex-col items-center gap-2">
+          {notices.map((notice) => (
+            <Card key={notice.id} notice={notice} onUndo={start} onClose={close} />
+          ))}
+        </div>
       </KeepPlace>
       {children}
     </NoticeContext>
   );
+}
+
+/**
+ * お知らせの後ろに何も残らないように、ふさぐ高さを測り、ほかの部品がその分だけ下を空けられるようにする。
+ * 画面の幅が変わって、折り返しが増えたときも、測り直す。
+ */
+function reserve(cards: HTMLDivElement) {
+  const { style } = document.documentElement;
+  const measure = () => {
+    const height = cards.offsetHeight;
+    style.setProperty("--spacing-notice", height ? `calc(${height}px + 2rem)` : null);
+  };
+  measure();
+  const resized = new ResizeObserver(measure);
+  resized.observe(cards);
+  return () => resized.disconnect();
 }
 
 /** 最後に空けてある枠で伝え、次の枠を空けておく。伝えるときに枠から足すと、読み上げられないことがある。 */

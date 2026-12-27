@@ -9,7 +9,7 @@ type TitleFieldProps = {
 /** 題名を書く欄。長くても全体が見えるように、折り返して高くなる。改行は書けない。 */
 export function TitleField({ value, onChange, error }: TitleFieldProps) {
   return (
-    <Field label="タイトル" error={error}>
+    <Field label="題名" error={error}>
       {(control) => (
         <div className="grid grid-cols-1">
           <textarea

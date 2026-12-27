@@ -4,7 +4,7 @@ import { heading, link, reader, rows, tabTo, test, top, width } from "./support"
 
 const CONTENT = "新しい版を先に起動する。\n\n30 秒だけ待つ。\n\n古い版を止める。";
 
-const title = (page: Page) => page.getByRole("textbox", { name: "タイトル" });
+const title = (page: Page) => page.getByRole("textbox", { name: "題名" });
 const body = (page: Page) => page.getByRole("textbox", { name: "本文" });
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const notice = (page: Page) => page.getByRole("region", { name: "お知らせ" });
@@ -143,7 +143,7 @@ test("ほかの人が、同じところを先に直していたら、両方の�
   await expect(panel(page)).toBeFocused();
   await expect(panel(page).getByRole("heading", { level: 2 })).toBeInViewport({ ratio: 1 });
   await expect(panel(page).getByRole("heading", { level: 3 })).toHaveText([
-    "タイトル",
+    "題名",
     "本文の 3 行目",
   ]);
   const theirs = panel(page).getByRole("group", { name: "今の記事" });
@@ -207,7 +207,7 @@ test("両方の内容を見せた後に、書き戻しても、ダブルクリ�
   await saveByOther(request, path, { author: "Mori" });
   await page.reload();
   await expect(panel(page).getByRole("heading", { level: 3 })).toHaveText([
-    "タイトル",
+    "題名",
     "本文の 3 行目",
   ]);
   await expect(title(page)).toHaveValue("切り替え");

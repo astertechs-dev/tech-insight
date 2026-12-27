@@ -10,6 +10,7 @@ import {
   method,
   mode,
   near,
+  overview,
   pathTo,
   reader,
   results,
@@ -153,16 +154,46 @@ test("狭い画面では、隠れている前後の記事へ、キーで移ら�
   await expect(page).toHaveURL("/articles");
 });
 
-test("狭い画面で質問した答えでは、Tab キーで、見えている順に進む", async ({ page }) => {
+test("狭い画面でも、Tab キーで、見えている順に進む", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  const category = overview(page).getByText("カテゴリ", { exact: true });
+
+  await page.goto("/articles");
+  for (const part of [category, rows(page).first(), box(page)]) await tabTo(page, part);
+
   await page.goto(pathTo({ q: DEPLOY }));
-  const heights: number[] = [];
-  const parts = [link(page, "編集"), rows(page).first(), box(page)];
-  for (const part of parts) {
-    await tabTo(page, part);
-    heights.push(await part.evaluate((node) => node.getBoundingClientRect().top + scrollY));
-  }
-  expect(heights[0]).toBeLessThan(heights[1]!);
+  const parts = [category, method(page, "キーワード"), link(page, "編集"), rows(page).first()];
+  for (const part of [...parts, box(page)]) await tabTo(page, part);
+});
+
+for (const [screen, viewport, path] of [
+  ["狭い画面で質問した後", { width: 768, height: 700 }, pathTo({ q: DEPLOY })],
+  [
+    "低い画面で絞り込んだ後",
+    { width: 900, height: 640 },
+    "/articles?category=DevOps&author=Tanaka&year=2024",
+  ],
+] as const) {
+  test(`${screen}に、Tab キーで移った先が、質問の欄の後ろに隠れない`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.goto(path);
+
+    const focused = page.locator(":focus");
+    let bottom: number;
+    do {
+      await page.keyboard.press("Tab");
+      const { y, height } = (await focused.boundingBox())!;
+      bottom = y + height;
+    } while (bottom < (await top(page.getByRole("main").getByRole("search"))));
+    await expect(box(page)).toBeFocused(); // 重なるのは、質問の欄まで進んだときだけ
+  });
+}
+
+test("画面の低いノートパソコンでも、画面全体を送らずに、質問の欄まで見える", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 625 });
+  await page.goto("/articles");
+  await expect(box(page)).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(625);
 });
 
 test("記事の URL を直接開いても読める。リンクをコピーすると、一覧の条件は入らない", async ({

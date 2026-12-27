@@ -1,7 +1,7 @@
 "use client";
 
 import { hashKey, type QueryClient, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { type ApiError, isConflict, isNotFound, isUnanswered } from "@/lib/api/error";
 import { deleteArticle, restoreArticle } from "@/lib/api/mutations";
@@ -15,12 +15,13 @@ import {
 import type { ArticleDetail } from "@/lib/api/schema";
 import { articleIn, type Conditions, hrefWith } from "@/lib/conditions";
 import { ArticleFacts } from "../article-facts";
-import { articleLinkId } from "../article-link";
+import { articleLinkId, articleLinksIn } from "../article-link";
 import { ArticleTitle } from "../article-title";
 import { Button } from "../button";
 import { Failure } from "../failure";
 import { lastPageOf } from "../list/pages";
 import { type Message, useNotify } from "../notice-provider";
+import { LIST_ID } from "../switch-link";
 import { changeUrl } from "../travel";
 
 /**
@@ -39,6 +40,12 @@ type DeleteArticleProps = {
   conditions: Conditions;
 };
 
+type Deleted = {
+  id: number;
+  /** 消したときに、一覧が隠れていたか。見えていたのなら、もう読んでいるところなので、動かさない */
+  covered: boolean;
+};
+
 /** 記事を削除するボタン。押すと、どの記事なのかを見せて、もう一度確かめる。 */
 export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
   const client = useQueryClient();
@@ -53,21 +60,37 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
   const [failure, setFailure] = useState<ApiError>();
   const outdated = !!failure && isConflict(failure);
 
+  // 「戻る」でほかの画面へ移っても、一覧の始めの記事なら、この部品は残る。開いたままの枠は、見えなくても、ほかのものを押せなくする。
+  // 閉じた記事の行へ現在地を移すより先に、枠を閉じる。
+  // 見えている記事の行を押してすぐに枠を開くと、その画面が後から届く。URL は先に変わっているので、「戻る」と見分けられる
+  const askedAt = useRef<string>(undefined);
+  const opened = conditions.article ?? article.id;
+  useLayoutEffect(() => {
+    const moved = window.location.href !== askedAt.current;
+    if (moved || opened !== article.id) dialog.current?.close();
+  }, [conditions, opened, article.id]);
+
   // 消した記事は、元に戻さなければ、閉じた後で忘れる。見えている間に忘れると、もう一度受け取ろうとする
-  const [deleted, setDeleted] = useState<number>();
+  const [deleted, setDeleted] = useState<Deleted>();
   const leave = useEffectEvent(() => {
-    if (deleted) forget(client, deleted);
+    if (deleted) {
+      if (conditions.article === deleted.id) leaveRow(deleted);
+      forget(client, deleted.id);
+    } else if (asked && failure && !sending) {
+      review(failure); // 枠を開いたままなくなると、閉じたことが届かない
+    }
   });
   useEffect(() => () => leave(), []);
   // 一覧の始めの記事なら、消して閉じても、横に見えたまま残る。一覧から先になくして、次の記事と入れ替える
   useEffect(() => {
-    if (deleted && conditions.article !== deleted) {
+    if (deleted && conditions.article !== deleted.id) {
       leaveRow(deleted);
       void client.invalidateQueries({ predicate: ({ queryKey }) => queryKey[0] === "articles" });
     }
   }, [client, deleted, conditions.article]);
 
   function open() {
+    askedAt.current = window.location.href;
     // 開くと、中のはじめのボタンに現在地が移るので、中身を先に描いておく
     flushSync(() => {
       setFailure(undefined);
@@ -90,6 +113,7 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
   /** 断られてから枠を閉じたら、今の記事を見せる。 */
   function review(failure: ApiError) {
     if (isConflict(failure)) {
+      if (window.location.href !== askedAt.current) return; // ほかの画面へ移ったので、もう読んでいない
       // 最新の内容は、断られたときに受け取り直している
       const reader = dialog.current?.closest("article");
       reader?.focus({ preventScroll: true });
@@ -106,6 +130,9 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
   async function askAgain() {
     const { queryKey } = articleQuery(article.id);
     await client.resetQueries({ queryKey });
+    // 受け取り直すのは、見えている記事だけ。「戻る」で閉じた記事は、ここで尋ねる
+    const state = client.getQueryState(queryKey);
+    if (!state || state.status === "pending") await client.prefetchQuery(articleQuery(article.id));
     if (isNotFound(client.getQueryState(queryKey)?.error)) {
       notify(ALREADY_GONE, { undo: () => restore(article.id) });
     }
@@ -127,8 +154,13 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
 
     close();
     notify(notice, { undo: () => restore(id) });
-    if (dialog.current) setDeleted(id);
-    else forget(client, id);
+    const covered = document.getElementById(LIST_ID)?.checkVisibility() === false;
+    if (dialog.current) {
+      setDeleted({ id, covered });
+    } else {
+      leaveRow({ id, covered });
+      forget(client, id);
+    }
     returnToList(id);
   }
 
@@ -182,8 +214,10 @@ export function DeleteArticle({ article, conditions }: DeleteArticleProps) {
       // 履歴を足さずに置き換えて、「戻る」を押しても、消した記事を開かないようにする
       changeUrl("replaceState", hrefWith(conditions, { article: undefined, page }));
     }
-    // 選ばずに見ていた記事なら、押したボタンだけが消える。次に見える記事から続けられるようにする
-    if (!opened) dialog.current?.closest("article")?.focus({ preventScroll: true });
+    // 選ばずに見ていた記事なら、押したボタンだけが消える。次に見える記事から続けられるようにする。
+    // 待つ間に一覧へ戻り、ほかのところで読んだり書いたりしていたら、現在地を動かさない
+    const reader = dialog.current?.closest<HTMLElement>("article:focus-within");
+    if (!opened) reader?.focus({ preventScroll: true });
   }
 
   return (
@@ -258,7 +292,6 @@ function pageWithout(id: number, page: number, list: Articles | undefined): numb
 
 /** 消した記事を、前に受け取ったものから見せないようにする。見えている一覧は、受け取り直す。 */
 function forget(client: QueryClient, id: number) {
-  leaveRow(id);
   client.removeQueries({ type: "inactive" });
   // 隣の記事と入れ替わった直後は、まだ使っていると数えられていることがある
   client.removeQueries({ queryKey: articleQuery(id).queryKey });
@@ -266,11 +299,15 @@ function forget(client: QueryClient, id: number) {
   void client.invalidateQueries();
 }
 
-/** 記事を閉じると、現在地は一覧のその行に戻る。行もすぐになくなるので、隣の行へ移しておく。 */
-function leaveRow(id: number) {
-  const rows = [...document.querySelectorAll<HTMLElement>('a[id^="article-"]')];
-  const at = rows.findIndex((row) => row.id === articleLinkId(id));
-  if (rows[at] === document.activeElement) {
-    (rows[at + 1] ?? rows[at - 1])?.focus({ preventScroll: true });
-  }
+/**
+ * 記事を閉じると、現在地は一覧の行に戻る。消した記事の行なら、すぐになくなるので、隣の行へ移しておく。
+ * 消した記事が一覧になければ、一覧から最後に開いた記事の行に戻っている。
+ */
+function leaveRow({ id, covered }: Deleted) {
+  const links = articleLinksIn(document);
+  const at = links.findIndex((link) => link === document.activeElement);
+  const link = links[at]?.id === articleLinkId(id) ? (links[at + 1] ?? links[at - 1]) : links[at];
+  link?.focus({ preventScroll: true });
+  // 開く前と同じ高さに戻しただけでは、お知らせの後ろに隠れていることがある
+  if (covered) link?.closest("li")?.scrollIntoView({ block: "nearest" });
 }

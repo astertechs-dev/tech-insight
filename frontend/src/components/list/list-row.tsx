@@ -74,7 +74,8 @@ export function ListRow({
         )}
       </div>
       {children === undefined ? (
-        <div className="max-w-2/5 flex-none text-right text-data text-ink-faint">
+        // 文字を大きくしても、日付がはみ出さないように、日付の幅（6em まで）より狭くしない
+        <div className="max-w-[max(40%,6em)] flex-none text-right text-data text-ink-faint">
           <span className="block truncate">{article.category}</span>
           <time dateTime={article.published_at} className="tabular-nums">
             {dateOf(article.published_at)}
