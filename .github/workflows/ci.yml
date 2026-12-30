@@ -53,3 +53,27 @@ jobs:
           name: compose
           path: artifacts/
           if-no-files-found: ignore
+
+  # Apple Silicon の Mac では、Docker は arm64 のイメージを動かす。compose と同じ検査を、arm64 の計算機でもする
+  compose-arm64:
+    runs-on: ubuntu-26.04-arm # arm64 には latest がない。ubuntu-latest の版が変わったら、合わせて変える
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: make ci-compose
+      - name: 動かしたイメージが arm64 のものだったことを、記録に残す
+        run: |
+          docker compose --project-name tech-insight-ci config --images |
+            xargs docker image inspect --format '{{index .RepoTags 0}} {{.Os}}/{{.Architecture}}'
+      - name: 失敗の原因を調べるための記録を残す
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: compose-arm64
+          path: artifacts/
+          if-no-files-found: ignore
