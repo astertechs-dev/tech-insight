@@ -27,6 +27,23 @@ API のコードの分け方には、機能で分ける方法と、役割の層�
 - **UseCase と Repository の層は置かない。** 処理の関数が SQLAlchemy の `Session` を受け取り、決まりの確認も、データベースの読み書きも行う。
 - **差し替えの境目は、ベクトルの計算にだけ置く。** `Embedder` という型（Protocol）を決め、処理の関数は、それを引数で受け取る。モデルのファイルは大きく、計算にも時間がかかるので、ほとんどのテストでは軽い偽物に替えたいためである。
 
+記事を 1 件書き換えるときに通るところを、層で分ける方法と並べると、次のようになる。保存した後のベクトルの計算は、省いた。
+
+```mermaid
+flowchart LR
+    subgraph rejected["選ばなかった: 層で分ける"]
+        direction LR
+        controller["Controller<br>入口"] --> usecase["UseCase<br>決まりの確認"]
+        usecase --> repository["Repository<br>SQL"]
+        repository --> store[("PostgreSQL")]
+    end
+    subgraph chosen["採用: 機能ごとに分ける"]
+        direction LR
+        router["articles/router.py<br>入口"] --> service["articles/service.py<br>決まりの確認と SQL"]
+        service --> db[("PostgreSQL")]
+    end
+```
+
 ## 理由
 
 - 変えたい機能のフォルダーを開けば、入口から SQL までを続けて読める。
