@@ -32,15 +32,15 @@ JSON でやり取りする REST API である。起動すると、http://localho
 
 ```mermaid
 flowchart TD
-    request["要求"] --> number["要求の番号を付ける<br>logs.py"]
+    request["要求"] --> number["要求の番号を<br>付ける<br>logs.py"]
     number --> check["入力を確かめる<br>schemas.py"]
-    check --> work["記事を読み書きする、探す<br>articles/、search/"]
+    check --> work["記事を探す、<br>読み書きする<br>articles/<br>search/"]
     db[("PostgreSQL")] <--> work
     work --> response["応答を返す"]
-    work -- "失敗した<br>404、409、422、500、503" --> problem["エラーの形にそろえる<br>problems.py"]
+    work -- "失敗した<br>404、409、422、500、503" --> problem["エラーの形に<br>そろえる<br>problems.py"]
     check -- "間違いがある<br>422 など" --> problem
     problem --> response
-    response --> record["結果と時間を、ログに残す<br>logs.py"]
+    response --> record["結果と時間を<br>ログに残す<br>logs.py"]
 ```
 
 | 決めたこと                                                               | 理由                                                                                                                                                               | 選ばなかった方法                                                                                                                                                                                                                                                                                                      |

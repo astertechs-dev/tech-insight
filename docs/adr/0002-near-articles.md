@@ -24,12 +24,12 @@
 
 ```mermaid
 flowchart TD
-    letters{{"質問に、文字か数字が<br>あるか（6）"}} -- "ある" --> floor{{"いちばん近い記事が<br>0.38 に届くか（2）"}}
-    letters -- "ない" --> none["近い記事は「ない」"]
+    letters{{"質問に、<br>文字か数字が<br>あるか（6）"}} -- "ある" --> floor{{"いちばん近い<br>記事が 0.38 に<br>届くか（2）"}}
+    letters -- "ない" --> none["近い記事は<br>「ない」"]
     floor -- "届かない" --> none
-    floor -- "届く" --> reference["本文の短い記事を除いて<br>基準の記事を選ぶ（4）"]
-    reference --> range["基準の記事との差で<br>近い記事を決める（3）"]
-    range --> strong{{"いちばん近い記事が<br>0.45 に届くか（5）"}}
+    floor -- "届く" --> reference["本文の短い<br>記事を除いて<br>基準の記事を<br>選ぶ（4）"]
+    reference --> range["基準の記事<br>との差で<br>近い記事を<br>決める（3）"]
+    range --> strong{{"いちばん近い<br>記事が 0.45 に<br>届くか（5）"}}
     strong -- "届く" --> near["「近い」"]
     strong -- "届かない" --> weak["「やや近い」"]
 ```

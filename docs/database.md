@@ -13,23 +13,19 @@ PostgreSQL 18 に、ベクトルを扱う pgvector と、文章を 3 文字ず�
 
 ```mermaid
 flowchart LR
-    csv["articles.csv"]
-    write["投稿、更新"]
-    subgraph db["PostgreSQL のおもな表"]
-        rows["imported_rows<br>取り込んだ行の番号"]
-        articles["articles<br>記事"]
-        deleted["deleted_articles<br>消した記事"]
-        vectors["article_vectors<br>内容ごとのベクトル"]
-    end
+    write["投稿、更新"] --> articles
+    csv["articles.csv"] --> articles
     csv --> rows
-    csv --> articles
-    write --> articles
-    articles -- "削除" --> deleted
-    deleted -- "元に戻す" --> articles
+    subgraph db["PostgreSQL のおもな表"]
+        articles["articles<br>記事"]
+        articles -- "モデルで計算" --> vectors["article_vectors<br>内容ごとの<br>ベクトル"]
+        articles -- "削除" --> deleted["deleted_articles<br>消した記事"]
+        deleted -- "元に戻す" --> articles
+        rows["imported_rows<br>取り込んだ<br>行の番号"]
+    end
     articles --> list["一覧、全文<br>キーワード検索"]
-    articles --> semantic["意味検索<br>内容の近い記事"]
-    articles -- "モデルで計算" --> vectors
-    vectors --> semantic
+    vectors --> semantic["意味検索<br>内容の近い記事"]
+    articles --> semantic
 ```
 
 | 決めたこと                                                   | 理由                                                                                                               | 選ばなかった方法                                                                                                                                                                      |

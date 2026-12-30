@@ -11,10 +11,10 @@ flowchart LR
     browser["ブラウザー"]
     subgraph compose["docker compose up で動くサービス"]
         web["web（Next.js）<br>画面を返す<br>API へ取り次ぐ<br>127.0.0.1:3000"]
-        api["api（FastAPI）<br>記事の読み書き<br>検索とモデルの計算<br>127.0.0.1:8000"]
-        db[("db（PostgreSQL 18）<br>記事とベクトル<br>外からはつながらない")]
-        migrate["migrate<br>表の形を最新にする<br>終わると止まる"]
-        import["import<br>CSV の記事を入れる<br>終わると止まる"]
+        api["api（FastAPI）<br>記事の読み書き<br>検索と、<br>モデルの計算<br>127.0.0.1:8000"]
+        db[("db<br>PostgreSQL 18<br>記事とベクトル<br>外からは<br>つながらない")]
+        migrate["migrate<br>表の形を<br>最新にする<br>終わると止まる"]
+        import["import<br>CSV の記事を<br>入れる<br>終わると止まる"]
     end
     browser --> web
     web --> api
@@ -36,9 +36,9 @@ flowchart LR
     db[("db<br>つながる")] --> migrate["migrate<br>表の形を<br>最新にする"]
     migrate --> import["import<br>まだない記事を<br>入れる"]
     import --> api["api<br>要求を<br>受け始める"]
-    api --> web["web<br>画面を<br>開ける"]
-    api --> backfill["api の裏側<br>足りないベクトルを<br>計算する"]
+    api --> backfill["api の裏側<br>足りない<br>ベクトルを<br>計算する"]
     backfill --> ready["すべての記事を<br>文章で探せる"]
+    api --> web["web<br>画面を<br>開ける"]
 ```
 
 画面を開けるようになった後も、ベクトルの計算は続く。その間に文章で探すと、計算の終わった記事だけが見つかる。この裏側の計算は、起動した直後だけでなく、その後も 60 秒ごとに動く。`articles` と `article_vectors` を比べて、ベクトルのない記事を探し、足りない分だけを計算する。
@@ -156,8 +156,8 @@ flowchart LR
         keyword["search/keyword.py<br>語を含む記事"]
         semantic["search/semantic.py<br>質問に近い記事"]
         related["search/related.py<br>内容の近い記事"]
-        service["articles/service.py<br>1 件ずつの読み書き"]
-        queries["articles/queries.py<br>一覧、絞り込み、件数"]
+        service["articles/service.py<br>1 件ずつの<br>読み書き"]
+        queries["articles/queries.py<br>一覧、件数、<br>絞り込み"]
     end
     search_router --> keyword
     search_router --> semantic
@@ -166,10 +166,10 @@ flowchart LR
     articles_router --> service
     keyword --> queries
     semantic --> queries
-    semantic --> embedding["embedding/<br>ベクトルの計算と保存"]
+    semantic --> embedding["embedding/<br>ベクトルの<br>計算と保存"]
     related --> embedding
     service --> embedding
-    main["main.py<br>裏側の計算を始める"] --> embedding
+    main["main.py<br>裏側の計算を<br>始める"] --> embedding
     work --> db[("PostgreSQL")]
     embedding --> db
 ```
@@ -184,10 +184,10 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    post["投稿、更新<br>消した記事を戻す"] --> articles["記事の順番待ち<br>1 件ずつ計算する"]
-    backfill["裏側の計算<br>起動した直後と、60 秒ごと"] --> articles
-    ask["文章で探す"] --> questions["質問の順番待ち<br>1 件ずつ計算する"]
-    articles --> model["モデル<br>1 件を、4 スレッドまでで<br>分担する"]
+    post["投稿、更新<br>消した記事を<br>戻す"] --> articles["記事の順番待ち<br>1 件ずつ<br>計算する"]
+    backfill["裏側の計算<br>起動した直後と<br>60 秒ごと"] --> articles
+    ask["文章で探す"] --> questions["質問の順番待ち<br>1 件ずつ<br>計算する"]
+    articles --> model["モデル<br>1 件を、最大<br>4 スレッドで<br>分担する"]
     questions --> model
 ```
 

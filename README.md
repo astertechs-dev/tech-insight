@@ -49,8 +49,8 @@ flowchart LR
     browser["ブラウザー"] --> web["web<br>画面"]
     web --> api["api<br>API と意味検索"]
     api --> db[("db<br>記事とベクトル")]
-    migrate["migrate<br>表の形を最新にして、<br>終わる"] --> db
-    import["import<br>まだない記事を CSV から<br>入れて、終わる"] --> db
+    migrate["migrate<br>表の形を<br>最新にして、<br>終わる"] --> db
+    import["import<br>まだない記事を<br>CSV から<br>入れて、終わる"] --> db
 ```
 
 | 場所         | 使っているもの                                                   |
@@ -84,11 +84,15 @@ scripts/           CI で使うスクリプト
 
 ```mermaid
 flowchart LR
-    article["記事の題名と本文"] -- "モデル" --> vectors[("内容ごとの<br>ベクトル")]
-    question["質問"] -- "同じモデル" --> vector["質問の<br>ベクトル"]
-    vectors --> compare["コサイン類似度で、<br>すべての記事と比べる"]
+    subgraph before["前もって計算しておく"]
+        article["記事の<br>題名と本文"] -- "モデル" --> vectors[("内容ごとの<br>ベクトル")]
+    end
+    subgraph asked["質問のたびに計算する"]
+        question["質問"] -- "同じモデル" --> vector["質問の<br>ベクトル"]
+    end
+    vectors --> compare["コサイン<br>類似度で、<br>すべての記事と<br>比べる"]
     vector --> compare
-    compare --> judge["どこまでが<br>「近い」かを決める"]
+    compare --> judge["どこまでが<br>「近い」かを<br>決める"]
 ```
 
 - **モデルは EmbeddingGemma 2 を使う。** ONNX Runtime で、API の中で動かす。題名と本文をつなげて 1 つのベクトルにし、題名も本文も同じ記事は、同じベクトルを共有する。長い記事では、始めの 1,024 トークン（日本語で約 2,000 文字）だけを使う。

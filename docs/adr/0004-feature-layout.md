@@ -39,7 +39,7 @@ flowchart LR
     end
     subgraph chosen["採用: 機能ごとに分ける"]
         direction LR
-        router["articles/router.py<br>入口"] --> service["articles/service.py<br>決まりの確認と SQL"]
+        router["articles/router.py<br>入口"] --> service["articles/service.py<br>決まりの確認<br>と SQL"]
         service --> db[("PostgreSQL")]
     end
 ```

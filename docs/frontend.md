@@ -20,7 +20,7 @@ flowchart LR
     home -- "カードを押す" --> reader["記事を読む"]
     answer -- "行を押す" --> reader
     list -- "行を押す" --> reader
-    bar["上の帯<br>どの画面にもある"] --> list
+    bar["上の帯<br>どの画面にも<br>ある"] --> list
     bar --> new["記事を書く"]
     new -- "公開" --> reader
     reader -- "編集" --> edit["記事を編集する"]
@@ -44,10 +44,10 @@ flowchart LR
 ## データの受け取り方
 
 ```mermaid
-flowchart LR
+flowchart TD
     browser["ブラウザー"] -- "1. 画面を開く" --> web["画面のサーバー"]
     web -- "2. 最初のデータを取得する" --> api["API"]
-    browser -. "3. そのあとの操作（/api/*）" .-> web
+    browser -. "3. そのあとの操作<br>（/api/*）" .-> web
     web -. "4. そのまま渡す" .-> api
 ```
 
@@ -62,14 +62,14 @@ flowchart LR
 
 ```mermaid
 flowchart TD
-    layout["layout.tsx<br>どの画面にも共通の枠"] --> explorer["Explorer<br>探して読む画面"]
-    layout --> writer["NewArticle、EditArticle<br>書く画面"]
+    layout["layout.tsx<br>どの画面にも<br>共通の枠"] --> explorer["Explorer<br>探して読む画面"]
+    layout --> writer["NewArticle<br>EditArticle<br>書く画面"]
     explorer --> home["Home<br>はじめの画面"]
-    explorer --> split["Split<br>一覧と記事を並べる"]
-    split --> list["list/、search/、filters/<br>答え、一覧、絞り込み<br>質問の欄"]
-    split --> reader["reader/<br>本文、前後の記事<br>内容の近い記事"]
-    writer --> editor["editor/<br>書く欄<br>読む人からの見え方"]
-    reader --> markdown["reader/article-body.tsx<br>markdown/<br>本文を組み立てる"]
+    explorer --> split["Split<br>一覧と記事を<br>並べる"]
+    split --> list["list/、search/<br>filters/<br>答え、一覧<br>絞り込み<br>質問の欄"]
+    split --> reader["reader/<br>本文<br>前後の記事<br>内容の近い記事"]
+    writer --> editor["editor/<br>書く欄<br>読む人からの<br>見え方"]
+    reader --> markdown["reader/<br>article-body.tsx<br>markdown/<br>本文を<br>組み立てる"]
     editor --> markdown
 ```
 
